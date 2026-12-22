@@ -69,7 +69,7 @@ class AlurTest(private val nama: String) {
         val session = SessionRepository(MapSettings())
         session.setServerUrl(server!!)
         session.saveSession(token!!, "enterprise", "demo.hp@contoh.id", "Sari Demo", 1)
-        session.setActiveUnit(1, "Kedai Kopi Sari", "kedai-kopi-sari")
+        session.setActiveUnit((System.getenv("HP_UNIT")?.ifBlank { null } ?: "1").toInt(), "Kedai Kopi Sari", "kedai-kopi-sari")
         val vm = AppViewModel(session)
         rule.mainClock.autoAdvance = false
         rule.setContent { App(vm) }

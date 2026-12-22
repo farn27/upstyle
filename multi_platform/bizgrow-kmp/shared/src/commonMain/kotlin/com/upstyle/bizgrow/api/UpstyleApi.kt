@@ -116,8 +116,8 @@ class UpstyleApi(private val client: HttpClient) {
             parameter("offset", offset)
         }.body()
 
-    suspend fun createTransaction(req: CreateTransactionRequest): ApiResponse<TransaksiTersimpan> =
-        client.post("api/app/finance") { setBody(req) }.body()
+    suspend fun createTransaction(req: CreateTransactionRequest, kunci: String? = null): ApiResponse<TransaksiTersimpan> =
+        client.post("api/app/finance") { kunci?.let { header("Idempotency-Key", it) }; setBody(req) }.body()
 
     suspend fun deleteTransaction(transactionId: Int, unitId: Int): ApiResponse<Unit> =
         client.delete("api/app/finance") {
@@ -127,12 +127,22 @@ class UpstyleApi(private val client: HttpClient) {
 
     // ─── Products ─────────────────────────────────────────────────────────────
 
-    suspend fun getProducts(unitId: Int, page: Int = 1): PaginatedResponse<Product> =
-        client.get("api/app/products") {
-            parameter("unitId", unitId)
-            parameter("page", page)
-            parameter("limit", 50)
-        }.body()
+    /** Semua produk unit, halaman demi halaman (server membatasi 100 per permintaan). */
+    suspend fun getProducts(unitId: Int): PaginatedResponse<Product> {
+        val semua = mutableListOf<Product>()
+        var page = 1
+        while (true) {
+            val res: PaginatedResponse<Product> = client.get("api/app/products") {
+                parameter("unitId", unitId)
+                parameter("page", page)
+                parameter("limit", 100)
+            }.body()
+            if (!res.success) return res
+            semua += res.data
+            if (!res.adaHalamanBerikut || res.data.isEmpty() || page >= 100) return res.copy(data = semua.distinctBy { it.id })
+            page++
+        }
+    }
 
     /**
      * Foto nota/struk/bukti transfer/catatan kas → dibaca AI menjadi kartu transaksi (POST /api/chat/foto).
@@ -249,8 +259,9 @@ class UpstyleApi(private val client: HttpClient) {
     suspend fun getPosData(unitId: Int): ApiResponse<PosData> =
         client.get("api/app/pos") { parameter("unitId", unitId) }.body()
 
+    /** Nomor order sekaligus kunci idempoten: kiriman ulang tidak membuat penjualan kedua. */
     suspend fun checkout(req: CheckoutRequest): ApiResponse<Unit> =
-        client.post("api/app/pos") { setBody(req) }.body()
+        client.post("api/app/pos") { header("Idempotency-Key", req.order.orderNumber); setBody(req) }.body()
 
     suspend fun createPosCustomer(req: CreateCustomerRequest): ApiResponse<Unit> =
         client.post("api/app/pos") { setBody(req) }.body()
@@ -833,12 +844,15 @@ class UpstyleApi(private val client: HttpClient) {
             if (item.payload.isNotBlank()) setBody(Json.parseToJsonElement(item.payload))
         }
         val kode = res.status.value
-        val pesan = runCatching { res.body<ApiResponse<JsonElement>>().message }.getOrNull()
+        val balasan = runCatching { res.body<ApiResponse<JsonElement>>() }.getOrNull()
+        val pesan = balasan?.message
         return when {
+            // 409 "sedang diproses" boleh dicoba lagi; 409 lain adalah penolakan dan tidak boleh menyumbat antrean
+            kode == 409 && balasan?.code != "IDEMPOTENCY_IN_PROGRESS" -> HasilKirimAntrean(terkirim = false, ditolakPermanen = true, pesan = pesan ?: "Ditolak server (409)")
             kode in 200..299 -> HasilKirimAntrean(terkirim = true, ditolakPermanen = false, pesan = pesan)
             kode in 400..499 && kode != 408 && kode != 429 && kode != 401 && kode != 409 ->
                 HasilKirimAntrean(terkirim = false, ditolakPermanen = true, pesan = pesan ?: "Ditolak server ($kode)")
-            else -> HasilKirimAntrean(terkirim = false, ditolakPermanen = false, pesan = pesan)
+            else -> HasilKirimAntrean(terkirim = false, ditolakPermanen = false, pesan = pesan, lewatiDulu = kode == 500 || kode == 409)
         }
     }
 
@@ -1321,7 +1335,7 @@ class UpstyleApi(private val client: HttpClient) {
 
     suspend fun getLandingPageTemplates(): ApiResponse<List<LandingPageTemplate>> {
         val res: ApiResponse<List<LandingTemplateDto>> = client.get("api/app/landing-page") { parameter("mode", "templates") }.body()
-        return res.mapData { list -> list.map { LandingPageTemplate(key = it.id, name = it.name, description = it.description, sections = it.fields) } }
+        return res.mapData { list -> list.map { LandingPageTemplate(key = it.id, name = it.name, description = it.description, sections = it.fields, kategori = it.fields.firstOrNull().orEmpty()) } }
     }
 
     suspend fun createLandingPage(page: LandingPage): ApiResponse<Unit> {
@@ -1760,7 +1774,11 @@ class UpstyleApi(private val client: HttpClient) {
 }
 
 /** Hasil kirim ulang satu item antrean offline */
-data class HasilKirimAntrean(val terkirim: Boolean, val ditolakPermanen: Boolean, val pesan: String?)
+data class HasilKirimAntrean(
+    val terkirim: Boolean, val ditolakPermanen: Boolean, val pesan: String?,
+    /** Server menjawab tetapi gagal memproses item ini saja: item lain tetap dikirim, yang ini dicoba lagi nanti. */
+    val lewatiDulu: Boolean = false
+)
 
 // ─── Helper & DTO internal: menyesuaikan bentuk data server dengan model app ──
 
@@ -1887,8 +1905,6 @@ private fun LandingPage.keJson(withId: Boolean) = buildJsonObject {
     put("unitId", unitId)
     put("pageSlug", pageSlug)
     put("title", title)
-    put("templateId", template)
-    // contentJson disimpan sebagai JSON (bukan string) supaya bisa dibaca halaman web
-    put("contentJson", runCatching { Json.parseToJsonElement(contentJson) }.getOrElse { JsonObject(emptyMap()) })
-    put("isActive", isActive)
+    // Isi & template hanya dikirim saat membuat; mengubah judul dari HP tidak boleh menyentuh desainnya
+    if (!withId) { put("templateId", template); put("isActive", isActive) }
 }

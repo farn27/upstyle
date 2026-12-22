@@ -29,13 +29,24 @@ android {
         applicationId = "com.upstyle.bizgrow"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        // Play Store & pembaruan APK butuh angka yang selalu naik: CI mengisinya dengan nomor build
+        versionCode = System.getenv("BIZGROW_VERSION_CODE")?.toIntOrNull() ?: 1
+        versionName = "1.1"
         // Alamat server bawaan: -Pbizgrow.serverUrl=https://… atau env BIZGROW_SERVER_URL (selain itu server produksi)
         val serverUrl = (project.findProperty("bizgrow.serverUrl") as String?) ?: System.getenv("BIZGROW_SERVER_URL") ?: "https://bizgrows-ten.vercel.app"
         buildConfigField("String", "SERVER_URL", "\"$serverUrl\"")
     }
     buildFeatures { buildConfig = true }
+    // Kunci rilis tidak disimpan di repo. Tanpa keempat env ini, APK rilis tetap jadi tetapi belum bertanda tangan.
+    val berkasKunci = System.getenv("BIZGROW_KEYSTORE")?.let(::file)?.takeIf { it.exists() }
+    signingConfigs {
+        if (berkasKunci != null) create("rilis") {
+            storeFile = berkasKunci
+            storePassword = System.getenv("BIZGROW_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("BIZGROW_KEY_ALIAS")
+            keyPassword = System.getenv("BIZGROW_KEY_PASSWORD")
+        }
+    }
     buildTypes {
         // Debug boleh HTTP biasa (server dev di emulator / IP LAN). Release wajib HTTPS supaya token
         // login tidak pernah terkirim tanpa enkripsi.
@@ -43,7 +54,10 @@ android {
             manifestPlaceholders["usesCleartextTraffic"] = "true"
         }
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("rilis")
             manifestPlaceholders["usesCleartextTraffic"] = "false"
         }
     }

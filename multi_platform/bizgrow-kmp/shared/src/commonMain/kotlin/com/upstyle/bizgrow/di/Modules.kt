@@ -6,7 +6,6 @@ import com.upstyle.bizgrow.api.createHttpClient
 import com.upstyle.bizgrow.data.SessionRepository
 import com.upstyle.bizgrow.cache.CacheManager
 import com.upstyle.bizgrow.ui.AppViewModel
-import com.upstyle.bizgrow.ui.PosViewModel
 import org.koin.dsl.module
 
 val sharedModule = module {
@@ -15,7 +14,7 @@ val sharedModule = module {
     single { CacheManager(get()) }
     // AppViewModel membuat dan mengelola UpstyleApi-nya sendiri
     // agar bisa di-recreate dengan token terbaru setelah login
-    single { AppViewModel(get(), get()) }
-    // Task 8: PosViewModel as separate injectable ViewModel
-    factory { PosViewModel(get()) { get<AppViewModel>().activeUnitId.value } }
+    // factory, bukan single: ViewModel yang sudah dibuang (aplikasi ditutup lewat tombol kembali, atau keluar akun)
+    // tidak boleh dipakai lagi karena semua prosesnya sudah berhenti
+    factory { AppViewModel(get(), get(), getOrNull()) }
 }

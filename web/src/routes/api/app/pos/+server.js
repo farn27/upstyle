@@ -18,7 +18,7 @@ import { nowSqlWIB } from '$lib/server/dateUtils';
 import { getActivePosFeatures } from '$lib/posFeatures';
 import { ambilProfilPos } from '$lib/server/posProfil';
 import { siapkanCheckoutHp } from '$lib/server/posResto';
-import { prosesCheckoutPos, siarkanCheckoutPos, PosError } from '$lib/server/posCheckout';
+import { prosesCheckoutPos, siarkanCheckoutPos, waktuOrderOffline, PosError } from '$lib/server/posCheckout';
 
 // 1. GET: Ambil list order POS dan customer POS untuk unitId
 export async function GET({ url, cookies, request }) {
@@ -327,14 +327,20 @@ export async function POST({ request, cookies }) {
                     kenaiPpn: Boolean(kenaiPpn),
                     ppnInklusif: Boolean(ppnInklusif),
                     orderNumber,
+                    waktu: waktuOrderOffline(orderNumber),
                     // Penjualan offline yang baru tersinkron tetap dicatat walau stok sudah habis (stok berhenti di 0)
                     izinkanStokKurang: true
                 });
             } catch (e) {
                 if (e instanceof PosError) return json({ success: false, message: pesanAman(e) }, { status: e.status });
                 // order_number unik: kiriman ulang dari antrean offline tidak boleh tercatat dua kali
-                if (/** @type {any} */ (e)?.code === 'ER_DUP_ENTRY' || /Duplicate entry/i.test(String(/** @type {any} */ (e)?.message))) {
-                    return json({ success: false, message: 'Transaksi dengan nomor ini sudah tercatat' }, { status: 409 });
+                // (Drizzle membungkus galat MySQL di `cause`)
+                const asal = /** @type {any} */ (e)?.cause ?? e;
+                if (/** @type {any} */ (asal)?.code === 'ER_DUP_ENTRY' || /Duplicate entry/i.test(String(/** @type {any} */ (asal)?.message))) {
+                    // Balasan pertama hilang di jalan: bagi aplikasi ini tetap berhasil, bukan galat yang terus dicoba ulang
+                    const lama = await db.query.posOrders.findFirst({ where: and(eq(posOrders.orderNumber, String(orderNumber)), eq(posOrders.unitId, unit.id)) });
+                    if (lama) return json({ success: true, message: 'Transaksi ini sudah tercatat', id: String(lama.id), data: { orderNumber: lama.orderNumber, subtotal: Number(lama.subtotal), discount: Number(lama.discount), total: Number(lama.total), paid: Number(lama.amountPaid), change: Number(lama.change) } });
+                    return json({ success: false, message: 'Nomor transaksi sudah dipakai' }, { status: 409 });
                 }
                 throw e;
             }

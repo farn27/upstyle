@@ -2,6 +2,12 @@ package com.upstyle.bizgrow.data
 
 import com.russhwolf.settings.Settings
 
+/** Penyandi rahasia di perangkat (Android: kunci di Keystore). null = platform tidak menyediakannya. */
+interface PenyandiRahasia {
+    fun sandikan(teks: String): String?
+    fun buka(sandi: String): String?
+}
+
 /**
  * Multiplatform session storage.
  * Android: SharedPreferences
@@ -25,28 +31,40 @@ class SessionRepository(private val settings: Settings) {
          * (Android: properti Gradle `bizgrow.serverUrl` / env `BIZGROW_SERVER_URL`), bukan angka tetap di kode logika.
          */
         var serverBawaan: String = "https://bizgrows-ten.vercel.app"
+        /** Diisi aplikasi saat start; token login disimpan dalam bentuk tersandi. */
+        var penyandi: PenyandiRahasia? = null
+        private const val AWALAN_SANDI = "sandi1:"
     }
 
     fun saveSession(token: String, role: String, email: String, username: String = "", userId: Int = 0) {
-        settings.putString(KEY_TOKEN, token)
+        simpanToken(token)
         settings.putString(KEY_ROLE, role)
         settings.putString(KEY_EMAIL, email)
         settings.putString(KEY_USERNAME, username)
         settings.putInt(KEY_USER_ID, userId)
     }
 
+    private fun simpanToken(token: String) {
+        tokenMemori = token
+        settings.putString(KEY_TOKEN, penyandi?.sandikan(token)?.let { AWALAN_SANDI + it } ?: token)
+    }
+    private var tokenMemori: String? = null
+
+    /** Keluar akun: hapus sesi beserta salinan data usaha di HP. Antrean yang belum terkirim tetap disimpan untuk pemiliknya. */
     fun clearSession() {
-        settings.remove(KEY_TOKEN)
-        settings.remove(KEY_ROLE)
-        settings.remove(KEY_EMAIL)
-        settings.remove(KEY_USERNAME)
-        settings.remove(KEY_USER_ID)
-        settings.remove(KEY_UNIT_ID)
-        settings.remove(KEY_UNIT_NAME)
-        settings.remove(KEY_UNIT_SLUG)
+        tokenMemori = null
+        listOf(KEY_TOKEN, KEY_ROLE, KEY_EMAIL, KEY_USERNAME, KEY_USER_ID, KEY_UNIT_ID, KEY_UNIT_NAME, KEY_UNIT_SLUG).forEach { settings.remove(it) }
+        clearAllCache()
     }
 
-    fun getToken(): String? = settings.getStringOrNull(KEY_TOKEN)
+    fun getToken(): String? {
+        tokenMemori?.let { return it }
+        val simpan = settings.getStringOrNull(KEY_TOKEN) ?: return null
+        if (simpan.startsWith(AWALAN_SANDI)) return penyandi?.buka(simpan.removePrefix(AWALAN_SANDI))?.also { tokenMemori = it }
+        // Token dari versi lama tersimpan polos: sandikan sekarang
+        if (simpan.isNotEmpty() && penyandi != null) simpanToken(simpan) else tokenMemori = simpan
+        return simpan
+    }
     fun getRole(): String = settings.getString(KEY_ROLE, "user")
     fun getEmail(): String = settings.getString(KEY_EMAIL, "")
     fun getUsername(): String = settings.getString(KEY_USERNAME, "")
@@ -106,27 +124,9 @@ class SessionRepository(private val settings: Settings) {
     fun loadLongFromCache(key: String): Long? = settings.getLongOrNull("cache_$key")
     fun clearLongFromCache(key: String) = settings.remove("cache_$key")
     
+    /** Hapus semua salinan data ("cache_…") kecuali antrean offline yang belum terkirim. */
     fun clearAllCache() {
-        // Clear all keys starting with "cache_"
-        // Note: multiplatform-settings doesn't have a way to list all keys,
-        // so we'll clear known cache keys patterns
-        val cacheKeyPatterns = listOf(
-            "cache_units", "cache_dashboard_", "cache_products_", "cache_hr_",
-            "cache_crm_deals_", "cache_crm_contacts_", "cache_finance_", 
-            "cache_orders_", "cache_tickets_", "cache_marketing_", "cache_scm_"
-        )
-        
-        // This is a simplified approach - in production you might want to 
-        // maintain a registry of cache keys
-        for (i in 1..100) { // Clear unit-specific caches up to unit ID 100
-            cacheKeyPatterns.forEach { pattern ->
-                if (pattern.endsWith("_")) {
-                    clearCache("${pattern}$i")
-                }
-            }
-        }
-        
-        // Clear non-unit specific
-        clearCache("units")
+        settings.keys.filter { it.startsWith("cache_") && !it.startsWith("cache_sync_queue") }.forEach { settings.remove(it) }
+        listOf(KEY_OFFLINE_PRODUCTS, KEY_OFFLINE_CUSTOMERS, KEY_PENDING_TX).forEach { settings.remove(it) }
     }
 }

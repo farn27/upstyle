@@ -9,7 +9,6 @@ import androidx.lifecycle.lifecycleScope
 import com.upstyle.bizgrow.ui.App
 import com.upstyle.bizgrow.ui.AppViewModel
 import com.upstyle.bizgrow.ui.Screen
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import org.koin.androidx.viewmodel.ext.android.viewModel
 
@@ -38,6 +37,14 @@ class MainActivity : FragmentActivity() {
                 }
             }
         })
+
+        // Keluar akun: buang ViewModel lama beserta semua data usaha di memorinya, lalu mulai dari bersih
+        lifecycleScope.launch {
+            viewModel.sesiBerakhir.collect {
+                viewModelStore.clear()
+                recreate()
+            }
+        }
 
         setContent {
             App(

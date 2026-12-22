@@ -180,7 +180,7 @@ ProductThumb(user?.username ?: "Bizgrow", fotoProfil.takeIf { it.isNotBlank() },
             containerColor = MaterialTheme.colorScheme.surface,
             icon = { IconBadge(Icons.AutoMirrored.Rounded.Logout, BizgrowColors.Danger) },
             title = { Text("Keluar dari akun?") },
-            text = { Text("Kamu perlu masuk lagi untuk mengelola ${user?.email ?: "akun ini"}.") },
+            text = { Text(viewModel.pesanKeluar()) },
             confirmButton = {
                 TextButton(onClick = { konfirmasiKeluar = false; viewModel.logout() }) {
                     Text("Keluar", color = BizgrowColors.Danger, fontWeight = FontWeight.Bold)

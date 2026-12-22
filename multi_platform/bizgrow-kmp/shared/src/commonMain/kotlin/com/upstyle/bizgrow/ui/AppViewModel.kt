@@ -42,7 +42,8 @@ import kotlinx.datetime.minus
  */
 class AppViewModel(
     val session: SessionRepository,
-    private val cacheManagerExternal: CacheManager? = null
+    private val cacheManagerExternal: CacheManager? = null,
+    private val konektivitas: ConnectivityMonitor? = null
 ) : ViewModel() {
 
     // ─── Internal API client management ───────────────────────────────────────
@@ -312,9 +313,13 @@ class AppViewModel(
         if (unitId == 0) return@launch
         try {
             val res = api.getPosData(unitId)
-            if (res.success) _posData.value = res.data
+            if (res.success && _activeUnitId.value == unitId) {
+                _posData.value = res.data
+                res.data?.let { cacheManager.save("pos_$unitId", it.copy(orders = emptyList()), PosData.serializer()) }
+            }
         } catch (e: Exception) {
             Napier.e("loadPosData error", e)
+            if (_posData.value == null) _posData.value = cacheManager.load("pos_$unitId", PosData.serializer())
         }
     }
     
@@ -997,10 +1002,17 @@ class AppViewModel(
     val antreanOfflineCount: kotlinx.coroutines.flow.StateFlow<Int> = _antreanOfflineCount.asStateFlow()
     private var sedangSinkron = false
 
-    private fun simpanKeAntreanOffline(path: String, method: String, payload: String, entityType: String) {
+    private val _online = MutableStateFlow(true)
+    /** false = HP tidak tersambung internet, atau permintaan terakhir ke server tidak sampai. */
+    val online: StateFlow<Boolean> = _online.asStateFlow()
+
+    private fun kunciOffline() = "OFF-${currentTimeMillis()}-${kotlin.random.Random.nextInt(1_000_000)}"
+
+    private fun simpanKeAntreanOffline(path: String, method: String, payload: String, entityType: String, kunci: String) {
+        _online.value = false
         antreanOffline.enqueue(
             SyncQueueItem(
-                id = "OFF-${currentTimeMillis()}-${kotlin.random.Random.nextInt(1_000_000)}",
+                id = kunci,
                 action = "CREATE",
                 entityType = entityType,
                 payload = payload,
@@ -1018,18 +1030,21 @@ class AppViewModel(
     /** Data offline yang ditolak server (tidak akan dikirim ulang). */
     fun daftarAntreanGagal(): List<com.upstyle.bizgrow.data.SyncQueueItem> = antreanOffline.getGagal()
     fun hapusAntreanGagal() { antreanOffline.hapusGagal() }
+    /** Kirim lagi data yang tadinya ditolak server. */
+    fun cobaLagiAntreanGagal(id: String) { antreanOffline.cobaLagi(id); _antreanOfflineCount.value = antreanOffline.size(); sinkronkanOffline() }
     /** true kalau sinkronisasi sedang berjalan */
     val sedangSinkronOffline: Boolean get() = sedangSinkron
 
     /** Kirim antrean offline. Aman dipanggil kapan saja (berulang tidak membuat data dobel). */
     fun sinkronkanOffline() = viewModelScope.launch {
-        if (sedangSinkron || antreanOffline.isEmpty()) return@launch
+        if (sedangSinkron || !session.isLoggedIn() || antreanOffline.isEmpty()) return@launch
         sedangSinkron = true
         try {
             val hasil = com.upstyle.bizgrow.cache.kirimAntreanOffline(antreanOffline, api)
             _antreanOfflineCount.value = hasil.tersisa
-            if (hasil.terkirim > 0) { loadDashboard(); setSuccess("${hasil.terkirim} data offline berhasil dikirim") }
-            if (hasil.ditolak > 0) setError("${hasil.ditolak} data offline ditolak server (data tidak valid)")
+            if (hasil.terkirim > 0 || hasil.ditolak > 0) _online.value = true
+            if (hasil.terkirim > 0) { loadDashboard(); if (antreanOffline.isEmpty()) loadProducts(); setSuccess("${hasil.terkirim} data offline berhasil dikirim") }
+            if (hasil.ditolak > 0) setError("${hasil.ditolak} data offline ditolak server. Buka Sinkronisasi untuk melihat alasannya.")
         } finally {
             sedangSinkron = false
         }
@@ -1042,8 +1057,9 @@ class AppViewModel(
         setLoading(true)
         val unitId = _activeUnitId.value
         val req = CreateTransactionRequest(TransactionBody(unitId, kategoriTrx, nominal, keterangan, metodeBayar, null, productId, qty))
+        val kunci = kunciOffline() // sama untuk kiriman pertama dan ulangannya
         try {
-            val res = api.createTransaction(req)
+            val res = api.createTransaction(req, kunci)
             if (res.success) {
                 loadDashboard()
                 setSuccess("Transaksi berhasil disimpan!")
@@ -1051,7 +1067,7 @@ class AppViewModel(
             } else setError(res.message ?: "Gagal simpan transaksi")
         } catch (e: Exception) {
             // Offline: simpan ke antrean, dikirim otomatis saat online (tidak tercatat dua kali)
-            simpanKeAntreanOffline("api/app/finance", "POST", jsonAntrean.encodeToString(CreateTransactionRequest.serializer(), req), "transaction")
+            simpanKeAntreanOffline("api/app/finance", "POST", jsonAntrean.encodeToString(CreateTransactionRequest.serializer(), req), "transaction", kunci)
         }
     }
 
@@ -1084,8 +1100,9 @@ class AppViewModel(
                 kasCoaId = kasCoaId
             )
         )
+        val kunci = kunciOffline()
         try {
-            val res = api.createTransaction(req)
+            val res = api.createTransaction(req, kunci)
             if (res.success) {
                 loadDashboard()
                 loadFinanceData(riwayatFilter)
@@ -1094,7 +1111,7 @@ class AppViewModel(
                 sinkronkanOffline()
             } else setError(res.message ?: "Gagal simpan transaksi")
         } catch (e: Exception) {
-            simpanKeAntreanOffline("api/app/finance", "POST", jsonAntrean.encodeToString(CreateTransactionRequest.serializer(), req), "transaction")
+            simpanKeAntreanOffline("api/app/finance", "POST", jsonAntrean.encodeToString(CreateTransactionRequest.serializer(), req), "transaction", kunci)
             navigateBack()
         }
     }
@@ -1176,12 +1193,28 @@ class AppViewModel(
 
     // ─── Pesanan ditunda (hold) — disimpan di memori selama aplikasi terbuka ───
     data class PesananDitunda(val id: Long, val label: String, val isi: Map<Product, Int>, val customerId: Int?, val waktu: Long)
+    @kotlinx.serialization.Serializable
+    private data class BarisTunda(val produk: Product, val qty: Int, val varianId: String? = null, val varianNama: String? = null)
+    @kotlinx.serialization.Serializable
+    private data class TundaTersimpan(val id: Long, val label: String, val baris: List<BarisTunda>, val customerId: Int? = null, val waktu: Long = 0)
+
+    private fun ubahDitunda(baru: List<PesananDitunda>) {
+        _ditunda.value = baru
+        cacheManager.saveList("ditunda_${_activeUnitId.value}", baru.map { p ->
+            TundaTersimpan(p.id, p.label, p.isi.map { (k, q) -> BarisTunda(k, q, k.varianId, k.varianNama) }, p.customerId, p.waktu)
+        }, TundaTersimpan.serializer())
+    }
+    private fun muatDitunda(unitId: Int) {
+        _ditunda.value = cacheManager.loadList("ditunda_$unitId", TundaTersimpan.serializer()).orEmpty().map { t ->
+            PesananDitunda(t.id, t.label, t.baris.associate { b -> b.produk.copy(varianId = b.varianId, varianNama = b.varianNama) to b.qty }, t.customerId, t.waktu)
+        }
+    }
     private val _ditunda = MutableStateFlow<List<PesananDitunda>>(emptyList())
     val pesananDitunda: StateFlow<List<PesananDitunda>> = _ditunda.asStateFlow()
     fun tundaPesanan(label: String) {
         val isi = _cart.value
         if (isi.isEmpty()) return
-        _ditunda.update { it + PesananDitunda(currentTimeMillis(), label.ifBlank { "Pesanan ${it.size + 1}" }, isi, _selectedCustomerId.value, currentTimeMillis()) }
+        _ditunda.value.let { ubahDitunda(it + PesananDitunda(currentTimeMillis(), label.ifBlank { "Pesanan ${it.size + 1}" }, isi, _selectedCustomerId.value, currentTimeMillis())) }
         clearCart()
         setSuccess("Pesanan ditunda")
     }
@@ -1189,9 +1222,9 @@ class AppViewModel(
         val p = _ditunda.value.firstOrNull { it.id == id } ?: return
         _cart.value = p.isi
         _selectedCustomerId.value = p.customerId
-        _ditunda.update { list -> list.filter { it.id != id } }
+        hapusPesananDitunda(id)
     }
-    fun hapusPesananDitunda(id: Long) { _ditunda.update { list -> list.filter { it.id != id } } }
+    fun hapusPesananDitunda(id: Long) = ubahDitunda(_ditunda.value.filter { it.id != id })
 
     private val _rekapPajak = MutableStateFlow<RekapPajak?>(null)
     val rekapPajak: StateFlow<RekapPajak?> = _rekapPajak.asStateFlow()
@@ -1516,9 +1549,9 @@ class AppViewModel(
             PosOrderItem(productId = p.id, productName = p.nama, variantId = p.varianId, variantName = p.varianNama, qty = qty, price = p.hargaJual)
         }
 
-        try {
-            val req = CheckoutRequest(order = CheckoutBody(
-                orderNumber = "ORD-${currentTimeMillis()}",
+        val acak = (1..5).map { "ABCDEFGHJKLMNPQRSTUVWXYZ23456789".random() }.joinToString("")
+        val req = CheckoutRequest(order = CheckoutBody(
+                orderNumber = "ORD-${currentTimeMillis()}-$acak",
                 unitId = unitId,
                 customerId = _selectedCustomerId.value,
                 subtotal = subtotal,
@@ -1536,9 +1569,20 @@ class AppViewModel(
                 amountPaid = opsi.diterima,
                 changeAmount = opsi.kembalian,
                 payments = opsi.split?.takeIf { it.isNotEmpty() }
-            ))
+        ))
+        /** Internet putus: penjualan disimpan di HP, stok di layar ikut berkurang, dan dikirim saat tersambung lagi. */
+        fun simpanOffline() {
+            simpanKeAntreanOffline("api/app/pos", "POST", jsonAntrean.encodeToString(CheckoutRequest.serializer(), req), "pos", req.order.orderNumber)
+            kurangiStokLokal(unitId, cartItems)
+            clearCart()
+            setSuccess("Tersimpan di HP. Penjualan dikirim otomatis saat internet kembali.")
+            onSuccess(true)
+        }
+        if (konektivitas?.isOnline?.value == false) { simpanOffline(); return@launch }
+        try {
             val res = api.checkout(req)
             if (res.success) {
+                _online.value = true
                 clearCart()
                 loadProducts()
                 loadDashboard()
@@ -1548,10 +1592,29 @@ class AppViewModel(
                 setError(res.message ?: "Checkout gagal")
                 onSuccess(false)
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
-            setError("Koneksi gagal: ${e.message}")
-            onSuccess(false)
+            // Balasan tidak sampai. Kalau server ternyata sudah mencatatnya, nomor order yang sama mencegah catatan ganda.
+            simpanOffline()
         }
+    }
+
+    /** Foto yang tersimpan sebagai data mentah (bukan alamat) tidak ikut disimpan supaya penyimpanan HP tidak membengkak. */
+    private fun simpanProdukLokal(unitId: Int, daftar: List<Product>) =
+        cacheManager.saveList("products_$unitId", daftar.map { if ((it.foto?.length ?: 0) > 1_000) it.copy(foto = null) else it }, Product.serializer())
+
+    private fun kurangiStokLokal(unitId: Int, isi: Map<Product, Int>) {
+        val baru = _products.value.map { p ->
+            val baris = isi.filterKeys { it.id == p.id }
+            if (baris.isEmpty()) p else p.copy(
+                stok = (p.stok - baris.values.sum()).coerceAtLeast(0),
+                variants = p.variants.map { v -> v.copy(stok = (v.stok - baris.filterKeys { it.varianId == v.id }.values.sum()).coerceAtLeast(0)) }
+            )
+        }
+        _products.value = baru
+        _productsState.update { it.copy(products = baru) }
+        simpanProdukLokal(unitId, baru)
     }
     val posVouchers: kotlinx.coroutines.flow.StateFlow<List<com.upstyle.bizgrow.data.PosVoucher>> = _posVouchers.asStateFlow()
     fun loadPosVouchers() = viewModelScope.launch {
@@ -1915,8 +1978,25 @@ class AppViewModel(
     val salesOrders: StateFlow<List<SalesOrder>> = _salesOrders.asStateFlow()
 
     // Init / socket
+    private companion object {
+        /** Alasan keluar otomatis, dibaca ViewModel pengganti supaya pesannya tetap tampil di layar masuk. */
+        var pesanSesi: String? = null
+    }
+
     init {
+        pesanSesi?.let { setError(it); pesanSesi = null }
         sinkronkanOffline() // kirim data yang tertunda sejak app terakhir dibuka
+        viewModelScope.launch {
+            konektivitas?.isOnline?.collect { ada ->
+                val kembali = ada && !_online.value
+                _online.value = ada
+                if (kembali) { sinkronkanOffline(); if (session.isLoggedIn()) { loadUnits(); loadProducts() } }
+            }
+        }
+        viewModelScope.launch {
+            // Sinyal ada tapi server sempat tidak terjangkau: coba lagi berkala selama masih ada antrean
+            while (true) { kotlinx.coroutines.delay(60_000); sinkronkanOffline() }
+        }
         viewModelScope.launch {
             setupSocket()
         }
@@ -1928,6 +2008,7 @@ class AppViewModel(
             val savedUnitId = session.getActiveUnitId()
             if (savedUnitId > 0) {
                 _activeUnitId.value = savedUnitId
+                muatDitunda(savedUnitId)
             }
             navigationManager.navigateToRoot(Screen.Home)
             // Load units setelah navigate agar tidak block
@@ -2027,13 +2108,17 @@ class AppViewModel(
         try {
             val res = api.getUnits()
             if (res.success) {
+                _online.value = true
                 _units.value = res.data ?: emptyList()
+                cacheManager.saveList("units", _units.value, BusinessUnit.serializer())
                 _uiState.update { it.copy(isLoading = false) }
             } else {
                 _uiState.update { it.copy(isLoading = false, error = res.message ?: "Gagal memuat unit") }
             }
         } catch (e: Exception) {
-            _uiState.update { it.copy(isLoading = false, error = "Gagal memuat unit: ${e.message}") }
+            val simpanan = _units.value.ifEmpty { cacheManager.loadList("units", BusinessUnit.serializer()).orEmpty() }
+            if (simpanan.isNotEmpty()) { _online.value = false; _units.value = simpanan; _uiState.update { it.copy(isLoading = false) } }
+            else _uiState.update { it.copy(isLoading = false, error = "Tidak bisa terhubung ke server. Periksa internet lalu coba lagi.") }
         }
     }
 
@@ -2043,7 +2128,9 @@ class AppViewModel(
         // benar-benar selesai — bukan hanya sampai dashboard selesai.
         suppressAuth()
         try {
+            if (_activeUnitId.value != unitId) { clearCart(); _posData.value = null } // keranjang & pelanggan milik unit sebelumnya
             _activeUnitId.value = unitId
+            muatDitunda(unitId)
             val unit = _units.value.find { it.id == unitId }
             session.setActiveUnit(unitId, unit?.name ?: "", unit?.slug ?: "")
             if (unitId > 0) {
@@ -2142,14 +2229,22 @@ class AppViewModel(
         try {
             val res = api.getProducts(unitId)
             if (res.success) {
+                _online.value = true
+                if (_activeUnitId.value != unitId) return@launch // unit sudah diganti selagi memuat
                 _products.value = res.data ?: emptyList()
                 _productsState.update { it.copy(isLoading = false, products = res.data ?: emptyList()) }
+                simpanProdukLokal(unitId, _products.value)
             } else {
                 _productsState.update { it.copy(isLoading = false, error = "Gagal memuat produk") }
             }
         } catch (e: Exception) {
             Napier.e("loadProducts error", e)
-            _productsState.update { it.copy(isLoading = false, error = "Gagal memuat produk: ${e.message}") }
+            val simpanan = _products.value.ifEmpty { cacheManager.loadList("products_$unitId", Product.serializer()).orEmpty() }
+            if (simpanan.isNotEmpty()) {
+                _online.value = false
+                _products.value = simpanan
+                _productsState.update { it.copy(isLoading = false, products = simpanan) }
+            } else _productsState.update { it.copy(isLoading = false, error = "Tidak bisa memuat produk. Periksa internet lalu coba lagi.") }
         }
     }
 
@@ -2983,10 +3078,35 @@ class AppViewModel(
             }
         } catch (e: Exception) { Napier.e("loadMoreNotifications error", e) }
     }
+    /** Isi konfirmasi keluar; menyebut data yang belum terkirim supaya tidak dikira hilang. */
+    fun pesanKeluar(): String {
+        val n = antreanOffline.size()
+        return if (n > 0) "$n data offline belum terkirim ke server. Data itu tetap tersimpan di HP ini dan baru dikirim setelah kamu masuk lagi dengan akun yang sama."
+        else "Kamu perlu masuk lagi untuk mengelola usahamu di HP ini."
+    }
+
     fun logout() = viewModelScope.launch {
+        // Cabut token di server dulu; tanpa internet pun tetap keluar dari HP ini
+        try { kotlinx.coroutines.withTimeoutOrNull(4_000) { api.logout() } } catch (e: Exception) { Napier.w("logout: ${e.message}") }
+        akhiriSesi()
+    }
+
+    private val _sesiBerakhir = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    /** Aplikasi Android membuat ulang ViewModel di sini supaya data akun lama tidak tersisa di memori. */
+    val sesiBerakhir: SharedFlow<Unit> = _sesiBerakhir.asSharedFlow()
+
+    /** Bersihkan sesi di HP lalu kembali ke layar masuk (keluar akun atau token ditolak server). */
+    fun akhiriSesi(pesan: String? = null) {
         SocketManager.disconnect()
         session.clearSession()
+        clearCart()
+        _activeUnitId.value = 0; _units.value = emptyList(); _products.value = emptyList(); _posData.value = null
+        _ditunda.value = emptyList(); _financeData.value = null; _orders.value = emptyList()
+        _dashboardState.value = DashboardState(); _productsState.value = ProductsState()
         navigationManager.navigateToRoot(Screen.Login)
+        pesanSesi = pesan
+        if (pesan != null) setError(pesan)
+        _sesiBerakhir.tryEmit(Unit)
     }
     fun generateAiCaption(description: String, platform: String, onResult: (String) -> Unit) = viewModelScope.launch {
         try {

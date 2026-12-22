@@ -154,6 +154,7 @@ fun SettingsScreen(viewModel: AppViewModel) {
             containerColor = MaterialTheme.colorScheme.surface,
             icon = { IconBadge(Icons.AutoMirrored.Rounded.Logout, BizgrowColors.Danger) },
             title = { Text("Keluar dari akun?") },
+            text = { Text(viewModel.pesanKeluar()) },
             confirmButton = {
                 TextButton(onClick = { konfirmasiKeluar = false; viewModel.logout() }) {
                     Text("Keluar", color = BizgrowColors.Danger, fontWeight = FontWeight.Bold)
