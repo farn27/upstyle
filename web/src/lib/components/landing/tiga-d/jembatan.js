@@ -18,11 +18,11 @@ const terima = (/** @type {any} */ d) => {
 
 async function mulai() {
 	const nav = /** @type {any} */ (navigator);
-	await Promise.race([document.fonts?.load('800 40px Manrope').catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
+	await Promise.race([document.fonts?.load('600 40px Manrope').catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
 	const a = buatAtlas(), hening = matchMedia('(prefers-reduced-motion: reduce)').matches;
 	const pesan = {
 		j: 'mulai', hening, rapat: devicePixelRatio || 1, hemat: !!nav.connection?.saveData, ram: nav.deviceMemory || 8, inti: nav.hardwareConcurrency || 8,
-		atlas: { gambar: await createImageBitmap(a.kanvas, { premultiplyAlpha: 'premultiply' }), petak: a.petak }
+		atlas: { gambar: await createImageBitmap(a.kanvas, { premultiplyAlpha: 'premultiply' }), kertas: await createImageBitmap(a.kertas), petak: a.petak }
 	};
 	let siap = false;
 	if (typeof OffscreenCanvas !== 'undefined' && 'transferControlToOffscreen' in HTMLCanvasElement.prototype) {

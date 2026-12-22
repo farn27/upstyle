@@ -2,7 +2,7 @@
 /**
  * mesin.js — perender WebGL mini untuk landing page.
  *
- * Kenapa bukan three.js: yang dibutuhkan hanya benda berwarna, bayangan datar, dan layar bergambar. Mesin ini
+ * Kenapa bukan three.js: yang dibutuhkan hanya benda porselen, bayangan lembut, layar, dan satu pita nota. Mesin ini
  * hanya beberapa KB, dan dirancang untuk HP lemah:
  *  - Berjalan di Web Worker (lihat jembatan.js): halaman tetap mulus digulir walaupun GPU-nya lambat.
  *  - SATU konteks WebGL untuk semua adegan; hasilnya disalin ke <canvas> 2D di tiap bagian halaman, jadi benda
@@ -17,20 +17,27 @@ import * as ADEGAN from './adegan.js';
 
 const VS = `attribute vec3 p;attribute vec4 n;attribute vec4 c;uniform mat4 M,V;varying vec3 vn,vw;varying vec4 vc;
 void main(){vec4 w=M*vec4(p,1.);vw=w.xyz;vn=(M*vec4(n.xyz,0.)).xyz;vc=c;gl_Position=V*w;}`;
-const FS = `precision mediump float;varying vec3 vn,vw;varying vec4 vc;uniform vec3 E,A;
-void main(){vec3 n=normalize(vn),v=normalize(E-vw);if(dot(n,v)<0.)n=-n;
-vec3 l=vec3(-.48,.77,.42);float d=smoothstep(.12,.86,dot(n,l)*.5+.5);
-vec3 c=vc.rgb*mix(A,vec3(1.05),d);
-c+=pow(max(dot(n,normalize(l+v)),0.),36.)*vc.a*.6;
-c+=pow(1.-max(dot(n,v),0.),3.)*.16*(n.y*.5+.6);
-gl_FragColor=vec4(c,1.);}`;
-const VB = `attribute vec3 p;uniform mat4 M,V;void main(){gl_Position=V*(M*vec4(p,1.));}`;
-const FB = `precision mediump float;uniform vec3 A;void main(){gl_FragColor=vec4(A,1.);}`;
+const CAHAYA = `vec3 terang(vec3 w,float a,vec3 n,vec3 v,vec3 A){vec3 l=vec3(-.46,.76,.46),r=reflect(-v,n);float nv=max(dot(n,v),0.);
+float d=smoothstep(.08,1.,dot(n,l)*.5+.5);vec3 c=w*mix(A,vec3(1.05),d);c+=w*max(-n.y,0.)*.07;
+float kotak=smoothstep(.72,.97,dot(r,l)),garis=smoothstep(.2,.0,abs(r.x-.72))*smoothstep(-.1,.5,r.y+.3);
+vec3 logam=w*(.66+.38*smoothstep(-.6,.8,r.y+r.x*.3)+.4*kotak+.2*garis);
+c=mix(c+(kotak*.34+garis*.16)*a*(.55+.45*(1.-nv)),logam,step(.85,a));
+return c+pow(1.-nv,3.5)*.2*A;}`;
+const FS = `precision mediump float;varying vec3 vn,vw;varying vec4 vc;uniform vec3 E,A;${CAHAYA}
+void main(){vec3 n=normalize(vn),v=normalize(E-vw);if(dot(n,v)<0.)n=-n;gl_FragColor=vec4(terang(vc.rgb,vc.a,n,v,A),1.);}`;
+// bayangan lembut: kotak bersudut bulat yang memudar, dihitung langsung tanpa tekstur
+const VB = `attribute vec3 p;uniform mat4 M,V;uniform mediump vec3 E;varying vec2 q;void main(){q=p.xy*(E.xy+E.z*2.);gl_Position=V*(M*vec4(q.x,0.,q.y,1.));}`;
+const FB = `precision mediump float;varying vec2 q;uniform vec3 E;uniform vec4 A;
+void main(){vec2 d=abs(q)-E.xy*.8;float j=length(max(d,0.))+min(max(d.x,d.y),0.),s=1.-smoothstep(-E.z*.7,E.z*1.9,j);gl_FragColor=vec4(A.rgb,1.)*(s*s*A.a);}`;
+// pita nota: kertas panjang yang mengalir, titiknya dihitung tiap bingkai
+const VP = `attribute vec3 p;attribute vec3 n;attribute vec2 u;uniform mat4 V;varying vec3 vn,vw;varying vec2 t;void main(){vn=n;vw=p;t=u;gl_Position=V*vec4(p,1.);}`;
+const FP = `precision mediump float;varying vec3 vn,vw;varying vec2 t;uniform vec3 E,A;uniform sampler2D T;${CAHAYA}
+void main(){vec3 n=normalize(vn),v=normalize(E-vw);vec3 w=vec3(.965,.957,.975);if(dot(n,v)<0.)n=-n;else w=texture2D(T,t).rgb;gl_FragColor=vec4(terang(w,.12,n,v,A),1.);}`;
 const VT = `attribute vec3 p;attribute vec2 u;uniform mat4 M,V;varying vec2 t;void main(){t=u;gl_Position=V*(M*vec4(p,1.));}`;
-const FT = `precision mediump float;varying vec2 t;uniform sampler2D T;void main(){gl_FragColor=texture2D(T,t);}`;
+const FT = `precision mediump float;varying vec2 t;uniform sampler2D T;uniform vec3 E;void main(){vec2 d=abs(t-.5)*vec2(E.x,1.)-vec2(E.x,1.)*.5+E.y;float s=E.y>0.?1.-smoothstep(E.y-.004,E.y+.001,length(max(d,0.))):1.;gl_FragColor=texture2D(T,t)*s;}`;
 
 /** Arah cahaya (dipakai juga untuk bayangan) */
-const L = [-0.48, 0.77, 0.42];
+const L = [-0.46, 0.76, 0.46];
 
 /** Tingkat mutu: 0 = hanya bergerak saat disentuh … 3 = penuh */
 const MUTU = [
@@ -61,16 +68,20 @@ function isiGL(m) {
 		for (const [j, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) {
 			const o = gl.createShader(/** @type {number} */ (j)); gl.shaderSource(o, /** @type {string} */ (s)); gl.compileShader(o); gl.attachShader(p, o);
 		}
-		['p', 'n', 'c'].forEach((a, i) => gl.bindAttribLocation(p, i, a));
-		if (v === VT) gl.bindAttribLocation(p, 1, 'u');
+		(v === VT ? ['p', 'u'] : v === VP ? ['p', 'n', 'u'] : ['p', 'n', 'c']).forEach((a, i) => gl.bindAttribLocation(p, i, a));
 		gl.linkProgram(p);
+		if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(p) || 'shader');
 		/** @type {Record<string, any>} */ const u = {};
 		for (const k of ['M', 'V', 'E', 'A', 'T']) u[k] = gl.getUniformLocation(p, k);
 		return { p, u };
 	};
-	m.badan = buatProgram(VS, FS); m.bayang = buatProgram(VB, FB); m.gambar = buatProgram(VT, FT);
+	m.badan = buatProgram(VS, FS); m.bayang = buatProgram(VB, FB); m.gambar = buatProgram(VT, FT); m.pita = buatProgram(VP, FP);
+	m.petak = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, m.petak); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0]), gl.STATIC_DRAW);
+	m.titikPita = gl.createBuffer();
 	gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-	m.atlas = { ...m.atlas, t: unggahTekstur(gl, m.atlas.gambar) };
+	m.atlas = { ...m.atlas, t: unggahTekstur(gl, m.atlas.gambar), nota: unggahTekstur(gl, m.atlas.kertas) };
+	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+	const tajam = gl.getExtension('EXT_texture_filter_anisotropic'); if (tajam) gl.texParameteri(gl.TEXTURE_2D, tajam.TEXTURE_MAX_ANISOTROPY_EXT, 4);
 }
 
 function buatMesin(info) {
@@ -102,9 +113,9 @@ function ambilModel(nama) {
 		gl.bindBuffer(gl.ARRAY_BUFFER, b);
 		gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
 			t[0], t[1], t[2], uv[0], uv[1], t[3], t[4], t[5], uv[2], uv[1], t[6], t[7], t[8], uv[0], uv[3], t[9], t[10], t[11], uv[2], uv[3]]), gl.STATIC_DRAW);
-		return { b, layar: l.nama === 'layar' };
+		return { b, layar: l.nama === 'layar', bulat: l.bulat };
 	});
-	r = { v, i, n: d.indeks.length, tengah: d.tengah, jari: d.jari, label };
+	r = { v, i, n: d.indeks.length, tengah: d.tengah, jari: d.jari, luas: d.luas, label };
 	M.model.set(nama, r);
 	return r;
 }
@@ -152,11 +163,11 @@ function putaran(t) {
 	if (lagi) M.minta = minta(putaran);
 }
 
-/** Satu benda di adegan, dengan pegas untuk lompat, putar, miring, dan pipih. */
+/** Satu benda di adegan. Semua geraknya lewat pegas teredam: meluncur, tidak memantul. */
 export function benda(model, x = 0, z = 0, o = {}) {
 	return {
 		model, x, z, y: 0, ry: 0, rx: 0, rz: 0, s: 1, sy: 1, lantai: 0, bayang: true, reaktif: true, induk: null, tex: null, nama: model, diam: null,
-		lompat: 0, vl: 0, yaw: 0, tyaw: 0, vy: 0, tx: 0, vx: 0, tz: 0, vz: 0, pipih: 0, vp: 0, ada: 1, va: 0, tada: 1, tunda: 0, angkat: 0,
+		yaw: 0, tyaw: 0, vy: 0, tx: 0, vx: 0, tz: 0, vz: 0, ada: 1, va: 0, tada: 1, tunda: 0, angkat: 0, vk: 0, dorong: 0, alun: 0, vu: 0, dalam: 0.12,
 		m: new Float32Array(16), px: 0, py: 0, pr: 0, pd: 0, ...o
 	};
 }
@@ -173,9 +184,9 @@ export class Panggung {
 	}
 
 	masuk() {
-		if (this.sudahMasuk) return; this.sudahMasuk = true;
+		if (this.sudahMasuk || this.adegan.masuk === false) return; this.sudahMasuk = true;
 		let k = 0;
-		for (const b of this.adegan.benda) if (!b.induk && b.tada === 0 && !b.sembunyi) { b.tada = 1; b.tunda = hening ? 0 : 0.045 * k++; }
+		for (const b of this.adegan.benda) if (!b.induk && b.tada === 0 && !b.sembunyi) { b.tada = 1; b.tunda = hening ? 0 : 0.07 * k++; }
 		this.bangun();
 	}
 
@@ -195,15 +206,16 @@ export class Panggung {
 		return pilih;
 	}
 
-	/** Benda melompat dan berputar; tetangganya ikut terguncang. */
+	/** Benda terangkat dan berputar pelan satu kali; tetangganya bergeser sedikit seperti terkena angin. */
 	sentak(b, kuat = 1) {
 		if (hening) return this.bangun();
-		b.vl = 4.4 * kuat; b.lompat = Math.max(b.lompat, 0.001); b.tyaw += Math.PI * 2 * (kuat >= 1 ? 1 : 0); b.vp = -3;
-		if (this.adegan.riak !== false) for (const o of this.adegan.benda) {
+		b.dorong = 0.3 * kuat; if (kuat >= 1 && Math.abs(b.tyaw - b.yaw) < 1) b.tyaw += Math.PI * 2;
+		for (const o of this.adegan.benda) {
 			if (o === b || !o.reaktif || o.induk) continue;
-			const d = Math.hypot(o.x - b.x, o.z - b.z);
-			if (d < 4.5) { o.riak = d * 0.07; o.kriak = 1.9 * Math.exp(-d * 0.45) * kuat; }
+			const dx = o.x - b.x, dy = o.y - b.y, d = Math.hypot(dx, dy, o.z - b.z) || 1, f = (1.6 * kuat * Math.exp(-d * 0.5)) / d;
+			o.vz -= dx * f; o.vx -= dy * f; o.vk += 0.35 * f;
 		}
+		this.adegan.pita?.denyut?.(kuat);
 		this.bangun();
 	}
 
@@ -226,39 +238,36 @@ export class Panggung {
 		const didalam = k && !hening && kx > -80 && ky > -80 && kx < this.lebar + 80 && ky < this.tinggi + 80;
 		// kamera ikut kursor atau kemiringan HP
 		const tc = hening ? [0, 0] : k ? [jepit(kx / this.lebar - 0.5, -0.8, 0.8), jepit(ky / this.tinggi - 0.5, -0.8, 0.8)] : [M.miring[0] * 0.7, M.miring[1] * 0.5];
-		const f = 1 - Math.exp(-dt * 5);
+		const f = 1 - Math.exp(-dt * 3);
 		for (let i = 0; i < 2; i++) { const d = tc[i] - this.cam[i]; this.cam[i] += d * f; hidup += Math.abs(d) > 0.004 ? 1 : 0; }
-		{ const d = this.tgeser - this.geser; this.geser += hening ? d : d * (1 - Math.exp(-dt * (this.ditahan ? 18 : 7))); hidup += Math.abs(d) > 0.002 ? 1 : 0; }
+		{ const d = this.tgeser - this.geser; this.geser += hening ? d : d * (1 - Math.exp(-dt * (this.ditahan ? 14 : 4))); hidup += Math.abs(d) > 0.002 ? 1 : 0; }
 		if (a.perbarui?.(dt, t, this, q.diam && !hening)) hidup++;
 		const n = dt > 0.026 ? 2 : 1, h = dt / n;
 		for (const b of a.benda) {
 			if (b.tunda > 0) { b.tunda -= dt; hidup++; continue; }
-			if (b.kriak) { b.riak -= dt; hidup++; if (b.riak <= 0) { b.vl += b.kriak; b.lompat = Math.max(b.lompat, 0.001); b.vx += (Math.random() - 0.5) * b.kriak * 2; b.vz += (Math.random() - 0.5) * b.kriak * 2; b.kriak = 0; } }
 			let dekat = 0, sx = 0, sz = 0;
 			if (b.reaktif && didalam && b.pr) {
 				const dx = kx - b.px, dy = ky - b.py, R = b.pr * 1.5 + 30;
 				dekat = Math.exp(-(dx * dx + dy * dy) / (R * R));
-				sx = jepit(dy / R, -1, 1) * dekat * 0.38; sz = -jepit(dx / R, -1, 1) * dekat * 0.38;
+				sx = jepit(dy / R, -1, 1) * dekat * 0.42; sz = -jepit(dx / R, -1, 1) * dekat * 0.42;
 			}
-			sx += M.vGulir * (b.goyang ?? 0.22) * (b.reaktif ? 1 : 0);
+			const su = b.reaktif && !b.induk ? M.vGulir * b.dalam : 0, sk = dekat * 0.1 + b.dorong;
+			b.dorong *= Math.exp(-dt * 1.6); if (b.dorong < 0.004) b.dorong = 0; else hidup++;
 			if (hening) { b.ada = b.tada; b.yaw = b.tyaw; continue; }
 			for (let i = 0; i < n; i++) {
-				if (b.lompat > 0 || b.vl > 0) {
-					b.vl -= 15 * h; b.lompat += b.vl * h;
-					if (b.lompat <= 0) { b.lompat = 0; b.vp += Math.min(5, -b.vl * 0.9); b.vl = b.vl < -1.4 ? -b.vl * 0.32 : 0; }
-				}
-				b.vy += ((b.tyaw - b.yaw) * 42 - b.vy * 9) * h; b.yaw += b.vy * h;
-				b.vx += ((sx - b.tx) * 130 - b.vx * 10) * h; b.tx += b.vx * h;
-				b.vz += ((sz - b.tz) * 130 - b.vz * 10) * h; b.tz += b.vz * h;
-				b.vp += (-b.pipih * 260 - b.vp * 13) * h; b.pipih = jepit(b.pipih + b.vp * h, -0.3, 0.3);
-				b.va += ((b.tada - b.ada) * 170 - b.va * 15) * h; b.ada += b.va * h;
-				b.angkat += (dekat * 0.16 - b.angkat) * Math.min(1, h * 12);
+				b.vy += ((b.tyaw - b.yaw) * 9 - b.vy * 5.6) * h; b.yaw += b.vy * h;
+				b.vx += ((sx - b.tx) * 26 - b.vx * 8.4) * h; b.tx += b.vx * h;
+				b.vz += ((sz - b.tz) * 26 - b.vz * 8.4) * h; b.tz += b.vz * h;
+				b.vk += ((sk - b.angkat) * 22 - b.vk * 9) * h; b.angkat += b.vk * h;
+				b.vu += ((su - b.alun) * 20 - b.vu * 8) * h; b.alun += b.vu * h;
+				b.va += ((b.tada - b.ada) * 30 - b.va * 10.6) * h; b.ada += b.va * h;
 			}
 			if (b.yaw === b.tyaw || Math.abs(b.tyaw - b.yaw) + Math.abs(b.vy) < 0.004) { b.yaw %= Math.PI * 2; b.tyaw = b.yaw = Math.abs(b.yaw) < 0.01 || Math.abs(Math.abs(b.yaw) - Math.PI * 2) < 0.01 ? 0 : b.yaw; b.vy = 0; }
-			if (b.lompat || Math.abs(b.vy) + Math.abs(b.vx) + Math.abs(b.vz) + Math.abs(b.vp) + Math.abs(b.va) > 0.012 || Math.abs(sx - b.tx) + Math.abs(sz - b.tz) + Math.abs(b.tada - b.ada) > 0.004) hidup++;
+			if (Math.abs(b.vy) + Math.abs(b.vx) + Math.abs(b.vz) + Math.abs(b.vk) + Math.abs(b.vu) + Math.abs(b.va) > 0.008 || Math.abs(sx - b.tx) + Math.abs(sz - b.tz) + Math.abs(b.tada - b.ada) > 0.004) hidup++;
 			if (b.diam && q.diam) { b.diam(b, t); hidup++; }
 		}
 		if (M.vGulir) hidup++;
+		if (a.pita && this.w && a.pita.langkah(dt, q.diam && !hening, didalam ? [kx, ky] : null, this)) hidup++;
 		return hidup > 0;
 	}
 
@@ -267,7 +276,7 @@ export class Panggung {
 		const { gl, kanvas } = M, a = this.adegan, K = a.kamera, w = this.w, h = this.h;
 		if (kanvas.width < w || kanvas.height < h) { kanvas.width = Math.max(kanvas.width, w); kanvas.height = Math.max(kanvas.height, h); }
 		// kamera
-		const asp = w / h, p = K.arah ?? [0, 0], ya = p[0] + this.cam[0] * (K.ayun ?? 0.35), pi = p[1] + this.cam[1] * (K.ayun ?? 0.35) * 0.45;
+		const asp = w / h, p = K.arah ?? [0, 0], ya = p[0] + (a.orbit ? this.geser : 0) + this.cam[0] * (K.ayun ?? 0.35), pi = p[1] + this.cam[1] * (K.ayun ?? 0.35) * 0.45;
 		const tg = K.target, tf = Math.tan((K.fov ?? 28) * Math.PI / 360);
 		const jarak = K.orto ? 20 : Math.max(K.tinggi / 2 / tf, (K.lebar ?? 0) / 2 / (tf * asp));
 		const cp = Math.cos(pi), ax = [Math.cos(ya), 0, -Math.sin(ya)], az = [Math.sin(ya) * cp, Math.sin(pi), Math.cos(ya) * cp];
@@ -282,8 +291,8 @@ export class Panggung {
 		// matriks benda + posisi layar
 		const tampak = [];
 		for (const b of a.benda) {
-			const s = b.s * Math.max(0, b.ada), g = ambilModel(b.model), sq = 1 - b.pipih * 0.5;
-			const sk = b.skala, lok = matriks(b.x, b.y + b.lompat + b.angkat + (1 - Math.min(1, b.ada)) * 1.2, b.z, b.rx + b.tx, b.ry + b.yaw, b.rz + b.tz, s * sq * (sk ? sk[0] : 1), s * b.sy * (1 + b.pipih), s * sq * (sk ? sk[1] : 1));
+			const s = b.s * Math.max(0, b.ada), g = ambilModel(b.model);
+			const sk = b.skala, lok = matriks(b.x, b.y + b.angkat + b.alun - (1 - Math.min(1, b.ada)) * 0.35, b.z, b.rx + b.tx, b.ry + b.yaw, b.rz + b.tz, s * (sk ? sk[0] : 1), s * b.sy, s * (sk ? sk[1] : 1));
 			if (b.induk) kali(b.induk.m, lok, b.m); else b.m.set(lok);
 			const m = b.m, cx = m[4] * g.tengah + m[12], cy = m[5] * g.tengah + m[13], cz = m[6] * g.tengah + m[14];
 			const W = V[3] * cx + V[7] * cy + V[11] * cz + V[15], X = (V[0] * cx + V[4] * cy + V[8] * cz + V[12]) / W, Y = (V[1] * cx + V[5] * cy + V[9] * cz + V[13]) / W;
@@ -293,33 +302,41 @@ export class Panggung {
 		}
 		// gambar
 		gl.viewport(0, 0, w, h); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.disable(gl.BLEND);
-		const ikat = (g) => { gl.bindBuffer(gl.ARRAY_BUFFER, g.v); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.i); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0); };
+		const ikat = (g) => { gl.bindBuffer(gl.ARRAY_BUFFER, g.v); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.i); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0); };
 		gl.enableVertexAttribArray(0); gl.enableVertexAttribArray(1); gl.enableVertexAttribArray(2);
-		gl.useProgram(M.badan.p); gl.uniformMatrix4fv(M.badan.u.V, false, V); gl.uniform3fv(M.badan.u.E, E); gl.uniform3fv(M.badan.u.A, a.redup ?? [0.62, 0.52, 0.84]);
+		gl.useProgram(M.badan.p); gl.uniformMatrix4fv(M.badan.u.V, false, V); gl.uniform3fv(M.badan.u.E, K.orto ? az.map((x) => x * 100) : E); gl.uniform3fv(M.badan.u.A, a.redup ?? [0.66, 0.64, 0.75]);
 		for (const [b, g] of tampak) {
-			ikat(g); gl.vertexAttribPointer(1, 4, gl.BYTE, true, 20, 12); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 20, 16);
+			ikat(g); gl.vertexAttribPointer(1, 4, gl.SHORT, true, 24, 12); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 24, 20);
 			gl.uniformMatrix4fv(M.badan.u.M, false, b.m); gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_SHORT, 0);
 		}
-		// bayangan datar di lantai: satu warna pekat, jadi tidak pernah menumpuk gelap
+		if (a.pita) {
+			const d = a.pita.data; gl.useProgram(M.pita.p); gl.uniformMatrix4fv(M.pita.u.V, false, V); gl.uniform3fv(M.pita.u.E, E); gl.uniform3fv(M.pita.u.A, a.redup ?? [0.66, 0.64, 0.75]); gl.uniform1i(M.pita.u.T, 0);
+			gl.bindTexture(gl.TEXTURE_2D, M.atlas.nota); gl.bindBuffer(gl.ARRAY_BUFFER, M.titikPita); gl.bufferData(gl.ARRAY_BUFFER, d, gl.DYNAMIC_DRAW);
+			gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 32, 12); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 32, 24);
+			gl.drawArrays(gl.TRIANGLE_STRIP, 0, d.length / 8);
+		}
+		gl.enable(gl.BLEND);
+		// bayangan lembut di lantai: makin tinggi bendanya, makin lebar dan pudar
 		if (a.bayangan) {
-			gl.disableVertexAttribArray(1); gl.disableVertexAttribArray(2);
-			gl.useProgram(M.bayang.p); gl.uniformMatrix4fv(M.bayang.u.V, false, V); gl.uniform3fv(M.bayang.u.A, a.bayangan);
-			const S = new Float32Array(16);
+			gl.disableVertexAttribArray(1); gl.disableVertexAttribArray(2); gl.depthMask(false);
+			gl.useProgram(M.bayang.p); gl.uniformMatrix4fv(M.bayang.u.V, false, V); gl.bindBuffer(gl.ARRAY_BUFFER, M.petak); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
 			for (const [b, g] of tampak) {
-				if (!b.bayang) continue;
-				const kx = L[0] / L[1], kz = L[2] / L[1], f = b.lantai + 0.004;
-				S.fill(0); S[0] = 1; S[4] = -kx; S[6] = -kz; S[10] = 1; S[12] = kx * f; S[13] = f; S[14] = kz * f; S[15] = 1;
-				ikat(g); gl.uniformMatrix4fv(M.bayang.u.M, false, kali(S, b.m)); gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_SHORT, 0);
+				if (!b.bayang || b.induk) continue;
+				const s = b.s * Math.min(1, b.ada), t = Math.max(0, b.y + b.angkat - b.lantai), kabur = 0.13 * (0.5 + s * 0.5) + t * 0.32, ay = b.ry + b.yaw;
+				gl.uniformMatrix4fv(M.bayang.u.M, false, matriks(b.x + 0.06 + t * 0.35, b.lantai + 0.004, b.z - 0.03 - t * 0.2, 0, ay, 0, 1));
+				gl.uniform3f(M.bayang.u.E, g.luas[0] * s, g.luas[1] * s, kabur); gl.uniform4f(M.bayang.u.A, a.bayangan[0], a.bayangan[1], a.bayangan[2], (a.pekat ?? 0.4) * Math.exp(-t * 0.95) * Math.min(1, b.ada));
+				gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 			}
+			gl.depthMask(true);
 		}
 		// gambar tempel: teks & layar
-		gl.enable(gl.BLEND); gl.enableVertexAttribArray(1); gl.disableVertexAttribArray(2);
+		gl.enableVertexAttribArray(1); gl.disableVertexAttribArray(2);
 		gl.useProgram(M.gambar.p); gl.uniformMatrix4fv(M.gambar.u.V, false, V); gl.uniform1i(M.gambar.u.T, 0);
 		for (const [b, g] of tampak) for (const l of g.label) {
 			const tx = l.layar ? (b.tex ? ambilTekstur(b.tex) : null) : M.atlas.t; if (!tx) continue;
 			gl.bindTexture(gl.TEXTURE_2D, tx); gl.bindBuffer(gl.ARRAY_BUFFER, l.b);
 			gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 20, 12);
-			gl.uniformMatrix4fv(M.gambar.u.M, false, b.m); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+			gl.uniform3f(M.gambar.u.E, l.bulat?.[0] ?? 1, l.bulat?.[1] ?? 0, 0); gl.uniformMatrix4fv(M.gambar.u.M, false, b.m); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 		}
 		this.ctx.clearRect(0, 0, w, h);
 		this.ctx.drawImage(kanvas, 0, kanvas.height - h, w, h, 0, 0, w, h);

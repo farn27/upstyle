@@ -2,7 +2,7 @@
 /**
  * jala.js — pembuat bentuk 3D prosedural (tanpa file model sama sekali).
  * Setiap benda di landing page dirakit dari kotak bulat, bentuk putar, tabung, dan pelat; hasilnya satu
- * buffer rapat (20 byte per titik) sehingga satu benda cukup digambar dengan satu perintah.
+ * buffer rapat (24 byte per titik) sehingga satu benda cukup digambar dengan satu perintah.
  */
 
 /** Matriks 4×4 kolom-utama: T · Ry · Rx · Rz · S */
@@ -53,9 +53,9 @@ export class Jala {
 	/** Kotak bersudut bulat, berpusat di (x,y,z). `kuncup` = perbandingan lebar sisi atas. */
 	kotak(w, h, d, warna, o = {}) {
 		const m = mat(o), wr = rgb(warna), kilap = o.kilap ?? 0.25;
-		const r = Math.min(o.r ?? 0.05, w / 2, h / 2, d / 2), n = r < 0.001 ? 0 : (o.n ?? 2), kc = o.kuncup ?? 1;
+		const r = Math.min(o.r ?? 0.05, w / 2, h / 2, d / 2), n = r < 0.001 ? 0 : (o.n ?? 3), kc = o.kuncup ?? 1;
 		const H = [w / 2, h / 2, d / 2];
-		const deret = (a) => (n === 0 ? [-a, a] : n === 1 ? [-a, r - a, a - r, a] : [-a, r * 0.42 - a, r - a, a - r, a - r * 0.42, a]);
+		const deret = (a) => (n === 0 ? [-a, a] : n === 1 ? [-a, r - a, a - r, a] : n === 3 ? [-a, r * 0.24 - a, r * 0.56 - a, r - a, a - r, a - r * 0.56, a - r * 0.24, a] : [-a, r * 0.42 - a, r - a, a - r, a - r * 0.42, a]);
 		for (let ax = 0; ax < 3; ax++) for (const sg of [-1, 1]) {
 			const u = (ax + 1) % 3, v = (ax + 2) % 3, du = deret(H[u]), dv = deret(H[v]), awal = this.p.length / 3;
 			for (const a of du) for (const b of dv) {
@@ -83,7 +83,7 @@ export class Jala {
 
 	/** Bentuk putar dari profil [[jari, tinggi, warna?], …] dari bawah ke atas. */
 	putar(profil, warna, o = {}) {
-		const m = mat(o), seg = o.seg ?? 20, kilap = o.kilap ?? 0.35, busur = o.busur ?? Math.PI * 2;
+		const m = mat(o), seg = o.seg ?? 40, kilap = o.kilap ?? 0.35, busur = o.busur ?? Math.PI * 2;
 		const nS = [];
 		for (let j = 0; j < profil.length - 1; j++) {
 			const dr = profil[j + 1][0] - profil[j][0], dy = profil[j + 1][1] - profil[j][1], l = Math.hypot(dr, dy) || 1;
@@ -106,21 +106,21 @@ export class Jala {
 	}
 
 	bola(r, warna, o = {}) {
-		const k = o.cincin ?? 9, pr = [];
+		const k = o.cincin ?? 14, pr = [];
 		for (let i = 0; i <= k; i++) { const a = -Math.PI / 2 + (i / k) * Math.PI; pr.push([Math.cos(a) * r, Math.sin(a) * r]); }
-		return this.putar(pr, warna, { seg: 14, ...o });
+		return this.putar(pr, warna, { seg: 24, ...o });
 	}
 
 	/** Donat: lingkaran jari-jari r diputar sejauh R. `dari..sampai` memotong profil (untuk glasir). */
 	donat(R, r, warna, o = {}) {
-		const k = o.cincin ?? 10, a0 = o.dari ?? 0, a1 = o.sampai ?? Math.PI * 2, pr = [];
+		const k = o.cincin ?? 18, a0 = o.dari ?? 0, a1 = o.sampai ?? Math.PI * 2, pr = [];
 		for (let i = 0; i <= k; i++) { const a = a0 + ((a1 - a0) * i) / k; pr.push([R + Math.cos(a) * r, Math.sin(a) * r]); }
-		return this.putar(pr, warna, { seg: 24, ...o });
+		return this.putar(pr, warna, { seg: 44, ...o });
 	}
 
 	/** Tabung mengikuti jalur titik. */
 	tabung(jalur, r, warna, o = {}) {
-		const m = mat(o), wr = rgb(warna), seg = o.seg ?? 8, kilap = o.kilap ?? 0.3, awal = this.p.length / 3;
+		const m = mat(o), wr = rgb(warna), seg = o.seg ?? 14, kilap = o.kilap ?? 0.3, awal = this.p.length / 3;
 		jalur.forEach((q, i) => {
 			const a = jalur[Math.max(0, i - 1)], b = jalur[Math.min(jalur.length - 1, i + 1)];
 			const t = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...t) || 1;
@@ -139,6 +139,19 @@ export class Jala {
 			const t = awal + i * k + s;
 			this.i.push(t, t + 1, t + k, t + 1, t + k + 1, t + k);
 		}
+		return this;
+	}
+
+	/** Lempeng: persegi bersudut bulat (jari-jari R) dengan tepi melengkung halus b. Muka menghadap +z. */
+	lempeng(w, h, d, R, b, warna, o = {}) {
+		const m = mat(o), wr = rgb(warna), kilap = o.kilap ?? 0.35, q = o.q ?? 7, k = o.k ?? 3, tepi = [];
+		b = Math.min(b, d / 2, R);
+		[[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]].forEach(([sx, sy, u]) => { for (let i = 0; i <= q; i++) { const a = ((u + i / q) * Math.PI) / 2; tepi.push([sx * (w / 2 - R), sy * (h / 2 - R), Math.cos(a), Math.sin(a)]); } });
+		const N = tepi.length, awal = this.p.length / 3, sudut = [];
+		for (let i = 0; i <= k; i++) sudut.push((i / k) * (Math.PI / 2)); for (let i = 0; i <= k; i++) sudut.push(((1 + i / k) * Math.PI) / 2);
+		sudut.forEach((t, i) => { const s = Math.sin(t), c = Math.cos(t), z = (i <= k ? 1 : -1) * (d / 2 - b) + b * c, r = R - b * (1 - s); for (const [x, y, ca, sa] of tepi) this._titik(m, x + ca * r, y + sa * r, z, ca * s, sa * s, c, wr, kilap); });
+		for (let i = 0; i < sudut.length - 1; i++) for (let e = 0; e < N; e++) { const f = (e + 1) % N, t = awal + i * N; this.i.push(t + e, t + f, t + N + e, t + f, t + N + f, t + N + e); }
+		for (const [s, t] of [[1, awal], [-1, awal + (sudut.length - 1) * N]]) { const c = this._titik(m, 0, 0, (s * d) / 2, 0, 0, s, wr, kilap); for (let e = 0; e < N; e++) this.i.push(c, t + e, t + ((e + 1) % N)); }
 		return this;
 	}
 
@@ -167,22 +180,22 @@ export class Jala {
 		const m = mat(o), titik = [];
 		for (const [x, y] of [[-w / 2, -h / 2], [w / 2, -h / 2], [-w / 2, h / 2], [w / 2, h / 2]])
 			titik.push(m[0] * x + m[4] * y + m[12], m[1] * x + m[5] * y + m[13], m[2] * x + m[6] * y + m[14]);
-		this.label.push({ nama, titik });
+		this.label.push({ nama, titik, bulat: o.bulat ? [w / h, o.bulat / h] : null });
 		return this;
 	}
 
-	/** Kemas ke buffer rapat: posisi float32×3, normal int8×4, warna uint8×4. */
+	/** Kemas ke buffer rapat: posisi float32×3, normal int16×4, warna uint8×4. */
 	kemas() {
-		const jml = this.p.length / 3, buf = new ArrayBuffer(jml * 20), f = new Float32Array(buf), b = new Int8Array(buf), u = new Uint8Array(buf);
-		let minY = 1e9, maxY = -1e9, rad = 0;
+		const jml = this.p.length / 3, buf = new ArrayBuffer(jml * 24), f = new Float32Array(buf), b = new Int16Array(buf), u = new Uint8Array(buf);
+		let minY = 1e9, maxY = -1e9, rad = 0, lx = 0, lz = 0;
 		for (let k = 0; k < jml; k++) {
 			const x = this.p[k * 3], y = this.p[k * 3 + 1], z = this.p[k * 3 + 2];
-			f[k * 5] = x; f[k * 5 + 1] = y; f[k * 5 + 2] = z;
-			for (let a = 0; a < 3; a++) b[k * 20 + 12 + a] = Math.round(this.n[k * 3 + a] * 127);
-			for (let a = 0; a < 4; a++) u[k * 20 + 16 + a] = this.c[k * 4 + a];
+			f[k * 6] = x; f[k * 6 + 1] = y; f[k * 6 + 2] = z; lx = Math.max(lx, Math.abs(x)); lz = Math.max(lz, Math.abs(z));
+			for (let a = 0; a < 3; a++) b[k * 12 + 6 + a] = Math.round(this.n[k * 3 + a] * 32767);
+			for (let a = 0; a < 4; a++) u[k * 24 + 20 + a] = this.c[k * 4 + a];
 			minY = Math.min(minY, y); maxY = Math.max(maxY, y); rad = Math.max(rad, Math.hypot(x, z));
 		}
 		const tengah = (minY + maxY) / 2;
-		return { titik: buf, indeks: new Uint16Array(this.i), tengah, jari: Math.max(rad, (maxY - minY) / 2), label: this.label };
+		return { titik: buf, indeks: new Uint16Array(this.i), tengah, jari: Math.max(rad, (maxY - minY) / 2), luas: [lx, lz], label: this.label };
 	}
 }
