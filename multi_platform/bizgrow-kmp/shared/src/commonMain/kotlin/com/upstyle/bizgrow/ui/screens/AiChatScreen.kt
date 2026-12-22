@@ -251,10 +251,10 @@ fun AiChatScreen(viewModel: AppViewModel) {
                                 .pressClick { sheetUnit = true }.padding(start = 10.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Rounded.Storefront, null, tint = BizgrowColors.Primary, modifier = Modifier.size(14.dp))
+                            Icon(Icons.Rounded.Storefront, null, tint = BizgrowColors.PrimaryTeks, modifier = Modifier.size(14.dp))
                             Spacer(Modifier.width(5.dp))
-                            Text(unitKonteks?.name ?: "Pilih unit", style = MaterialTheme.typography.labelMedium, color = BizgrowColors.Primary, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 150.dp))
-                            Icon(Icons.Rounded.UnfoldMore, null, tint = BizgrowColors.Primary, modifier = Modifier.size(14.dp))
+                            Text(unitKonteks?.name ?: "Pilih unit", style = MaterialTheme.typography.labelMedium, color = BizgrowColors.PrimaryTeks, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 150.dp))
+                            Icon(Icons.Rounded.UnfoldMore, null, tint = BizgrowColors.PrimaryTeks, modifier = Modifier.size(14.dp))
                         }
                     }
                 }
@@ -268,7 +268,7 @@ fun AiChatScreen(viewModel: AppViewModel) {
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             saran.forEach { s ->
                                 Text(
-                                    s, style = MaterialTheme.typography.labelMedium, color = BizgrowColors.Primary, fontWeight = FontWeight.SemiBold,
+                                    s, style = MaterialTheme.typography.labelMedium, color = BizgrowColors.PrimaryTeks, fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.clip(RoundedCornerShape(50)).background(BizgrowColors.Primary.copy(alpha = 0.10f))
                                         .border(1.dp, BizgrowColors.Primary.copy(alpha = 0.25f), RoundedCornerShape(50))
                                         .pressClick { kirim(s) }.padding(horizontal = 12.dp, vertical = 7.dp)
@@ -354,7 +354,7 @@ fun AiChatScreen(viewModel: AppViewModel) {
                                 Text(u.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                                 Text(kategoriDari(u.type).label + if (u.id == activeUnit?.id) " • unit aktif" else "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            if (dipilih) Icon(Icons.Rounded.CheckCircle, null, tint = BizgrowColors.Primary)
+                            if (dipilih) Icon(Icons.Rounded.CheckCircle, null, tint = BizgrowColors.PrimaryTeks)
                         }
                     }
                 }
@@ -538,7 +538,7 @@ private fun GelembungUser(m: AiMessage) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 3.dp, end = 4.dp)) {
                 Box(Modifier.size(5.dp).clip(CircleShape).background(BizgrowColors.Primary))
                 Spacer(Modifier.width(5.dp))
-                Text(m.unitName, style = MaterialTheme.typography.labelSmall, color = BizgrowColors.Primary, fontWeight = FontWeight.SemiBold)
+                Text(m.unitName, style = MaterialTheme.typography.labelSmall, color = BizgrowColors.PrimaryTeks, fontWeight = FontWeight.SemiBold)
             }
         }
         Text(
@@ -735,7 +735,7 @@ private fun PilihAkun(label: String, daftar: List<ChartOfAccount>, dipilih: Int?
                 daftar.forEach { a ->
                     DropdownMenuItem(
                         text = { Text("${a.kodeAkun} · ${a.namaAkun}") },
-                        trailingIcon = { if (a.id == dipilih) Icon(Icons.Rounded.Check, null, tint = BizgrowColors.Primary) },
+                        trailingIcon = { if (a.id == dipilih) Icon(Icons.Rounded.Check, null, tint = BizgrowColors.PrimaryTeks) },
                         onClick = { buka = false; onPilih(a.id) }
                     )
                 }
@@ -767,7 +767,7 @@ private fun InputBarAi(nilai: String, onUbah: (String) -> Unit, memuat: Boolean,
             placeholder = { Text("Tanya, catat, atau foto nota…", style = MaterialTheme.typography.bodyMedium) },
             trailingIcon = {
                 IconButton(onClick = onFoto, enabled = !memuat) {
-                    Icon(Icons.Rounded.PhotoCamera, "Foto nota / struk", tint = BizgrowColors.Primary)
+                    Icon(Icons.Rounded.PhotoCamera, "Foto nota / struk", tint = BizgrowColors.PrimaryTeks)
                 }
             },
             shape = RoundedCornerShape(24.dp),
@@ -805,7 +805,7 @@ private fun BarisSesi(s: AiSession, aktif: Boolean, onBuka: () -> Unit, onHapus:
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(s.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    color = if (aktif) BizgrowColors.Primary else MaterialTheme.colorScheme.onSurface)
+                    color = if (aktif) BizgrowColors.PrimaryTeks else MaterialTheme.colorScheme.onSurface)
                 Text(
                     "${tglSesi(s.updatedAt)} • ${s.messages.size} pesan" + if (hampirKedaluwarsa) " • segera kedaluwarsa" else "",
                     style = MaterialTheme.typography.labelSmall, color = if (hampirKedaluwarsa) BizgrowColors.Warning else MaterialTheme.colorScheme.onSurfaceVariant

@@ -161,14 +161,14 @@ fun SosmedScreen(viewModel: AppViewModel) {
                 colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = BizgrowColors.Primary,
                     unfocusedBorderColor = BizgrowColors.Gray200,
-                    focusedContainerColor = BizgrowColors.White,
-                    unfocusedContainerColor = BizgrowColors.White
+                    focusedContainerColor = BizgrowColors.Surface,
+                    unfocusedContainerColor = BizgrowColors.Surface
                 )
             )
 
             if (state.isLoading && state.posts.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = BizgrowColors.Primary)
+                    CircularProgressIndicator(color = BizgrowColors.PrimaryTeks)
                 }
             } else if (state.error != null && state.posts.isEmpty()) {
                 ErrorState(message = state.error ?: "Gagal memuat", onRetry = { viewModel.loadSosmedPosts() })
@@ -252,7 +252,7 @@ fun SosmedScreen(viewModel: AppViewModel) {
                         )
                         IconButton(onClick = { pilihFoto() }, enabled = !mengunggahFoto) {
                             if (mengunggahFoto) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                            else Icon(Icons.Default.Image, contentDescription = "Pilih foto dari galeri", tint = BizgrowColors.Primary)
+                            else Icon(Icons.Default.Image, contentDescription = "Pilih foto dari galeri", tint = BizgrowColors.PrimaryTeks)
                         }
                     }
                     OutlinedTextField(
@@ -288,12 +288,12 @@ fun SosmedScreen(viewModel: AppViewModel) {
                         enabled = !isGeneratingCaption
                     ) {
                         if (isGeneratingCaption) {
-                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = BizgrowColors.Primary)
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = BizgrowColors.PrimaryTeks)
                         } else {
-                            Icon(Icons.Default.AutoAwesome, null, tint = BizgrowColors.Primary)
+                            Icon(Icons.Default.AutoAwesome, null, tint = BizgrowColors.PrimaryTeks)
                         }
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(if (isGeneratingCaption) "Membuat caption..." else "AI Caption", color = BizgrowColors.Primary, fontWeight = FontWeight.Bold)
+                        Text(if (isGeneratingCaption) "Membuat caption..." else "AI Caption", color = BizgrowColors.PrimaryTeks, fontWeight = FontWeight.Bold)
                     }
                 }
             },
@@ -395,7 +395,7 @@ fun SosmedPostCard(post: SocialPost, onEdit: (SocialPost) -> Unit, onDelete: (So
 fun PlatformChip(label: String, selected: Boolean, gradient: List<Color>, onClick: () -> Unit) {
     Surface(
         shape = RoundedCornerShape(20.dp),
-        color = if (selected) gradient.first() else BizgrowColors.White,
+        color = if (selected) gradient.first() else BizgrowColors.Surface,
         contentColor = if (selected) Color.White else BizgrowColors.Gray700,
         border = if (!selected) androidx.compose.foundation.BorderStroke(1.dp, BizgrowColors.Gray200) else null,
         modifier = Modifier.clickable(onClick = onClick)

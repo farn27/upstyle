@@ -1,5 +1,6 @@
 package com.upstyle.bizgrow.ui.screens
 
+import com.upstyle.bizgrow.ui.theme.diTema
 import com.upstyle.bizgrow.ui.design.rupiah
 
 import androidx.compose.animation.AnimatedVisibility
@@ -290,8 +291,8 @@ fun TransactionEntryScreen(viewModel: AppViewModel) {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("COA belum di-setup", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = BizgrowColors.WarningDark)
-                            Text("Chart of Accounts diperlukan untuk entri transaksi double-entry.", style = MaterialTheme.typography.bodySmall, color = BizgrowColors.WarningDark)
+                            Text("COA belum di-setup", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = BizgrowColors.WarningDark.diTema())
+                            Text("Chart of Accounts diperlukan untuk entri transaksi double-entry.", style = MaterialTheme.typography.bodySmall, color = BizgrowColors.WarningDark.diTema())
                         }
                         Column(horizontalAlignment = Alignment.End) {
                             TextButton(
@@ -399,8 +400,8 @@ fun TransactionEntryScreen(viewModel: AppViewModel) {
                                 )
                             }
                             DropdownMenuItem(
-                                text = { Text("Tambah akun kas / bank…", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = BizgrowColors.Primary) },
-                                leadingIcon = { Icon(Icons.Rounded.AddCircleOutline, null, tint = BizgrowColors.Primary) },
+                                text = { Text("Tambah akun kas / bank…", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = BizgrowColors.PrimaryTeks) },
+                                leadingIcon = { Icon(Icons.Rounded.AddCircleOutline, null, tint = BizgrowColors.PrimaryTeks) },
                                 onClick = { showKasMenu = false; tambahKas = true }
                             )
                         }

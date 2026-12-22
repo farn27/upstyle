@@ -115,7 +115,7 @@ fun DepartmentCard(
                 Icon(
                     imageVector = Icons.Default.BusinessCenter,
                     contentDescription = null,
-                    tint = BizgrowColors.Primary,
+                    tint = BizgrowColors.PrimaryTeks,
                     modifier = Modifier.size(32.dp)
                 )
                 Spacer(Modifier.width(12.dp))

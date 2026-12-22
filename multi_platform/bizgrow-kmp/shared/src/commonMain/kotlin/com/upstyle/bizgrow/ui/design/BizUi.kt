@@ -1,5 +1,6 @@
 package com.upstyle.bizgrow.ui.design
 
+import com.upstyle.bizgrow.ui.theme.diTema
 import kotlinx.datetime.toLocalDateTime
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
@@ -276,7 +277,7 @@ fun IconBadge(
         Modifier.size(size).clip(shape).background(container),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(iconSize))
+        Icon(icon, contentDescription = null, tint = tint.diTema(), modifier = Modifier.size(iconSize))
     }
 }
 
@@ -297,7 +298,7 @@ fun StatTile(
         Spacer(Modifier.height(2.dp))
         Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (caption != null) {
-            Text(caption, style = MaterialTheme.typography.labelSmall, color = tint, maxLines = 1)
+            Text(caption, style = MaterialTheme.typography.labelSmall, color = tint.diTema(), maxLines = 1)
         }
     }
 }
@@ -419,7 +420,7 @@ fun StatusChip(text: String, color: Color, modifier: Modifier = Modifier) {
             .clip(RoundedCornerShape(50))
             .background(color.copy(alpha = if (LocalBizPalette.current.isDark) 0.22f else 0.12f))
             .padding(horizontal = 10.dp, vertical = 3.dp),
-        color = color,
+        color = color.diTema(),
         style = MaterialTheme.typography.labelSmall,
         maxLines = 1
     )

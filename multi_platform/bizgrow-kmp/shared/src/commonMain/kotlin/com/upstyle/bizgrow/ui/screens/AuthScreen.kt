@@ -1,5 +1,6 @@
 package com.upstyle.bizgrow.ui.screens
 
+import com.upstyle.bizgrow.ui.theme.diTema
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -46,7 +47,7 @@ fun AuthScreen(viewModel: AppViewModel) {
 
         Surface(color = BizgrowColors.PrimaryLight, shape = RoundedCornerShape(24.dp), modifier = Modifier.size(80.dp)) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.BusinessCenter, null, Modifier.size(40.dp), tint = BizgrowColors.Primary)
+                Icon(Icons.Default.BusinessCenter, null, Modifier.size(40.dp), tint = BizgrowColors.PrimaryTeks)
             }
         }
         
@@ -133,7 +134,7 @@ fun AuthScreen(viewModel: AppViewModel) {
 
                 if (errorMsg != null || uiState.error != null) {
                     Surface(color = BizgrowColors.DangerLight, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
-                        Text(errorMsg ?: uiState.error ?: "", Modifier.padding(12.dp), color = BizgrowColors.DangerDark, fontSize = 13.sp)
+                        Text(errorMsg ?: uiState.error ?: "", Modifier.padding(12.dp), color = BizgrowColors.DangerDark.diTema(), fontSize = 13.sp)
                     }
                 }
                 successMsg?.let {

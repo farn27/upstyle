@@ -1,5 +1,6 @@
 package com.upstyle.bizgrow.ui.screens
 
+import com.upstyle.bizgrow.ui.theme.diTema
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -117,7 +118,7 @@ fun BizgrowAcademy(viewModel: AppViewModel, modifier: Modifier = Modifier) {
                     IconBadge(Icons.Rounded.School, BizgrowColors.Violet, size = 40.dp, iconSize = 20.dp)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(tag, style = MaterialTheme.typography.labelSmall, color = BizgrowColors.Violet, fontWeight = FontWeight.Bold)
+                        Text(tag, style = MaterialTheme.typography.labelSmall, color = BizgrowColors.Violet.diTema(), fontWeight = FontWeight.Bold)
                         Text(judul, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     }
                     Icon(Icons.Rounded.AutoAwesome, null, tint = BizgrowColors.Violet, modifier = Modifier.size(18.dp))

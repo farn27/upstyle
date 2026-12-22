@@ -125,7 +125,7 @@ fun ApprovalRequestCard(
                 modifier = Modifier.size(48.dp).padding(8.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(typeIcon, null, tint = BizgrowColors.Primary, modifier = Modifier.size(32.dp))
+                Icon(typeIcon, null, tint = BizgrowColors.PrimaryTeks, modifier = Modifier.size(32.dp))
             }
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
@@ -139,7 +139,7 @@ fun ApprovalRequestCard(
                 Spacer(Modifier.height(8.dp))
                 Text(request.description, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(8.dp))
-                Text(request.amount.toRupiah(), fontSize = 18.sp, fontWeight = FontWeight.Black, color = BizgrowColors.Primary)
+                Text(request.amount.toRupiah(), fontSize = 18.sp, fontWeight = FontWeight.Black, color = BizgrowColors.PrimaryTeks)
                 Spacer(Modifier.height(4.dp))
                 Text("Diajukan: ${request.createdAt.tanggalJam()}", fontSize = 11.sp, color = BizgrowColors.Gray500)
             }

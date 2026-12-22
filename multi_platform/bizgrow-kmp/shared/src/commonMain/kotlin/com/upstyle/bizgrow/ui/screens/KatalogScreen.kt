@@ -69,12 +69,12 @@ fun KatalogScreen(viewModel: AppViewModel) {
                     shape = RoundedCornerShape(16.dp)
                 ) {
                     Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Link, null, tint = BizgrowColors.Primary, modifier = Modifier.size(32.dp))
+                        Icon(Icons.Default.Link, null, tint = BizgrowColors.PrimaryTeks, modifier = Modifier.size(32.dp))
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Portal Katalog", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = BizgrowColors.PrimaryDark)
+                            Text("Portal Katalog", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = BizgrowColors.PrimaryTeks)
                             if (settings.isActive && settings.slug.isNotEmpty()) {
-                                Text("${viewModel.session.getServerUrl().trimEnd('/')}/w/${settings.slug}", fontSize = 12.sp, color = BizgrowColors.Primary)
+                                Text("${viewModel.session.getServerUrl().trimEnd('/')}/w/${settings.slug}", fontSize = 12.sp, color = BizgrowColors.PrimaryTeks)
                             } else {
                                 Text("Belum aktif", fontSize = 12.sp, color = BizgrowColors.Gray500)
                             }
@@ -159,7 +159,7 @@ fun KatalogSettingsDialog(
                     }
                     Switch(checked = aktif, onCheckedChange = { aktif = it })
                 }
-                Text(link, style = MaterialTheme.typography.bodySmall, color = BizgrowColors.Primary)
+                Text(link, style = MaterialTheme.typography.bodySmall, color = BizgrowColors.PrimaryTeks)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(link)); tersalin = true }) {
                         Text(if (tersalin) "Tersalin" else "Salin link")
@@ -182,7 +182,7 @@ fun KatalogProductCard(product: KatalogProduct, onToggle: (String) -> Unit) {
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (product.isPublished) Color.White else BizgrowColors.Gray100
+            containerColor = if (product.isPublished) BizgrowColors.Surface else BizgrowColors.Gray100
         )
     ) {
         Column {
@@ -218,7 +218,7 @@ fun KatalogProductCard(product: KatalogProduct, onToggle: (String) -> Unit) {
                     product.hargaJual.toRupiah(),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Black,
-                    color = if (product.isPublished) BizgrowColors.Primary else BizgrowColors.Gray500
+                    color = if (product.isPublished) BizgrowColors.PrimaryTeks else BizgrowColors.Gray500
                 )
                 Spacer(Modifier.height(8.dp))
                 Button(

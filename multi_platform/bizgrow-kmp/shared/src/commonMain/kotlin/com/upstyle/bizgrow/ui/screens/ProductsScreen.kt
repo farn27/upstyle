@@ -117,7 +117,7 @@ fun ProductsScreen(viewModel: AppViewModel) {
                         Text(
                             "${selectedProductIds.size} dipilih",
                             fontWeight = FontWeight.Black,
-                            color = BizgrowColors.Primary,
+                            color = BizgrowColors.PrimaryTeks,
                             fontSize = 20.sp
                         )
                     } else {
@@ -220,7 +220,7 @@ fun ProductsScreen(viewModel: AppViewModel) {
                             Icon(
                                 if (allSelected) Icons.Default.CheckBox else Icons.Default.CheckBoxOutlineBlank,
                                 "Pilih Semua",
-                                tint = BizgrowColors.Primary
+                                tint = BizgrowColors.PrimaryTeks
                             )
                         }
                     }
@@ -269,9 +269,9 @@ fun ProductsScreen(viewModel: AppViewModel) {
                                 }
                                 .padding(8.dp)
                         ) {
-                            Icon(Icons.Default.PriceChange, null, tint = BizgrowColors.Primary, modifier = Modifier.size(24.dp))
+                            Icon(Icons.Default.PriceChange, null, tint = BizgrowColors.PrimaryTeks, modifier = Modifier.size(24.dp))
                             Spacer(Modifier.height(2.dp))
-                            Text("Update Harga", fontSize = 10.sp, fontWeight = FontWeight.Medium, color = BizgrowColors.Primary)
+                            Text("Update Harga", fontSize = 10.sp, fontWeight = FontWeight.Medium, color = BizgrowColors.PrimaryTeks)
                         }
                         // Arsip
                         Column(
@@ -352,8 +352,8 @@ fun ProductsScreen(viewModel: AppViewModel) {
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = BizgrowColors.Primary,
                         unfocusedBorderColor = BizgrowColors.Gray200,
-                        focusedContainerColor = BizgrowColors.White,
-                        unfocusedContainerColor = BizgrowColors.White
+                        focusedContainerColor = BizgrowColors.Surface,
+                        unfocusedContainerColor = BizgrowColors.Surface
                     )
                 )
             }
@@ -377,8 +377,8 @@ fun ProductsScreen(viewModel: AppViewModel) {
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Default.FilterList, null, modifier = Modifier.size(14.dp), tint = BizgrowColors.Primary)
-                            Text("Filter aktif", fontSize = 11.sp, color = BizgrowColors.Primary, fontWeight = FontWeight.Bold)
+                            Icon(Icons.Default.FilterList, null, modifier = Modifier.size(14.dp), tint = BizgrowColors.PrimaryTeks)
+                            Text("Filter aktif", fontSize = 11.sp, color = BizgrowColors.PrimaryTeks, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.width(4.dp))
                             Icon(
                                 Icons.Default.Close,
@@ -391,7 +391,7 @@ fun ProductsScreen(viewModel: AppViewModel) {
                                     filterStockMax = 1000f
                                     filterKategoriId = null
                                 },
-                                tint = BizgrowColors.Primary
+                                tint = BizgrowColors.PrimaryTeks
                             )
                         }
                     }
@@ -413,7 +413,7 @@ fun ProductsScreen(viewModel: AppViewModel) {
                     val isSelected = filterType == label
                     Surface(
                         shape = RoundedCornerShape(20.dp),
-                        color = if (isSelected) color else BizgrowColors.White,
+                        color = if (isSelected) color else BizgrowColors.Surface,
                         contentColor = if (isSelected) BizgrowColors.White else BizgrowColors.Gray700,
                         border = if (!isSelected) BorderStroke(1.dp, BizgrowColors.Gray200) else null,
                         modifier = Modifier.clickable { filterType = label }
@@ -431,7 +431,7 @@ fun ProductsScreen(viewModel: AppViewModel) {
             // ── Content ───────────────────────────────────────────────────────
             if (uiState.isLoading && products.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = BizgrowColors.Primary)
+                    CircularProgressIndicator(color = BizgrowColors.PrimaryTeks)
                 }
             } else if (filteredProducts.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -593,7 +593,7 @@ fun ProductItemCardWithVariants(
         label = "cardBorder"
     )
     val cardBgColor by animateColorAsState(
-        targetValue = if (isSelected) BizgrowColors.PrimaryLight else BizgrowColors.White,
+        targetValue = if (isSelected) BizgrowColors.PrimaryLight else BizgrowColors.Surface,
         label = "cardBg"
     )
 
@@ -658,7 +658,7 @@ fun ProductItemCardWithVariants(
                                     product.kategori,
                                     fontSize = 10.sp,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                    color = BizgrowColors.Primary,
+                                    color = BizgrowColors.PrimaryTeks,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
@@ -706,7 +706,7 @@ fun ProductItemCardWithVariants(
                         "${(product.hargaJual.toDouble()).toDouble().rupiah()}",
                         fontWeight = FontWeight.Black,
                         fontSize = 15.sp,
-                        color = BizgrowColors.Primary
+                        color = BizgrowColors.PrimaryTeks
                     )
                     val stockColor = when {
                         isHabis -> BizgrowColors.Danger
@@ -728,7 +728,7 @@ fun ProductItemCardWithVariants(
                             Icon(
                                 if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                                 contentDescription = if (isExpanded) "Tutup variasi" else "Lihat variasi",
-                                tint = BizgrowColors.Primary,
+                                tint = BizgrowColors.PrimaryTeks,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -842,7 +842,7 @@ fun VariantRow(variant: ProductVariant) {
                 "${(variant.hargaJual).toDouble().rupiah()}",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
-                color = BizgrowColors.Primary
+                color = BizgrowColors.PrimaryTeks
             )
             val stockColor = if (variant.stok <= 0) BizgrowColors.Danger
             else if (variant.stok <= variant.minStok) BizgrowColors.Warning
@@ -907,7 +907,7 @@ fun AdvancedProductFilterSheet(
                     Text(
                         "${(localPriceRange.start).toDouble().rupiah()} – ${(localPriceRange.endInclusive).toDouble().rupiah()}",
                         fontSize = 12.sp,
-                        color = BizgrowColors.Primary,
+                        color = BizgrowColors.PrimaryTeks,
                         fontWeight = FontWeight.Medium
                     )
                 }
@@ -939,7 +939,7 @@ fun AdvancedProductFilterSheet(
                     Text(
                         "${localStockRange.start.toInt()} – ${localStockRange.endInclusive.toInt()} unit",
                         fontSize = 12.sp,
-                        color = BizgrowColors.Primary,
+                        color = BizgrowColors.PrimaryTeks,
                         fontWeight = FontWeight.Medium
                     )
                 }
@@ -1077,7 +1077,7 @@ fun BulkOperationProgressSheet(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    CircularProgressIndicator(color = BizgrowColors.Primary)
+                    CircularProgressIndicator(color = BizgrowColors.PrimaryTeks)
                     Text("Memproses...", color = BizgrowColors.Gray600, fontWeight = FontWeight.Medium)
                     LinearProgressIndicator(
                         progress = { bulkOpState.progress },

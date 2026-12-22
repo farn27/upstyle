@@ -1,5 +1,6 @@
 package com.upstyle.bizgrow.ui.screens
 
+import com.upstyle.bizgrow.ui.theme.diTema
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -249,8 +250,8 @@ fun AiRichText(
 ) {
     val blok = remember(teks) { parseAi(teks) }
     val warnaTeks = MaterialTheme.colorScheme.onSurface
-    val kode = BizgrowColors.Violet
-    val link = BizgrowColors.Primary
+    val kode = BizgrowColors.Violet.diTema()
+    val link = BizgrowColors.PrimaryTeks
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         blok.forEach { b ->
             when (b) {
@@ -266,7 +267,7 @@ fun AiRichText(
                     TeksSebaris(b.teks, kode, link, onTautan, MaterialTheme.typography.bodyMedium.copy(color = warnaTeks, lineHeight = 21.sp), Modifier.weight(1f))
                 }
                 is AiBlock.Nomor -> Row(Modifier.padding(start = 2.dp)) {
-                    Text("${b.no}.", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = BizgrowColors.Primary, modifier = Modifier.width(24.dp))
+                    Text("${b.no}.", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = BizgrowColors.PrimaryTeks, modifier = Modifier.width(24.dp))
                     TeksSebaris(b.teks, kode, link, onTautan, MaterialTheme.typography.bodyMedium.copy(color = warnaTeks, lineHeight = 21.sp), Modifier.weight(1f))
                 }
                 is AiBlock.Kutipan -> Row(
@@ -377,7 +378,7 @@ private fun TeksSebaris(
                 links.forEach { l ->
                     Text(
                         "→ ${l.label}",
-                        style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = BizgrowColors.Primary,
+                        style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = BizgrowColors.PrimaryTeks,
                         modifier = Modifier.clip(CircleShape).background(BizgrowColors.Primary.copy(alpha = 0.12f))
                             .pressClick { onTautan(l.url) }.padding(horizontal = 12.dp, vertical = 6.dp)
                     )
@@ -396,14 +397,14 @@ private fun TabelAi(t: AiBlock.Tabel) {
     ) {
         Row(Modifier.background(BizgrowColors.Primary.copy(alpha = 0.10f))) {
             t.header.forEach { h ->
-                Text(inlineAi(h, BizgrowColors.Violet, BizgrowColors.Primary).first, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
+                Text(inlineAi(h, BizgrowColors.Violet.diTema(), BizgrowColors.PrimaryTeks).first, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.widthIn(min = 92.dp, max = 180.dp).padding(horizontal = 10.dp, vertical = 8.dp))
             }
         }
         t.baris.forEachIndexed { n, baris ->
             Row(Modifier.background(if (n % 2 == 1) p.surfaceVariant.copy(alpha = 0.5f) else Color.Transparent)) {
                 for (k in 0 until kolom) {
-                    Text(inlineAi(baris.getOrElse(k) { "" }, BizgrowColors.Violet, BizgrowColors.Primary).first, style = MaterialTheme.typography.bodySmall,
+                    Text(inlineAi(baris.getOrElse(k) { "" }, BizgrowColors.Violet.diTema(), BizgrowColors.PrimaryTeks).first, style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.widthIn(min = 92.dp, max = 180.dp).padding(horizontal = 10.dp, vertical = 7.dp))
                 }
             }

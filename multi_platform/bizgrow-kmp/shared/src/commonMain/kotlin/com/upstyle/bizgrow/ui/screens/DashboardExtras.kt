@@ -1,5 +1,6 @@
 package com.upstyle.bizgrow.ui.screens
 
+import com.upstyle.bizgrow.ui.theme.diTema
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -191,8 +192,8 @@ fun StokMenipisCard(daftar: List<LowStockProduct>, onBuka: () -> Unit, modifier:
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.ErrorOutline, null, tint = BizgrowColors.WarningDark, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
-            Text("${daftar.size} produk stok menipis", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = BizgrowColors.WarningDark, modifier = Modifier.weight(1f))
-            Text("Kelola stok", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = BizgrowColors.WarningDark,
+            Text("${daftar.size} produk stok menipis", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = BizgrowColors.WarningDark.diTema(), modifier = Modifier.weight(1f))
+            Text("Kelola stok", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = BizgrowColors.WarningDark.diTema(),
                 modifier = Modifier.clip(RoundedCornerShape(8.dp)).pressClick(onClick = onBuka).padding(horizontal = 6.dp, vertical = 4.dp))
             Icon(Icons.Rounded.Close, "Tutup", tint = BizgrowColors.WarningDark, modifier = Modifier.size(28.dp).clip(CircleShape).pressClick { ditutup = true }.padding(5.dp))
         }
@@ -200,7 +201,7 @@ fun StokMenipisCard(daftar: List<LowStockProduct>, onBuka: () -> Unit, modifier:
         daftar.take(5).forEach { p ->
             Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(p.nama, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
-                Text("Sisa ${p.stok}/${p.minStok}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = BizgrowColors.WarningDark,
+                Text("Sisa ${p.stok}/${p.minStok}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = BizgrowColors.WarningDark.diTema(),
                     modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(BizgrowColors.Warning.copy(alpha = 0.25f)).padding(horizontal = 8.dp, vertical = 2.dp))
             }
         }
@@ -217,7 +218,7 @@ fun TagihanJatuhTempo(fd: FinanceData?, viewModel: AppViewModel, modifier: Modif
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(7.dp).clip(CircleShape).background(BizgrowColors.Danger))
             Spacer(Modifier.width(8.dp))
-            Text("Tagihan jatuh tempo!", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = BizgrowColors.DangerDark)
+            Text("Tagihan jatuh tempo!", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = BizgrowColors.DangerDark.diTema())
         }
         if (ar > 0) BarisTagihan("$ar piutang pelanggan") { viewModel.navigate(Screen.Piutang) }
         if (ap > 0) BarisTagihan("$ap hutang supplier") { viewModel.navigate(Screen.Hutang) }

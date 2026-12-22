@@ -343,7 +343,7 @@ fun AddEmployeeBottomSheet(
             onDismiss()
         }
     ) {
-        Text("IDENTITAS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black, color = BizgrowColors.Primary)
+        Text("IDENTITAS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black, color = BizgrowColors.PrimaryTeks)
         BizTextField(nama, { nama = it }, "Nama lengkap *", placeholder = "Nama sesuai KTP")
         BizTextField(nik, { nik = it.filter(Char::isDigit) }, "NIK / No. KTP", keyboardType = KeyboardType.Number)
         BizTextField(email, { email = it }, "Email", placeholder = "nama@perusahaan.com", keyboardType = KeyboardType.Email, isError = !emailValid, supportingText = if (!emailValid) "Format email belum benar" else null)
@@ -351,7 +351,7 @@ fun AddEmployeeBottomSheet(
         BizTextField(alamat, { alamat = it }, "Alamat", singleLine = false)
         PilihanPil("Golongan darah", golDarah, darah) { darah = it }
 
-        Text("PEKERJAAN", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black, color = BizgrowColors.Primary, modifier = Modifier.padding(top = 6.dp))
+        Text("PEKERJAAN", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black, color = BizgrowColors.PrimaryTeks, modifier = Modifier.padding(top = 6.dp))
         BizTextField(jabatan, { jabatan = it }, "Jabatan *", placeholder = "Kasir, Barista, Manajer Toko…")
         BizTextField(divisi, { divisi = it }, "Divisi", placeholder = "Operations, Finance, Marketing…")
         PilihanField("Golongan", golonganKerja, golongan, { golongan = it })
@@ -364,17 +364,17 @@ fun AddEmployeeBottomSheet(
             TanggalField("Kontrak berakhir", kontrakSelesai) { kontrakSelesai = it }
         }
 
-        Text("KOMPENSASI", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black, color = BizgrowColors.Primary, modifier = Modifier.padding(top = 6.dp))
+        Text("KOMPENSASI", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black, color = BizgrowColors.PrimaryTeks, modifier = Modifier.padding(top = 6.dp))
         AngkaField(gaji, { gaji = it }, "Gaji pokok (Rp)", desimal = false)
         BizTextField(bank, { bank = it }, "Nama bank", placeholder = "Contoh: BCA")
         BizTextField(rekening, { rekening = it.filter(Char::isDigit) }, "Nomor rekening", keyboardType = KeyboardType.Number)
         BizTextField(npwp, { npwp = it }, "NPWP")
 
-        Text("KONTAK DARURAT", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black, color = BizgrowColors.Primary, modifier = Modifier.padding(top = 6.dp))
+        Text("KONTAK DARURAT", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black, color = BizgrowColors.PrimaryTeks, modifier = Modifier.padding(top = 6.dp))
         BizTextField(darurat, { darurat = it }, "Nama / telepon kontak darurat")
         BizTextField(hubungan, { hubungan = it }, "Hubungan", placeholder = "Suami / Istri / Orang tua")
 
-        Text("AKSES PORTAL KARYAWAN", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black, color = BizgrowColors.Primary, modifier = Modifier.padding(top = 6.dp))
+        Text("AKSES PORTAL KARYAWAN", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black, color = BizgrowColors.PrimaryTeks, modifier = Modifier.padding(top = 6.dp))
         BizTextField(password, { password = it }, "Password portal *", isPassword = true, supportingText = "Minimal 6 karakter")
         AngkaField(pin, { pin = it.take(4) }, "PIN 4 digit *", desimal = false, supporting = "Untuk otorisasi di kasir")
     }

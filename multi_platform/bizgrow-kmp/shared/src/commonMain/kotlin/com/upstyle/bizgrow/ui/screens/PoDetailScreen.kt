@@ -215,7 +215,7 @@ fun PoDetailScreen(viewModel: AppViewModel) {
                     FormPo.BATAL -> BizTextField(teks1, { teks1 = it }, "Alasan (opsional)")
                 }
                 if (f != FormPo.BATAL) {
-                    Text("JUMLAH PER BARANG", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black, color = BizgrowColors.Primary)
+                    Text("JUMLAH PER BARANG", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black, color = BizgrowColors.PrimaryTeks)
                     d.items.forEach { i ->
                         val m = maks(i)
                         if (m > 0) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -1,5 +1,6 @@
 package com.upstyle.bizgrow.ui.screens
 
+import com.upstyle.bizgrow.ui.theme.diTema
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -184,7 +185,7 @@ private fun DashboardAnalisis(d: LaporanDashboard, tahun: Int) {
         d.produkTerlaris.forEachIndexed { i, p ->
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(26.dp).clip(CircleShape).background(BizgrowColors.Primary.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
-                    Text("${i + 1}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = BizgrowColors.Primary)
+                    Text("${i + 1}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = BizgrowColors.PrimaryTeks)
                 }
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
@@ -227,7 +228,7 @@ private fun LabaRugiFormal(l: LaporanLabaRugi, periode: String) {
                 Text("Laporan Laba Rugi", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(periode, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Text("DOUBLE-ENTRY STANDARD", style = MaterialTheme.typography.labelSmall, color = BizgrowColors.Primary, fontWeight = FontWeight.Bold,
+            Text("DOUBLE-ENTRY STANDARD", style = MaterialTheme.typography.labelSmall, color = BizgrowColors.PrimaryTeks, fontWeight = FontWeight.Bold,
                 modifier = Modifier.clip(CircleShape).background(BizgrowColors.Primary.copy(alpha = 0.10f)).padding(horizontal = 8.dp, vertical = 3.dp))
         }
         Spacer(Modifier.height(10.dp))
@@ -266,7 +267,7 @@ private fun BarisTotal(label: String, nilai: Double, warna: Color, besar: Boolea
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(label, style = if (besar) MaterialTheme.typography.titleSmall else MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-        Text(nilai.rupiah(), style = if (besar) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = warna)
+        Text(nilai.rupiah(), style = if (besar) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = warna.diTema())
     }
 }
 
@@ -279,12 +280,12 @@ private fun NeracaFormal(n: LaporanNeraca, labaBerjalan: Double) {
     BizSurface(Modifier.fillMaxWidth()) {
         Text("Neraca (Balance Sheet)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(4.dp))
-        Text("ASET", style = MaterialTheme.typography.labelSmall, color = BizgrowColors.Primary, fontWeight = FontWeight.Black, modifier = Modifier.padding(top = 8.dp))
+        Text("ASET", style = MaterialTheme.typography.labelSmall, color = BizgrowColors.PrimaryTeks, fontWeight = FontWeight.Black, modifier = Modifier.padding(top = 8.dp))
         BlokAkun("Aset lancar", n.asetLancar, n.totalAsetLancar, "Total aset lancar", "Belum ada aset lancar.")
         if (n.asetTetap.isNotEmpty()) BlokAkun("Aset tetap", n.asetTetap, n.totalAsetTetap, "Total aset tetap", null)
         BarisTotal("Total aset", n.totalAset, BizgrowColors.Primary, besar = true)
 
-        Text("LIABILITAS & EKUITAS", style = MaterialTheme.typography.labelSmall, color = BizgrowColors.Violet, fontWeight = FontWeight.Black, modifier = Modifier.padding(top = 18.dp))
+        Text("LIABILITAS & EKUITAS", style = MaterialTheme.typography.labelSmall, color = BizgrowColors.Violet.diTema(), fontWeight = FontWeight.Black, modifier = Modifier.padding(top = 18.dp))
         BlokAkun("Liabilitas (hutang)", n.liabilitasLancar + n.liabilitasJangkaPanjang, n.totalLiabilitas, "Total liabilitas", "Tidak ada liabilitas.")
         BlokAkun("Ekuitas modal", n.ekuitas, n.totalEkuitas - labaBerjalan, "Subtotal modal", null)
         Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {

@@ -77,7 +77,7 @@ fun BukuBesarScreen(viewModel: AppViewModel) {
                                 }
                                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                                     Text("Saldo akhir", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text((d?.saldoAkhir ?: 0.0).rupiah(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = BizgrowColors.Primary)
+                                    Text((d?.saldoAkhir ?: 0.0).rupiah(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = BizgrowColors.PrimaryTeks)
                                 }
                             }
                             HorizontalDivider(Modifier.padding(vertical = 10.dp), color = MaterialTheme.colorScheme.outlineVariant)

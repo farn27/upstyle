@@ -61,7 +61,7 @@ private fun KartuLipat(judul: String, ringkas: String? = null, label: String? = 
     BizSurface(Modifier.fillMaxWidth(), onClick = { buka = !buka }, contentPadding = PaddingValues(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                if (label != null) Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = BizgrowColors.Primary, fontWeight = FontWeight.Bold)
+                if (label != null) Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = BizgrowColors.PrimaryTeks, fontWeight = FontWeight.Bold)
                 Text(judul, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 if (ringkas != null && !buka) Text(ringkas, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -80,7 +80,7 @@ private fun TabPanduan(daftar: List<BantuanPanduan>) {
                 Spacer(Modifier.height(8.dp))
                 g.steps.forEachIndexed { i, langkah ->
                     Row(Modifier.padding(vertical = 4.dp)) {
-                        Text("${i + 1}.", fontWeight = FontWeight.Bold, color = BizgrowColors.Primary, modifier = Modifier.width(24.dp))
+                        Text("${i + 1}.", fontWeight = FontWeight.Bold, color = BizgrowColors.PrimaryTeks, modifier = Modifier.width(24.dp))
                         Text(langkah, style = MaterialTheme.typography.bodyMedium)
                     }
                 }

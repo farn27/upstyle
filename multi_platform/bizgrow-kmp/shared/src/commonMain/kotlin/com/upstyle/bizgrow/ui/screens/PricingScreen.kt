@@ -49,7 +49,7 @@ fun PricingScreen(viewModel: AppViewModel) {
                                 Text("Beli ${p.hargaBeli.rupiah()}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Column(horizontalAlignment = Alignment.End) {
-                                Text(p.hargaJual.rupiah(), fontWeight = FontWeight.Bold, color = BizgrowColors.Primary)
+                                Text(p.hargaJual.rupiah(), fontWeight = FontWeight.Bold, color = BizgrowColors.PrimaryTeks)
                                 if (m != null) StatusChip("Margin ${"%.0f".format(m)}%", warna)
                             }
                         }
