@@ -31,6 +31,7 @@ import { bisaDijual } from '$lib/jenisProduk';
 import { getActivePosFeatures } from '$lib/posFeatures';
 import { pilihAkunDefault } from '$lib/server/catatTransaksi';
 import { hitungPpn, tarifPpnAktif, pastikanAkunPpnKeluaran, pastikanAkunServis, pastikanAkunPajakResto } from '$lib/server/pajak';
+import { jurnalHpp } from '$lib/server/jurnalOtomatis';
 import { hitungBiayaTambahan } from '$lib/posProfil';
 import { tandaiBerubah } from '$lib/server/cacheVersi';
 import { triggerEvent } from '$lib/server/pusher';
@@ -60,6 +61,31 @@ export function normalisasiMetodeBayar(metode) {
 /** @param {string} metode */
 export function metodeTunai(metode) {
 	return normalisasiMetodeBayar(metode) === 'TUNAI';
+}
+
+/**
+ * Uang yang benar-benar diterima per metode, jumlahnya SAMA PERSIS dengan total order. Kembalian diambil dari
+ * tunai dulu. Dulu seluruh total dijurnal ke akun metode pertama: 20.000 tunai + 30.000 QRIS masuk Kas Tunai 50.000.
+ * @param {{ method: string, amount: number }[]} daftar @param {number} total
+ * @returns {{ method: string, amount: number }[]}
+ */
+export function bagiPembayaran(daftar, total) {
+	/** @type {Map<string, number>} */
+	const per = new Map();
+	for (const p of daftar) {
+		const m = normalisasiMetodeBayar(p.method);
+		per.set(m, (per.get(m) || 0) + Number(p.amount || 0));
+	}
+	const hasil = [...per].map(([method, amount]) => ({ method, amount }));
+	let lebih = hasil.reduce((s, p) => s + p.amount, 0) - total;
+	if (lebih < 0 && hasil[0]) hasil[0].amount -= lebih; // toleransi pembulatan
+	for (const p of [...hasil].sort((a, b) => Number(metodeTunai(b.method)) - Number(metodeTunai(a.method)))) {
+		if (lebih <= 0) break;
+		const potong = Math.min(p.amount, lebih);
+		p.amount -= potong;
+		lebih -= potong;
+	}
+	return hasil.map((p) => ({ ...p, amount: Math.round(p.amount * 100) / 100 })).filter((p) => p.amount > 0);
 }
 
 /**
@@ -178,7 +204,9 @@ export async function prosesCheckoutPos(db, ctx, input) {
 				if (it.harga != null && Number.isFinite(hargaKasir) && hargaKasir >= 0) harga = hargaKasir;
 			}
 			const qty = Number(it.qty);
-			return { produk, varian, qty, harga, nama, bruto: harga * qty };
+			// Modal varian dipakai kalau diisi (dulu selalu harga beli produk induk)
+			const modal = (Number(varian?.hargaBeli) > 0 ? Number(varian.hargaBeli) : Number(produk.hargaBeli || 0)) * qty;
+			return { produk, varian, qty, harga, nama, bruto: harga * qty, modal };
 		});
 		const subtotal = baris.reduce((s, b) => s + b.bruto, 0);
 
@@ -391,7 +419,7 @@ export async function prosesCheckoutPos(db, ctx, input) {
 				qty: b.qty,
 				price: String(b.harga),
 				total: String(b.bruto),
-				costTotal: String(Number(b.produk.hargaBeli || 0) * b.qty),
+				costTotal: String(b.modal),
 				createdAt: sekarang
 			}))
 		);
@@ -409,7 +437,7 @@ export async function prosesCheckoutPos(db, ctx, input) {
 				metodeBayar: metodeUtama,
 				productId: b.produk.id,
 				qty: b.qty,
-				hppTotal: String(Number(b.produk.hargaBeli || 0) * b.qty)
+				hppTotal: String(b.modal)
 			}))
 		);
 		await tx.insert(stockLogs).values(logStok);
@@ -443,10 +471,14 @@ export async function prosesCheckoutPos(db, ctx, input) {
 					createdAt: sekarang
 				});
 				const journalId = jurnal.insertId;
-				const garis = [
-					{ journalId, coaId: akun.kasCoaId, keterangan: `Penerimaan ${metodeUtama} - ${orderNumber}`, debit: String(total), kredit: '0' },
+				const garis = [];
+				for (const p of bagiPembayaran(daftarBayar, total)) {
+					const kas = p.method === metodeUtama ? akun.kasCoaId : (await pilihAkunDefault(tx, unitId, 'MASUK', p.method)).kasCoaId;
+					garis.push({ journalId, coaId: kas || akun.kasCoaId, keterangan: `Penerimaan ${p.method} - ${orderNumber}`, debit: String(p.amount), kredit: '0' });
+				}
+				garis.push(
 					{ journalId, coaId: akun.coaId, keterangan: `Pendapatan Penjualan - ${orderNumber}`, debit: '0', kredit: String(total - ppn - tambahan.servis - tambahan.pajak) }
-				];
+				);
 				if (tambahan.servis > 0) {
 					const coaServis = await pastikanAkunServis(tx, unitId);
 					garis.push({ journalId, coaId: coaServis, keterangan: `Service charge ${tambahan.servisPersen}% - ${orderNumber}`, debit: '0', kredit: String(tambahan.servis) });
@@ -461,6 +493,19 @@ export async function prosesCheckoutPos(db, ctx, input) {
 				}
 				await tx.insert(journalEntryLines).values(garis);
 			}
+		}
+
+		// 9b. Jurnal HPP (barang yang dibeli lewat Pengadaan): Debit HPP, Kredit Persediaan
+		if (baris.some((b) => b.modal > 0)) {
+			const barisOrder = await tx
+				.select({ id: posOrderItems.id, productId: posOrderItems.productId, nama: posOrderItems.productName, qty: posOrderItems.qty, modal: posOrderItems.costTotal })
+				.from(posOrderItems)
+				.where(eq(posOrderItems.orderId, orderId));
+			await jurnalHpp(
+				tx,
+				{ unitId, userId: pemilikId, nomor: `HPP-${orderNumber}`, referensi: orderNumber, memo: `HPP penjualan POS ${orderNumber}`, sourceType: 'POS_HPP', sourceId: orderId },
+				barisOrder.map((/** @type {any} */ b) => ({ productId: b.productId, nilai: Number(b.modal || 0), kunci: b.id, nama: `${b.nama} (${b.qty}x)` }))
+			);
 		}
 
 		// 10. Tambahan per profil kasir (tiket dapur, tutup bill) — di transaksi yang sama: gagal = batal semua

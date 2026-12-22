@@ -31,6 +31,8 @@ export async function buatLaporanKeuangan(unit, tahun, bulan) {
         totalMasuk:   sql`COALESCE(SUM(CASE WHEN ${transaksi.kategoriTrx} = 'MASUK' THEN ${transaksi.nominal} ELSE 0 END), 0)`,
         totalKeluar:  sql`COALESCE(SUM(CASE WHEN ${transaksi.kategoriTrx} = 'KELUAR' THEN ${transaksi.nominal} ELSE 0 END), 0)`,
         totalHpp:     sql`COALESCE(SUM(${transaksi.hppTotal}), 0)`,
+        // Uang yang dikembalikan ke pembeli (retur/pembatalan) ditandai qty negatif: mengurangi penjualan, bukan biaya
+        totalRetur:   sql`COALESCE(SUM(CASE WHEN ${transaksi.kategoriTrx} = 'KELUAR' AND ${transaksi.qty} < 0 THEN ${transaksi.nominal} ELSE 0 END), 0)`,
         jumlahTrx:    sql`COUNT(*)`,
     }).from(transaksi).where(baseFilterTrx);
 
@@ -112,7 +114,7 @@ export async function buatLaporanKeuangan(unit, tahun, bulan) {
             totalKeluar: Number(summaryRow?.totalKeluar || 0),
             totalHpp: Number(summaryRow?.totalHpp || 0),
             jumlahTrx: Number(summaryRow?.jumlahTrx || 0),
-            labaKotor: Number(summaryRow?.totalMasuk || 0) - Number(summaryRow?.totalHpp || 0)
+            labaKotor: Number(summaryRow?.totalMasuk || 0) - Number(summaryRow?.totalRetur || 0) - Number(summaryRow?.totalHpp || 0)
         },
         arusKas: arusKas12Bulan,
         produkTerlaris,

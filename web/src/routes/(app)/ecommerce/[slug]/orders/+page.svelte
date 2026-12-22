@@ -5,6 +5,8 @@
     import { ecommerceOrderUpdate } from '$lib/realtimeStore';
     import { invalidate } from '$app/navigation';
     export let data;
+    /** @type {any} */
+    export let form = null;
     // reaktif: ikut diperbarui setelah simpan/hapus (dulu salinan sekali → data basi)
     $: ({ unit } = data);
     const fmt = v => new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',minimumFractionDigits:0}).format(Number(v)||0);
@@ -34,6 +36,10 @@
         <p class="text-xs text-amber-600 mt-1">Jalankan migration: <code class="bg-amber-100 px-1 rounded">mysql -u root db_name &lt; drizzle/migrations/0002_sprint2_modules.sql</code></p>
     </div>
     {:else}
+
+    {#if form?.error}
+    <p role="alert" class="mt-4 p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs font-bold text-rose-700">{form.error}</p>
+    {/if}
 
     <!-- Stats -->
     <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-4" in:fade>
@@ -98,6 +104,16 @@
                         </span>
                     </td>
                     <td class="px-4 py-3 text-center" on:click|stopPropagation>
+                        <div class="flex flex-wrap justify-center gap-1.5">
+                        {#if order.paymentStatus !== 'PAID'}
+                        <form method="POST" action="?/updatePayment" use:enhance>
+                            <input type="hidden" name="order_id" value={order.id} />
+                            <input type="hidden" name="payment_status" value="PAID" />
+                            <button type="submit" class="text-[9px] font-bold px-2 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg hover:bg-emerald-100 transition uppercase">
+                                Tandai lunas
+                            </button>
+                        </form>
+                        {/if}
                         {#if SHIP_NEXT[order.shippingStatus] && order.paymentStatus === 'PAID'}
                         <form method="POST" action="?/updateShipping" use:enhance>
                             <input type="hidden" name="order_id" value={order.id} />
@@ -106,9 +122,18 @@
                                 → {SHIP_NEXT[order.shippingStatus]}
                             </button>
                         </form>
-                        {:else}
-                            <span class="text-[9px] text-slate-300">—</span>
                         {/if}
+                        {#if order.paymentStatus === 'PENDING' || order.paymentStatus === 'PAID'}
+                        <form method="POST" action="?/updatePayment"
+                              use:enhance={({ cancel }) => { if (!confirm(order.paymentStatus === 'PAID' ? 'Batalkan pesanan ini? Stok dan pembukuannya ikut dikembalikan.' : 'Batalkan pesanan ini?')) cancel(); }}>
+                            <input type="hidden" name="order_id" value={order.id} />
+                            <input type="hidden" name="payment_status" value="FAILED" />
+                            <button type="submit" class="text-[9px] font-bold px-2 py-1 bg-rose-50 text-rose-600 border border-rose-200 rounded-lg hover:bg-rose-100 transition uppercase">
+                                Batalkan
+                            </button>
+                        </form>
+                        {/if}
+                        </div>
                     </td>
                 </tr>
                 {#if expanded === order.id}

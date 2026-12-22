@@ -66,7 +66,7 @@
   $: totalKeluar = Number(summary.total_keluar) || 0;
   $: totalHpp = Number(summary.total_hpp) || 0;
   $: selisih = totalMasuk - totalKeluar; // Arus Kas Bersih
-  $: labaKotor = totalMasuk - totalHpp;
+  $: labaKotor = totalMasuk - (Number(summary.total_retur) || 0) - totalHpp;
   // BUGFIX 1.1: Use server-calculated saldoKas instead of client calculation
   // Saldo kas sepanjang waktu (dari server, tidak ikut filter periode)
   $: saldoSaatIni = summary.saldoKas != null ? Number(summary.saldoKas) : modalAwal + selisih;
