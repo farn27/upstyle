@@ -4,16 +4,17 @@ import { B } from './blok.js';
 import { temaBernama } from './tema.js';
 import { lolosHtml } from './alat.js';
 import { urlFoto } from './foto.js';
+import { isian, ke, polos, siram, wa } from './template/alat.js';
+import { IKLAN } from './template/iklan.js';
+import { TOKO } from './template/toko.js';
+import { KULINER } from './template/kuliner.js';
+import { JASA } from './template/jasa.js';
+import { PERAWATAN } from './template/perawatan.js';
+import { ACARA } from './template/acara.js';
 
-const isian = (/** @type {string} */ label, /** @type {string} */ jenis, wajib = false, /** @type {any} */ lain = {}) => ({ label, jenis, wajib, isian: '', pilihan: '', ...lain });
-const wa = (/** @type {string} */ pesan) => ({ jenis: 'wa', nilai: '', pesan });
-const ke = (/** @type {string} */ nilai) => ({ jenis: 'jangkar', nilai, pesan: '' });
-/** Isi yang sah dibiarkan apa adanya, tidak dihitung sebagai contoh. @param {any} e */
-const polos = (e) => { delete e.c; return e; };
-const siram = { mengambang: true, nomor: '', pesan: 'Halo, saya lihat halamanmu dan mau tanya' };
 
 /** Tujuan dipakai untuk menyaring di halaman pilih template. @type {{ kunci: string, nama: string, untuk: string, jelas: string, buat: (o?: { nama?: string }) => any }[]} */
-export const TEMPLATE = [
+const DASAR = [
 	{
 		kunci: 'iklan-produk', nama: 'Produk Perawatan', untuk: 'Iklan', jelas: 'Satu produk dari pembuka sampai harga. Cocok untuk iklan Meta dan TikTok.',
 		buat: (o) => ({ ...halaman([
@@ -117,7 +118,7 @@ export const TEMPLATE = [
 		], temaBernama('Laut')), wa: siram })
 	},
 	{
-		kunci: 'salon', nama: 'Barbershop dan Salon', untuk: 'Jasa', jelas: 'Gaya hitam putih, daftar harga, dan janji temu.',
+		kunci: 'salon', nama: 'Barbershop dan Salon', untuk: 'Kecantikan', jelas: 'Gaya hitam putih, daftar harga, dan janji temu.',
 		buat: (o) => ({ ...halaman([
 			B.pembukaFoto({ gambar: 'cukur', judul: 'Cukur rapi, tanpa antre', ukuran: 88, teks: 'Pilih jam, datang, duduk. Selesai dalam 45 menit.', tombol: 'Pilih jam', aksi: ke('form'), varian: 'aksen' }),
 			B.daftarHarga({ judul: 'Harga', menu: [['Rambut', ['Potong rambut', 'Rp 60.000', 'Termasuk cuci dan pijat'], ['Potong anak', 'Rp 45.000', 'Di bawah 10 tahun'], ['Pewarnaan', 'Rp 180.000', 'Mulai dari']], ['Janggut dan wajah', ['Cukur handuk panas', 'Rp 50.000'], ['Rapikan janggut', 'Rp 35.000'], ['Masker wajah', 'Rp 70.000', '30 menit']]] }),
@@ -126,7 +127,7 @@ export const TEMPLATE = [
 		], temaBernama('Studio')), wa: siram })
 	},
 	{
-		kunci: 'klinik', nama: 'Klinik', untuk: 'Jasa', jelas: 'Layanan, dokter, dan janji temu dengan tampilan bersih.',
+		kunci: 'klinik', nama: 'Klinik', untuk: 'Kesehatan', jelas: 'Layanan, dokter, dan janji temu dengan tampilan bersih.',
 		buat: (o) => ({ ...halaman([
 			B.navigasi({ ...o, menu: [['Layanan', 'layanan'], ['Tanya jawab', 'faq'], ['Lokasi', 'lokasi']], tombol: 'Buat janji', aksi: ke('form') }),
 			B.pembuka({ label: 'Senin sampai Sabtu', judul: 'Periksa gigi tanpa rasa cemas', teks: 'Dokter menjelaskan tiap langkah dan biayanya sebelum mulai.', tombol: 'Buat janji temu', aksi: ke('form'), gambar: 'klinik', rasio: '4/3', bentuk: 'daun', poin: ['Tulis metode bayar dan asuransi yang diterima'] }),
@@ -137,7 +138,7 @@ export const TEMPLATE = [
 		], temaBernama('Bersih')), wa: siram })
 	},
 	{
-		kunci: 'gym', nama: 'Gym dan Kelas Olahraga', untuk: 'Jasa', jelas: 'Gelap dan tegas, dengan jadwal kelas dan paket anggota.',
+		kunci: 'gym', nama: 'Gym dan Kelas Olahraga', untuk: 'Kesehatan', jelas: 'Gelap dan tegas, dengan jadwal kelas dan paket anggota.',
 		buat: (o) => ({ ...halaman([
 			B.pembukaFoto({ gambar: 'angkat-beban', judul: 'Angkat lebih berat dari kemarin', ukuran: 104, teks: 'Pelatih mendampingi tiga latihan pertama. Coba dulu satu hari.', tombol: 'Coba satu hari', aksi: ke('form') }),
 			B.berjalan({ butir: ['Buka 05.00–23.00', 'Pelatih bersertifikat', 'Loker dan kamar mandi', 'Parkir luas'], pemisah: 'petir', gaya: { latar: 'utama', teks: 'latar' } }),
@@ -164,7 +165,7 @@ export const TEMPLATE = [
 		], temaBernama('Panggung'))
 	},
 	{
-		kunci: 'kursus', nama: 'Kursus dan Bimbel', untuk: 'Acara', jelas: 'Materi, jadwal, biaya, dan pendaftaran murid.',
+		kunci: 'kursus', nama: 'Kursus dan Bimbel', untuk: 'Pendidikan', jelas: 'Materi, jadwal, biaya, dan pendaftaran murid.',
 		buat: (o) => ({ ...halaman([
 			B.navigasi({ ...o, menu: [['Materi', 'keunggulan'], ['Biaya', 'biaya'], ['Daftar', 'form']], tombol: '' }),
 			B.pembuka({ label: 'Kelas baru tiap awal bulan', judul: 'Belajar pelan, paham betul', teks: 'Satu kelas paling banyak delapan murid, jadi tiap pertanyaan sempat dijawab.', tombol: 'Daftar kelas percobaan', aksi: ke('form'), gambar: 'mentor', rasio: '4/3', gaya: { pola: 'titik' } }),
@@ -174,7 +175,7 @@ export const TEMPLATE = [
 		], temaBernama('Langit')), wa: siram })
 	},
 	{
-		kunci: 'properti', nama: 'Properti', untuk: 'Jasa', jelas: 'Unit, spesifikasi, galeri, dan jadwal survei.',
+		kunci: 'properti', nama: 'Properti', untuk: 'Properti', jelas: 'Unit, spesifikasi, galeri, dan jadwal survei.',
 		buat: (o) => ({ ...halaman([
 			B.pembukaFoto({ gambar: 'rumah', judul: 'Rumah dua lantai di tepi hutan kota', ukuran: 70, teks: 'Mulai Rp 1,2 miliar. Tersisa beberapa unit, tulis jumlah sebenarnya di sini.', tombol: 'Jadwalkan survei', aksi: ke('form'), varian: 'aksen' }),
 			B.angka({ butir: [['3', 'Kamar tidur'], ['2', 'Kamar mandi'], ['90 m²', 'Luas bangunan'], ['105 m²', 'Luas tanah']], gaya: { latar: 'lembut' } }),
@@ -192,7 +193,7 @@ export const TEMPLATE = [
 		], temaBernama('Janji')), wa: siram })
 	},
 	{
-		kunci: 'wisata', nama: 'Wisata dan Penginapan', untuk: 'Jasa', jelas: 'Foto lebar, paket perjalanan, dan jadwal harian.',
+		kunci: 'wisata', nama: 'Wisata dan Penginapan', untuk: 'Wisata', jelas: 'Foto lebar, paket perjalanan, dan jadwal harian.',
 		buat: (o) => ({ ...halaman([
 			B.navigasi({ ...o, menu: [['Tujuan', 'layanan'], ['Jadwal', 'jadwal'], ['Isi paket', 'biaya']], tombol: 'Tanya tanggal' }),
 			B.pembukaFoto({ gambar: 'danau', judul: 'Tiga hari tanpa sinyal, tanpa rapat', teks: 'Perjalanan rombongan kecil dengan pemandu yang lahir di sana.', tombol: 'Lihat tujuan', aksi: ke('layanan'), varian: 'aksen', gaya: { bentukBawah: 'gelombang', tinggiBentuk: 70, gelap: 72 } }),
@@ -214,7 +215,16 @@ export const TEMPLATE = [
 			kolom([el('lencana', { teks: 'Segera hadir' }), el('judul', { html: 'Sesuatu yang kecil dan berguna sedang disiapkan', tag: 'h1' }, { ukuran: 58 }), el('teks', { html: 'Tinggalkan nomormu. Yang mendaftar dapat kabar dan harga perdana lebih dulu.' }, { ukuran: 18, lebar: 460 }), polos(el('hitung', {})), polos(el('formulir', { kolom: [isian('Nama', 'nama', true, { separuh: true }), isian('Nomor WhatsApp', 'telepon', true, { separuh: true, isian: '08…' })], tombol: 'Kabari saya', sukses: 'Tercatat. Kami kabari saat rilis.' }, { lebar: 480 }))], 6, { padY: 80, padYHp: 48, tegak: 'center', jarak: 24 }),
 			kolom([], 6, { gambar: urlFoto('kamera'), tinggi: 640, tinggiHp: 300 })
 		], { lebar: 'tepi', padAtas: 0, padBawah: 0, padAtasHp: 0, padBawahHp: 0, jarak: 0, tegak: 'stretch', latar: 'lembut', layar: true }, { nama: 'Segera hadir', jangkar: 'form' }), B.kaki(o)], temaBernama('Lampu'))
-	},
+	}
+];
+
+/** Urutan kategori di galeri template. */
+export const KATEGORI = ['Iklan', 'Toko', 'Kuliner', 'Jasa', 'Kecantikan', 'Kesehatan', 'Pendidikan', 'Acara', 'Properti', 'Wisata', 'Komunitas', 'Media sosial', 'Peluncuran'];
+const SEMUA = [...DASAR, ...IKLAN, ...TOKO, ...KULINER, ...JASA, ...PERAWATAN, ...ACARA];
+
+/** @type {import('./template/alat.js').Template[]} */
+export const TEMPLATE = [
+	...KATEGORI.flatMap((k) => SEMUA.filter((t) => t.untuk === k)),
 	{ kunci: 'kosong', nama: 'Halaman Kosong', untuk: 'Bebas', jelas: 'Mulai dari nol, susun sendiri.', buat: () => halaman([]) }
 ];
 

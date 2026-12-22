@@ -75,6 +75,25 @@ describe('Isi halaman aman', () => {
 });
 
 describe('Template dan halaman lama', () => {
+	it('121 template siap pakai: kunci unik, foto ada, tautan menu hidup, satu judul utama', () => {
+		const siap = TEMPLATE.filter((t) => t.kunci !== 'kosong');
+		expect(siap.length).toBe(121);
+		for (const daftar of [TEMPLATE.map((t) => t.kunci), TEMPLATE.map((t) => t.nama)]) expect(new Set(daftar).size).toBe(TEMPLATE.length);
+		/** @type {string[]} */
+		const salah = [];
+		for (const t of siap) {
+			const d = dokumenTemplate(t.kunci, 'Toko');
+			const s = JSON.stringify(d);
+			for (const [, f] of s.matchAll(/"(\/lp-foto\/[\w-]+\.webp)"/g)) if (!existsSync(`static${f}`) || !existsSync(`static${f.replace('.webp', '-k.webp')}`)) salah.push(`${t.kunci}: foto ${f}`);
+			const jangkar = new Set(d.bagian.map((/** @type {any} */ b) => b.jangkar));
+			for (const [, a] of s.matchAll(/"jenis":"jangkar","nilai":"#?([\w-]+)"/g)) if (!jangkar.has(a)) salah.push(`${t.kunci}: tombol ke ${a}`);
+			for (const [, a] of s.matchAll(/"tautan":"#([\w-]+)"/g)) if (!jangkar.has(a)) salah.push(`${t.kunci}: menu ke ${a}`);
+			if ((s.match(/"tag":"h1"/g) || []).length !== 1) salah.push(`${t.kunci}: jumlah h1`);
+			if (/undefined|NaN/.test(s)) salah.push(`${t.kunci}: nilai rusak`);
+		}
+		expect(salah).toEqual([]);
+	});
+
 	it('setiap template dan blok utuh, tidak berubah saat dirapikan', () => {
 		for (const t of TEMPLATE) {
 			const d = dokumenTemplate(t.kunci, 'Kopi <Ibu>');
