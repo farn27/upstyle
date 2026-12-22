@@ -3,9 +3,6 @@
   import { page } from '$app/stores';
   import { fade, fly } from 'svelte/transition';
   import { notifications, showRedDot, toastPesan } from '$lib/notifStore';
-  import ChatAI from "$lib/components/ChatAI.svelte";
-  import QuickNav from "$lib/components/QuickNav.svelte";
-  import SidebarNav from "$lib/components/SidebarNav.svelte";
   import { tabelHp } from '$lib/actions/tabelHp';
   import { onMount, onDestroy } from 'svelte';
   import { replaceState , goto } from '$app/navigation';
@@ -315,12 +312,15 @@
 </div>
 
 {#if data && data.user}
-    <ChatAI 
-        bind:isOpen={isChatOpen}
-        dashboardData={data.allData}
-        userId={userId}  /> 
-    <QuickNav bind:isOpen={isQuickNavOpen} />
-    <SidebarNav bind:isOpen={isSidebarOpen} />
+    <!-- Diunduh hanya untuk pengguna yang sudah masuk, supaya halaman tamu tetap ringan -->
+    {#await Promise.all([import('$lib/components/ChatAI.svelte'), import('$lib/components/QuickNav.svelte'), import('$lib/components/SidebarNav.svelte')]) then [{ default: ChatAI }, { default: QuickNav }, { default: SidebarNav }]}
+        <ChatAI 
+            bind:isOpen={isChatOpen}
+            dashboardData={data.allData}
+            userId={userId}  /> 
+        <QuickNav bind:isOpen={isQuickNavOpen} />
+        <SidebarNav bind:isOpen={isSidebarOpen} />
+    {/await}
 {/if}
 
 {#if $toastPesan}
