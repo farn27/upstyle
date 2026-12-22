@@ -1,4 +1,8 @@
 <script>
+    import { onMount } from 'svelte';
+    import { get } from 'svelte/store';
+    import { goto } from '$app/navigation';
+    import { page } from '$app/stores';
     import { cart } from '../cartStore';
     
     export let data;
@@ -11,6 +15,15 @@
     $: filteredProducts = selectedCategory === 'all' 
         ? productsList 
         : productsList.filter(p => Number(p.kategoriId) === Number(selectedCategory));
+
+    // Tombol "Beli" di landing page: /store/<toko>?beli=<id> → masuk keranjang lalu langsung ke pembayaran
+    onMount(() => {
+        const id = $page.url.searchParams.get('beli');
+        const produk = id && productsList.find((p) => String(p.id) === id && Number(p.stok) > 0);
+        if (!produk) return;
+        if (!get(cart).some((i) => String(i.productId) === id)) cart.add(produk);
+        goto(`/store/${$page.params.domainSlug}/checkout`, { replaceState: true });
+    });
 
     function addToCart(product) {
         cart.add(product);

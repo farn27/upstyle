@@ -292,7 +292,10 @@ export async function handle({ event, resolve }) {
 	// Konteks permintaan untuk telemetri Ruang Kendali (siapa & rute mana yang memakai AI / memicu galat)
 	const response = await konteksPermintaan.run(
 		{ userId: event.locals.user?.id ?? staffSession?.owner_id ?? null, jalur: pathname, rute: event.route?.id ?? null },
-		() => resolve(event)
+		() => resolve(event, event.route?.id === '/w/lp/[pageSlug]'
+			// Landing page memuat font pilihannya sendiri; tiga font bawaan aplikasi hanya memperlambat halaman iklan
+			? { transformPageChunk: ({ html }) => html.replace(/<link href="https:\/\/fonts\.googleapis\.com\/css2\?family=Manrope:wght@200\.\.800&[^>]*>/, '') }
+			: undefined)
 	);
 	if (response.status >= 500) {
 		catatLog({ sumber: 'http', pesan: `${event.request.method} ${event.route?.id || pathname}`, status: response.status, userId: event.locals.user?.id ?? null });
