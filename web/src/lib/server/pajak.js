@@ -142,3 +142,14 @@ export function pastikanAkunPajakResto(tx, unitId) {
 		deskripsi: 'Pajak restoran yang dipungut dari tamu, disetor ke pemerintah daerah'
 	});
 }
+
+/**
+ * Akun Harga Pokok Penjualan. Memakai akun HPP bawaan kategori usaha (mis. "HPP Pakaian"); dibuat bila belum ada.
+ * @param {any} tx @param {number} unitId
+ */
+export function pastikanAkunHpp(tx, unitId) {
+	return pastikanAkun(tx, unitId, {
+		pola: /hpp|harga pokok/i, tipe: 'HPP', kode: '5-10001', nama: 'Harga Pokok Penjualan (HPP)', saldo: 'DEBIT',
+		deskripsi: 'Harga beli barang yang terjual'
+	});
+}

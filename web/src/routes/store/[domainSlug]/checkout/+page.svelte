@@ -1,8 +1,11 @@
 <script>
     import { cart } from '../../cartStore';
+    import { onMount } from 'svelte';
     import { enhance } from '$app/forms';
 
     export let data;
+    /** @type {{ success?: boolean, message?: string } | null} */
+    export let form = null;
     const { store } = data; // from +layout.server.js
 
     const rp = (n) => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
@@ -11,6 +14,15 @@
     $: totalAmount = $cart.reduce((acc, curr) => acc + (curr.qty * curr.price), 0);
 
     let isSubmitting = false;
+
+    // Landing page yang membawa pembeli ke sini (paling lama 30 hari), supaya pemilik toko tahu iklan mana yang menghasilkan
+    let lacak = '';
+    onMount(() => {
+        try {
+            const a = JSON.parse(localStorage.getItem(`lp_toko_${encodeURIComponent(data.domainSlug)}`) || 'null');
+            if (a && Date.now() - a.t < 2592e6) lacak = String(a.v);
+        } catch { /* penyimpanan browser dimatikan */ }
+    });
 </script>
 
 <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -35,14 +47,14 @@
                     isSubmitting = true;
                     return async ({ result, update }) => {
                         isSubmitting = false;
-                        if (result.type === 'success') {
-                            cart.clear();
-                            // the server will redirect to a success page
-                        }
-                        update();
+                        // Berhasil = dialihkan ke halaman sukses. Dulu keranjang justru dikosongkan saat pesanan GAGAL.
+                        await update({ reset: false });
+                        if (result.type === 'redirect') cart.clear();
                     };
                 }}>
+                    {#if form?.success === false}<p role="alert" class="p-3 bg-rose-50 border border-rose-200 rounded-lg text-sm font-semibold text-rose-700">{form.message}</p>{/if}
                     <!-- Data Keranjang (Hidden) -->
+                    <input type="hidden" name="lacak" value={lacak} />
                     <input type="hidden" name="cartData" value={JSON.stringify($cart)} />
                     <input type="hidden" name="totalAmount" value={totalAmount} />
                     <input type="hidden" name="unitId" value={store.unitId} />

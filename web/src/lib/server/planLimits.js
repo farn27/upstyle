@@ -15,6 +15,16 @@ export function getPlanLimits(role) {
 }
 
 /**
+ * Jatah asisten AI landing page per hari. Terpisah dari kuota AI umum karena satu permintaan di sini jauh lebih panjang.
+ * @param {string | null | undefined} role
+ */
+export function batasAsistenHalaman(role) {
+	const r = String(role || 'free').toLowerCase();
+	if (r === 'enterprise') return { buat: 100, ubah: 500 };
+	return r === 'pro' ? { buat: 30, ubah: 150 } : { buat: 5, ubah: 25 };
+}
+
+/**
  * Estimasi storage dari jumlah record (GB).
  * @param {{ products?: number, employees?: number, transactions?: number }} counts
  */

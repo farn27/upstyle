@@ -48,11 +48,14 @@
             { label: 'Katalog', path: `/ecommerce/${slug}/katalog` },
             { label: 'Integrasi', path: `/ecommerce/${slug}/integrasi` },
             { label: 'Landing Page', path: `/ecommerce/${slug}/landing-page` },
+            { label: 'Analisis', path: `/ecommerce/${slug}/analisis` },
         ],
     };
 
     $: navItems = system && system !== 'finance' ? (systemNavs[system] ?? []) : [];
     $: currentPath = $page.url.pathname;
+    // Hanya satu tab menyala: alamat yang paling cocok (dulu "Setelan" ikut menyala di semua halaman)
+    $: aktif = navItems.map((i) => i.path).filter((p) => currentPath === p || currentPath.startsWith(p + '/')).sort((a, b) => b.length - a.length)[0];
 </script>
 
 <div class="max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-8 mb-10 font-sans min-h-screen text-slate-600 dark:text-slate-300 relative bg-slate-50/30 dark:bg-slate-900/30 overflow-x-hidden">
@@ -91,7 +94,7 @@
                         <a
                             href={item.path}
                             class="flex items-center gap-1.5 px-2 sm:px-3 py-2 rounded-lg text-[10px] sm:text-xs font-semibold uppercase tracking-wide transition-all whitespace-nowrap shrink-0
-                                {currentPath === item.path || currentPath.startsWith(item.path + '/')
+                                {item.path === aktif
                                     ? 'bg-indigo-50 text-indigo-755 dark:bg-indigo-900/40 dark:text-indigo-300'
                                     : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'}"
                         >

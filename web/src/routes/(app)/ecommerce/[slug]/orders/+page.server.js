@@ -1,12 +1,14 @@
 import { error, fail } from '@sveltejs/kit';
-import { versiCache } from '$lib/server/cacheVersi';
+import { versiCache, tandaiBerubah } from '$lib/server/cacheVersi';
+import { ubahStatusPesanan } from '$lib/server/bukuPesananOnline';
+import { TransaksiError } from '$lib/server/catatTransaksi';
+import { log } from '$lib/server/logger';
 import { db } from '$lib/server/drizzle';
 import { unitBisnis, ecommerceOrders, ecommerceOrderItems, products } from '$lib/server/schema';
-import { eq, and, desc, sql } from 'drizzle-orm';
+import { eq, and, desc, inArray, sql } from 'drizzle-orm';
 import { getCurrentUserId } from '$lib/server/getUser';
 import { redis } from '$lib/server/redis';
 import { pusherServer } from '$lib/server/pusher';
-import { inngest } from '$lib/server/inngest';
 
 export const load = async ({ params, cookies, url, depends }) => {
     const userId = await getCurrentUserId(cookies);
@@ -21,7 +23,7 @@ export const load = async ({ params, cookies, url, depends }) => {
     });
     if (!unit) throw error(404, 'Unit tidak ditemukan');
 
-    const cacheKey = `ecommerce_orders:${unit.id}:${statusFilter}:${shippingFilter}:${await versiCache(userId, slug)}`;
+    const cacheKey = `ecommerce_orders_v2:${unit.id}:${statusFilter}:${shippingFilter}:${await versiCache(userId, slug)}`;
     const cached = await redis.get(cacheKey);
     if (cached) return { unit, ...cached, statusFilter, shippingFilter };
 
@@ -38,7 +40,7 @@ export const load = async ({ params, cookies, url, depends }) => {
     const [statsRows] = await Promise.all([
         db.select({
             totalOrders: sql`COUNT(*)`,
-            totalRevenue: sql`COALESCE(SUM(total_amount), 0)`,
+            totalRevenue: sql`COALESCE(SUM(CASE WHEN payment_status = 'PAID' THEN total_amount ELSE 0 END), 0)`,
             pendingCount: sql`SUM(CASE WHEN payment_status = 'PENDING' THEN 1 ELSE 0 END)`,
             paidCount: sql`SUM(CASE WHEN payment_status = 'PAID' THEN 1 ELSE 0 END)`,
         }).from(ecommerceOrders).where(eq(ecommerceOrders.unitId, unit.id))
@@ -66,6 +68,12 @@ export const load = async ({ params, cookies, url, depends }) => {
         }
     }
 
+    // Nama produk untuk rincian pesanan (dulu tampil "undefined × 2")
+    const idProduk = [...new Set(Object.values(itemsMap).flat().map((i) => i.productId).filter(Boolean))];
+    const daftarNama = idProduk.length ? await db.select({ id: products.id, nama: products.nama }).from(products).where(inArray(products.id, idProduk)) : [];
+    const petaNama = new Map(daftarNama.map((p) => [p.id, p.nama]));
+    for (const daftar of Object.values(itemsMap)) for (const i of daftar) i.productName = petaNama.get(i.productId) || 'Produk';
+
     const ordersWithItems = orders.map(o => ({ ...o, items: itemsMap[o.id] || [] }));
     const stats = statsRows[0] || {};
 
@@ -74,33 +82,37 @@ export const load = async ({ params, cookies, url, depends }) => {
     return { unit, ...result, statusFilter, shippingFilter, migrationNeeded: false };
 };
 
-export const actions = {
-    updateShipping: async ({ request, params, cookies }) => {
-        const userId = await getCurrentUserId(cookies);
-        if (!userId) return fail(401, { error: 'Unauthorized' });
-        const { slug } = params;
-        const data = await request.formData();
-        const orderId = Number(data.get('order_id'));
-        const shippingStatus = String(data.get('shipping_status'));
+/**
+ * Satu jalan untuk semua perubahan status di halaman ini (logikanya sama dengan aplikasi HP).
+ * @param {any} event @param {(data: FormData) => { paymentStatus?: string, shippingStatus?: string }} ambil
+ */
+async function ubahStatus({ request, params, cookies }, ambil) {
+    const userId = await getCurrentUserId(cookies);
+    if (!userId) return fail(401, { error: 'Unauthorized' });
+    const { slug } = params;
+    const data = await request.formData();
+    const orderId = Number(data.get('order_id'));
+    const ubah = ambil(data);
 
-        try {
-            const unit = await db.query.unitBisnis.findFirst({
-                where: and(eq(unitBisnis.slug, slug), eq(unitBisnis.userId, userId))
-            });
-            if (!unit) return fail(404, { error: 'Unit tidak ditemukan' });
+    try {
+        const unit = await db.query.unitBisnis.findFirst({
+            where: and(eq(unitBisnis.slug, slug), eq(unitBisnis.userId, userId))
+        });
+        if (!unit) return fail(404, { error: 'Unit tidak ditemukan' });
 
-            await db.update(ecommerceOrders)
-                .set({ shippingStatus })
-                .where(and(eq(ecommerceOrders.id, orderId), eq(ecommerceOrders.unitId, unit.id)));
+        await ubahStatusPesanan(db, { unitId: unit.id, userId }, orderId, ubah);
 
-            // Invalidate + realtime
-            const keys = await redis.keys(`ecommerce_orders:${unit.id}:*`);
-            if (keys.length) await redis.del(...keys);
-            pusherServer.trigger(`unit-${unit.id}`, 'ecommerce-order-updated', { orderId, shippingStatus }).catch(() => {});
-
-            return { success: true };
-        } catch (err) {
-            return fail(500, { error: 'Gagal update pengiriman' });
-        }
+        await tandaiBerubah({ userId, slug });
+        pusherServer.trigger(`unit-${unit.id}`, 'ecommerce-order-updated', { orderId, ...ubah }).catch(() => {});
+        return { success: true };
+    } catch (err) {
+        if (err instanceof TransaksiError) return fail(err.status, { error: err.message });
+        log.api.error({ err }, 'Ubah status pesanan online');
+        return fail(500, { error: 'Gagal mengubah status pesanan' });
     }
+}
+
+export const actions = {
+    updateShipping: (event) => ubahStatus(event, (data) => ({ shippingStatus: String(data.get('shipping_status') || '') })),
+    updatePayment: (event) => ubahStatus(event, (data) => ({ paymentStatus: String(data.get('payment_status') || '') }))
 };

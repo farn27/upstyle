@@ -2,6 +2,9 @@ import { json } from '@sveltejs/kit';
 import { db } from '$lib/server/drizzle';
 import { getCurrentUserId } from '$lib/server/getUser';
 import { ecommerceOrders, ecommerceOrderItems, unitBisnis, products } from '$lib/server/schema';
+import { ubahStatusPesanan } from '$lib/server/bukuPesananOnline';
+import { TransaksiError } from '$lib/server/catatTransaksi';
+import { tandaiBerubah } from '$lib/server/cacheVersi';
 import { bentukPesanan } from '$lib/server/pesananOnline';
 import { inArray } from 'drizzle-orm';
 import { eq, and } from 'drizzle-orm';
@@ -56,6 +59,8 @@ export async function PUT({ params, request, cookies }) {
         // Verify ownership
         const [order] = await db.select({
                 id: ecommerceOrders.id,
+                unitId: ecommerceOrders.unitId,
+                unitSlug: unitBisnis.slug,
                 unitOwnerId: unitBisnis.userId
             })
             .from(ecommerceOrders)
@@ -99,10 +104,14 @@ export async function PUT({ params, request, cookies }) {
             return json({ success: false, message: 'Tidak ada field untuk diupdate' }, { status: 400 });
         }
 
-        await db.update(ecommerceOrders).set(updates).where(eq(ecommerceOrders.id, orderId));
+        await ubahStatusPesanan(db, { unitId: order.unitId, userId }, orderId, updates);
+
+        // Stok, transaksi & jurnal ikut berubah saat pesanan lunas / dibatalkan → halaman web harus dimuat ulang
+        await tandaiBerubah({ userId, slug: order.unitSlug });
 
         return json({ success: true, message: 'Status pesanan diperbarui' });
     } catch (err) {
+        if (err instanceof TransaksiError) return json({ success: false, message: err.message }, { status: err.status });
         log.api.error({ err }, 'PUT order status');
         return json({ success: false, message: 'Gagal update pesanan' }, { status: 500 });
     }

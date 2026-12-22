@@ -17,6 +17,7 @@ import {
 	closingPeriods
 } from '$lib/server/schema';
 import { normalizeKategoriTrx } from '$lib/server/kategoriTrx';
+import { jurnalHpp } from '$lib/server/jurnalOtomatis';
 import { nowWIB, nowSqlWIB, todayStrWIB } from '$lib/server/dateUtils';
 
 /** Error yang aman ditampilkan ke pengguna (status HTTP ikut dibawa) */
@@ -224,6 +225,15 @@ export async function catatTransaksi(tx, input) {
 		{ journalId, coaId: debitCoa, keterangan, debit: String(nominal), kredit: '0' },
 		{ journalId, coaId: kreditCoa, keterangan, debit: '0', kredit: String(nominal) }
 	]);
+
+	// Barang dari Pengadaan: HPP ikut dijurnal (Debit HPP, Kredit Persediaan)
+	if (hppTotal > 0) {
+		await jurnalHpp(
+			tx,
+			{ unitId, userId, tanggal: tanggalJurnal, nomor: `HPP-TRX-${trxId}`, referensi: keterangan, memo: `HPP ${keterangan}`, sourceType: 'TRX_HPP', sourceId: trxId },
+			[{ productId, nilai: hppTotal, kunci: trxId, nama: `${keterangan} (${qty}x)` }]
+		);
+	}
 
 	await tx.insert(riwayatAksi).values({
 		userId,

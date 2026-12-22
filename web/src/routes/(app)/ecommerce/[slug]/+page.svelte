@@ -47,6 +47,9 @@
         <a href={`/ecommerce/${unit.slug}/landing-page`} class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 rounded-xl text-xs font-black uppercase tracking-wider transition">
             Landing Page
         </a>
+        <a href={`/ecommerce/${unit.slug}/analisis`} class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 rounded-xl text-xs font-black uppercase tracking-wider transition">
+            Analisis
+        </a>
         <a href={`https://${storeSettings.domainSlug}.bizgrow.id`} target="_blank" class="flex items-center gap-1.5 px-3 py-2 border border-orange-500 text-orange-500 hover:bg-orange-50 dark:hover:bg-orange-950/20 rounded-xl text-xs font-black uppercase tracking-wider transition">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" /></svg>
             Kunjungi Toko

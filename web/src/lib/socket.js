@@ -100,7 +100,7 @@ export const getSocketClient = async (auth = {}) => {
 
       // Connection timeout
       setTimeout(() => {
-        if (!socketInstance.connected) {
+        if (!socketInstance?.connected) {
           connectionPromise = null;
           reject(new Error('Socket.io connection timeout'));
         }

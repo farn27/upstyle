@@ -8,27 +8,11 @@ import { getCurrentUserId } from '$lib/server/getUser';
 import { apiSuccess, apiError, apiUnauthorized } from '$lib/server/apiResponse';
 import { log } from '$lib/server/logger';
 import { z } from 'zod';
+import { TEMPLATE, cariTemplate, dokumenTemplate } from '$lib/landing/template.js';
+import { keV2, rapikan } from '$lib/landing/model.js';
 
-const LANDING_TEMPLATES = [
-	{
-		id: 'promo-ramadhan',
-		name: 'Promo Ramadhan',
-		description: 'Template khusus kampanye Ramadhan dengan highlight diskon.',
-		fields: ['title', 'heroImage', 'ctaText', 'ctaLink']
-	},
-	{
-		id: 'product-launch',
-		name: 'Product Launch',
-		description: 'Template peluncuran produk dengan timeline dan fitur utama.',
-		fields: ['title', 'heroImage', 'features', 'ctaText', 'ctaLink']
-	},
-	{
-		id: 'lead-gen',
-		name: 'Lead Generation',
-		description: 'Template form lead generation untuk kampanye marketing.',
-		fields: ['title', 'formFields', 'thankYouMessage', 'ctaText']
-	}
-];
+// Template yang sama dengan editor web (dulu daftar terpisah yang hasilnya halaman kosong)
+const LANDING_TEMPLATES = TEMPLATE.map((t) => ({ id: t.kunci, name: t.nama, description: t.jelas, fields: [t.untuk] }));
 
 async function getUnitIdFromUser(userId) {
 	const [row] = await db.select({ companyId: users.companyId })
@@ -132,7 +116,8 @@ export async function POST({ request, cookies }) {
 			unitId,
 			pageSlug,
 			title,
-			contentJson: contentJson ?? null,
+			// Aplikasi HP mengirim nama template tanpa isi yang bisa ditampilkan → pakai isi templatenya
+			contentJson: keV2(contentJson).bagian.length || !cariTemplate(templateId) ? contentJson ?? null : rapikan(dokumenTemplate(String(templateId))),
 			templateId: templateId ?? null,
 			isActive: true,
 			createdAt: nowSqlWIB()

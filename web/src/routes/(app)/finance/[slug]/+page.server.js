@@ -60,7 +60,9 @@ export const load = async ({ params, url, depends, cookies }) => {
         const summaryRows = await db.select({
             total_masuk: sql`SUM(CASE WHEN LOWER(${transaksi.kategoriTrx}) LIKE '%masuk%' THEN ${transaksi.nominal} ELSE 0 END)`,
             total_keluar: sql`SUM(CASE WHEN LOWER(${transaksi.kategoriTrx}) LIKE '%keluar%' THEN ${transaksi.nominal} ELSE 0 END)`,
-            total_hpp: sql`SUM(COALESCE(${transaksi.hppTotal}, 0))`
+            total_hpp: sql`SUM(COALESCE(${transaksi.hppTotal}, 0))`,
+            // Pengembalian uang ke pembeli (qty negatif) mengurangi laba kotor
+            total_retur: sql`COALESCE(SUM(CASE WHEN ${transaksi.kategoriTrx} = 'KELUAR' AND ${transaksi.qty} < 0 THEN ${transaksi.nominal} ELSE 0 END), 0)`
         }).from(transaksi).where(baseFilter);
         
         // Saldo kas & KPI TIDAK ikut filter periode: saldo = sepanjang waktu, KPI = bulan berjalan (WIB)
