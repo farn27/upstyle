@@ -9,6 +9,7 @@
 	import { getContext } from 'svelte';
 	import { IKON } from '../ikon.js';
 	import { FONT, WARNA_TEMA, cssFont, rupiah, teksPolos, urlFont } from '../alat.js';
+	import { PILIHAN_MASUK, PILIHAN_TEKS, gerak } from '../gerak.js';
 
 	/** @type {{ f: any, nilai: any, ubah: (v: any) => void, asal?: any, hp?: boolean }} asal = nilai komputer yang berlaku bila nilai HP kosong */
 	let { f, nilai, ubah, asal = undefined, hp = false } = $props();
@@ -45,12 +46,16 @@
 			<label>{@render label()}<input type="datetime-local" value={nilai ?? ''} oninput={(e) => ubah(e.currentTarget.value)} /></label>
 		{:else if f.jenis === 'pilih'}
 			<label>{@render label()}<select value={nilai ?? ''} onchange={(e) => ubah(e.currentTarget.value)}>{#each f.pilihan as [v, n] (v)}<option value={v}>{n}</option>{/each}</select></label>
+		{:else if f.jenis === 'efek'}
+			{@render label()}
+			<div class="efek">{#each [...PILIHAN_MASUK, ...(f.teks ? PILIHAN_TEKS : [])] as [v, n] (v)}{@const c = gerak({ animasi: PILIHAN_TEKS.some(([t]) => t === v) ? 'naik' : v || undefined, lama: 700 })}
+				<button type="button" class:aktif={(nilai || '') === v} aria-pressed={(nilai || '') === v} onclick={() => ubah(v)} onpointerenter={(e) => { const i = e.currentTarget.querySelector('i'); if (i && v) { i.classList.remove('lp-tampak'); void i.offsetWidth; i.classList.add('lp-tampak'); } }}><span>{#if !v}<X size={15} />{:else}<i class={c.kelas} class:huruf={PILIHAN_TEKS.some(([t]) => t === v)} style={c.gaya}>{PILIHAN_TEKS.some(([t]) => t === v) ? 'Aa' : ''}</i>{/if}</span>{n}</button>{/each}</div>
 		{:else if f.jenis === 'segmen'}
 			{@render label()}
 			<div class="segmen">{#each f.pilihan as [v, n] (v)}{@const aktif = (nilai ?? asal ?? '') === v}<button type="button" class:aktif aria-pressed={aktif} onclick={() => ubah(aktif && f.lepas ? undefined : v)}>{n}</button>{/each}</div>
 		{:else if f.jenis === 'geser'}
 			<div class="baris"><label for="{uid}g" class="l">{f.label}{#if hp}<i class="hp">HP</i>{/if}</label>{#if f.kosong && nilai != null && nilai !== ''}<button type="button" class="kecil" title="Kembalikan" aria-label="Kembalikan {f.label}" onclick={() => ubah(undefined)}><X size={13} /></button>{/if}</div>
-			<div class="geser"><input id="{uid}g" type="range" min={f.min} max={f.maks} step={f.langkah || 1} value={nilai ?? asal ?? (f.min < 0 ? 0 : f.k === 'spasi' ? 1.4 : f.k === 'transparan' || ['cerah', 'kontras', 'jenuh'].includes(f.k) ? 100 : f.k?.startsWith('fokus') ? 50 : f.min)} oninput={(e) => ubah(Number(e.currentTarget.value))} /><input type="number" aria-label={f.label} min={f.min} max={f.maks} step={f.langkah || 1} value={nilai ?? ''} placeholder={asal != null ? String(asal) : '–'} oninput={(e) => ubah(e.currentTarget.value === '' ? undefined : Number(e.currentTarget.value))} /></div>
+			<div class="geser"><input id="{uid}g" type="range" min={f.min} max={f.maks} step={f.langkah || 1} value={nilai ?? asal ?? f.awal ?? (f.min < 0 ? 0 : f.k === 'spasi' ? 1.4 : f.k === 'transparan' || ['cerah', 'kontras', 'jenuh'].includes(f.k) ? 100 : f.k?.startsWith('fokus') ? 50 : f.min)} oninput={(e) => ubah(Number(e.currentTarget.value))} /><input type="number" aria-label={f.label} min={f.min} max={f.maks} step={f.langkah || 1} value={nilai ?? ''} placeholder={asal != null ? String(asal) : '–'} oninput={(e) => ubah(e.currentTarget.value === '' ? undefined : Number(e.currentTarget.value))} /></div>
 		{:else if f.jenis === 'warna'}
 			{@render label()}
 			<div class="warna">
@@ -132,4 +137,6 @@
 	.larik { display: grid; gap: 6px; } .butir { border: 1px solid #e3e5e1; border-radius: 10px; background: #fff; } .kepala { display: flex; align-items: center; padding: 4px; } .judul { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; text-align: left; padding: 6px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .isi { display: grid; gap: 12px; padding: 6px 12px 14px; }
 	.tambah { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 9px; border: 1px dashed #c3c8c1; border-radius: 10px; font-weight: 600; color: #3b423e; } .tambah:hover { background: #f6f7f4; }
 	.produk { display: grid; max-height: 240px; overflow: auto; border: 1px solid #e3e5e1; border-radius: 10px; } .produk label { display: flex !important; align-items: center; gap: 8px; padding: 8px 10px; } .produk label span { flex: 1; min-width: 0; } .produk label + label { border-top: 1px solid #eff1ed; } .produk > small { padding: 10px; }
+	.efek { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; } .efek button { display: grid; gap: 5px; align-content: start; justify-items: center; font-size: 11.5px; font-weight: 500; line-height: 1.25; text-align: center; padding: 5px 2px 7px; border: 1px solid #e3e5e1; border-radius: 9px; } .efek button:hover { border-color: #2f6fed; } .efek .aktif { border-color: #1b1f1d; box-shadow: inset 0 0 0 1px #1b1f1d; font-weight: 600; }
+	.efek span { width: calc(100% - 6px); height: 38px; display: grid; place-items: center; border-radius: 6px; background: #f1f3ef; overflow: clip; color: #59615c; } .efek i { width: 26px; height: 18px; border-radius: 4px; background: #1d4d40; } .efek i.huruf { width: auto; background: none; color: #1d4d40; font: 700 15px/18px 'Manrope', sans-serif; }
 </style>

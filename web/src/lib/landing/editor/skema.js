@@ -2,6 +2,8 @@
  * Isian panel kanan per jenis elemen. Setiap isian: { k: kunci pada data, jenis, label, … }.
  * jenis: teks | panjang | geser | segmen | pilih | saklar | warna | gambar | aksi | ikon | waktu | larik | produk
  */
+import { ANIMASI_TEKS, LATAR_GERAK, PILIHAN_GULIR, PILIHAN_KURVA, PILIHAN_MASUK, PILIHAN_TERUS } from '../gerak.js';
+
 const rasio = [['asli', 'Asli'], ['1/1', 'Kotak'], ['4/3', '4:3'], ['16/9', '16:9'], ['3/4', '3:4'], ['9/16', '9:16']];
 const LARIK_FOTO = { k: 'gambar', jenis: 'larik', label: 'Foto', nama: 'Foto', baru: { src: '', alt: '' }, banyak: true, isi: [{ k: 'src', jenis: 'gambar', label: 'Foto' }, { k: 'alt', jenis: 'teks', label: 'Keterangan' }] };
 const T = (/** @type {string} */ k, /** @type {string} */ label, /** @type {any} */ lain = {}) => ({ k, jenis: 'teks', label, ...lain });
@@ -52,23 +54,38 @@ export const SKEMA = {
 const G = (/** @type {string} */ k, /** @type {string} */ label, /** @type {number} */ min, /** @type {number} */ maks, /** @type {any} */ lain = {}) => ({ k, jenis: 'geser', label, min, maks, kosong: true, ...lain });
 const RATA = [['left', 'Kiri'], ['center', 'Tengah'], ['right', 'Kanan']];
 
-const ANIMASI = [['', 'Tidak'], ['muncul', 'Pudar'], ['naik', 'Dari bawah'], ['kiri', 'Dari kiri'], ['kanan', 'Dari kanan'], ['besar', 'Membesar']];
 const adaFoto = (/** @type {any} */ g) => !!(g.gambar || g.video);
+
+const ms = (/** @type {string} */ k, /** @type {string} */ label, /** @type {number} */ min, /** @type {number} */ maks, /** @type {any} */ lain = {}) => G(k, `${label} (milidetik)`, min, maks, { langkah: 50, ...lain });
+const muncul = (/** @type {any} */ g) => !!g.animasi, buatan = (/** @type {any} */ g) => g.animasi === 'sendiri';
+const PELAN = { k: 'kurva', jenis: 'pilih', label: 'Irama', pilihan: PILIHAN_KURVA, bila: muncul };
+/** Isian gerak elemen dan kolom. @type {Record<string, any[]>} */
+export const GERAK = {
+	'Saat muncul': [{ k: 'animasi', jenis: 'efek', label: 'Cara muncul' },
+		G('dariX', 'Mulai dari kiri-kanan', -400, 400, { bila: buatan }), G('dariY', 'Mulai dari atas-bawah', -400, 400, { bila: buatan, awal: 40 }), G('dariSkala', 'Besar awal (%)', 0, 300, { bila: buatan, awal: 100 }), G('dariPutar', 'Putaran awal', -360, 360, { bila: buatan }), G('dariPudar', 'Kepekatan awal (%)', 0, 100, { bila: buatan }), G('dariKabur', 'Kabur awal', 0, 40, { bila: buatan }),
+		ms('lama', 'Lama', 100, 4000, { bila: muncul, awal: 750 }), ms('tunda', 'Tunda', 0, 5000, { bila: muncul }), ms('jeda', 'Jeda antarkata atau huruf', 5, 600, { langkah: 5, awal: 60, bila: (/** @type {any} */ g) => ANIMASI_TEKS.includes(g.animasi) }), PELAN,
+		{ k: 'ulangi', jenis: 'saklar', label: 'Ulangi setiap kali terlihat', bila: muncul }],
+	'Terus bergerak': [{ k: 'ulang', jenis: 'pilih', label: 'Gerak', pilihan: PILIHAN_TERUS }, ms('lamaUlang', 'Lama satu putaran', 500, 60000, { langkah: 100, awal: 4000, bila: (/** @type {any} */ g) => !!g.ulang })],
+	'Mengikuti guliran': [{ k: 'gulir', jenis: 'pilih', label: 'Gerak', pilihan: PILIHAN_GULIR, bantu: 'Bergerak selama halaman digulir. Browser lama menampilkannya diam.' }, G('kuat', 'Kekuatan gerak (%)', 10, 300, { awal: 100, bila: (/** @type {any} */ g) => !!(g.ulang || g.gulir) })],
+	Kursor: [{ k: 'sorot', jenis: 'pilih', label: 'Saat disorot kursor', pilihan: [['', 'Tidak'], ['naik', 'Terangkat'], ['besar', 'Membesar'], ['bayang', 'Berbayang'], ['redup', 'Meredup'], ['miring', 'Miring sedikit'], ['zoom', 'Foto membesar']] }]
+};
+export const GERAK_BAGIAN = [{ k: 'animasi', jenis: 'pilih', label: 'Isi muncul', pilihan: PILIHAN_MASUK.filter(([k]) => k !== 'sendiri') }, ms('jeda', 'Jeda antarisi', 0, 600, { langkah: 10, awal: 90, bila: muncul }), ms('lama', 'Lama', 100, 4000, { bila: muncul, awal: 750 }), PELAN,
+	{ k: 'gerakLatar', jenis: 'pilih', label: 'Latar bergerak', pilihan: LATAR_GERAK, bantu: 'Foto butuh foto latar. Gradasi butuh dua warna latar.' }];
+/** Kunci gerak: mengubahnya langsung memutar contohnya di kanvas. */
+export const KUNCI_GERAK = new Set([...Object.values(GERAK).flat(), ...GERAK_BAGIAN].map((f) => f.k));
 
 /** Isian gaya elemen dan kolom, dikelompokkan. @type {Record<string, any[]>} */
 export const GAYA = {
 	Teks: [{ k: 'font', jenis: 'huruf', label: 'Huruf' }, G('ukuran', 'Ukuran huruf', 10, 160), { k: 'tebal', jenis: 'segmen', label: 'Ketebalan', pilihan: [['', 'Asli'], [400, 'Tipis'], [500, 'Sedang'], [700, 'Tebal'], [800, 'Ekstra']] }, { k: 'rata', jenis: 'segmen', label: 'Rata', pilihan: RATA, lepas: true }, { k: 'warna', jenis: 'warna', label: 'Warna teks' }, { k: 'warna2', jenis: 'warna', label: 'Warna kedua (gradasi)', bila: (/** @type {any} */ g, /** @type {string} */ j) => !!g.warna && ['judul', 'teks'].includes(j) }, G('spasi', 'Jarak baris', 0.9, 2.4, { langkah: 0.05 }), G('huruf', 'Jarak huruf', -4, 14, { langkah: 0.1 }), { k: 'besar', jenis: 'saklar', label: 'Huruf kapital semua' }],
 	Foto: [{ k: 'bentuk', jenis: 'pilih', label: 'Potongan', pilihan: [['', 'Biasa'], ['lingkar', 'Lingkaran'], ['gumpal', 'Gumpalan'], ['kubah', 'Kubah'], ['daun', 'Daun'], ['miring', 'Miring']] }, G('cerah', 'Terang', 20, 180), G('kontras', 'Kontras', 20, 180), G('jenuh', 'Warna', 0, 200), G('hangat', 'Hangat', 0, 100), G('abu', 'Hitam putih', 0, 100), G('kabur', 'Kabur', 0, 20), G('fokusX', 'Fokus kiri-kanan', 0, 100), G('fokusY', 'Fokus atas-bawah', 0, 100)],
 	Kotak: [{ k: 'latar', jenis: 'warna', label: 'Warna latar' }, { k: 'latar2', jenis: 'warna', label: 'Warna kedua (gradasi)', bila: (/** @type {any} */ g) => !!g.latar }, G('arah', 'Arah gradasi', 0, 360, { bila: (/** @type {any} */ g) => !!g.latar2 }), G('padY', 'Ruang atas-bawah', 0, 160), G('padX', 'Ruang kiri-kanan', 0, 160), G('sudut', 'Lengkung sudut', 0, 80), G('garis', 'Tebal garis', 0, 8), { k: 'warnaGaris', jenis: 'warna', label: 'Warna garis', bila: (/** @type {any} */ g) => g.garis > 0 }, { k: 'bayang', jenis: 'segmen', label: 'Bayangan', pilihan: [['', 'Tidak'], [1, 'Tipis'], [2, 'Sedang'], [3, 'Kuat']] }, G('lebar', 'Lebar maksimal', 40, 1200)],
-	Posisi: [G('marAtas', 'Jarak luar atas', -160, 200), G('marBawah', 'Jarak luar bawah', -160, 200), G('geserX', 'Geser kiri-kanan', -400, 400), G('geserY', 'Geser atas-bawah', -400, 400, { bantu: 'Boleh menumpuk elemen lain. Di HP kembali ke tempatnya kecuali diatur di tampilan HP.' }), G('putar', 'Putar', -45, 45), G('lapis', 'Urutan tumpukan', 0, 10), G('transparan', 'Kepekatan', 0, 100)],
-	Gerak: [{ k: 'animasi', jenis: 'pilih', label: 'Muncul saat digulir', pilihan: ANIMASI }, G('tunda', 'Tunda (milidetik)', 0, 1200, { langkah: 50, bila: (/** @type {any} */ g) => !!g.animasi }), { k: 'sorot', jenis: 'pilih', label: 'Saat disorot kursor', pilihan: [['', 'Tidak'], ['naik', 'Terangkat'], ['besar', 'Membesar'], ['bayang', 'Berbayang'], ['redup', 'Meredup']] }, { k: 'sembunyi', jenis: 'segmen', label: 'Sembunyikan di', pilihan: [['', 'Tidak'], ['hp', 'HP'], ['desktop', 'Komputer']] }]
+	Posisi: [G('marAtas', 'Jarak luar atas', -160, 200), G('marBawah', 'Jarak luar bawah', -160, 200), G('geserX', 'Geser kiri-kanan', -400, 400), G('geserY', 'Geser atas-bawah', -400, 400, { bantu: 'Boleh menumpuk elemen lain. Di HP kembali ke tempatnya kecuali diatur di tampilan HP.' }), G('putar', 'Putar', -45, 45), G('lapis', 'Urutan tumpukan', 0, 10), G('transparan', 'Kepekatan', 0, 100), { k: 'sembunyi', jenis: 'segmen', label: 'Sembunyikan di', pilihan: [['', 'Tidak'], ['hp', 'HP'], ['desktop', 'Komputer']] }]
 };
 export const GAYA_KOLOM = {
 	Kotak: GAYA.Kotak.filter((x) => x.k !== 'lebar'),
 	'Foto latar': [{ k: 'gambar', jenis: 'gambar', label: 'Foto latar' }, G('gelap', 'Lapisan warna', 0, 95, { bila: adaFoto }), { k: 'gelapWarna', jenis: 'warna', label: 'Warna lapisan', bila: adaFoto }, { k: 'gelapArah', jenis: 'segmen', label: 'Bentuk lapisan', pilihan: [['', 'Rata'], ['bawah', 'Bawah'], ['kiri', 'Kiri'], ['kanan', 'Kanan']], bila: adaFoto }, G('tinggi', 'Tinggi minimal', 0, 800)],
 	Isi: [G('jarak', 'Jarak antarelemen', 0, 100), { k: 'tegak', jenis: 'segmen', label: 'Letak isi', pilihan: [['', 'Atas'], ['center', 'Tengah'], ['end', 'Bawah'], ['space-between', 'Sebar']] }],
-	Posisi: GAYA.Posisi.filter((x) => ['marAtas', 'marBawah', 'lapis'].includes(x.k)),
-	Gerak: GAYA.Gerak
+	Posisi: GAYA.Posisi.filter((x) => ['marAtas', 'marBawah', 'lapis', 'sembunyi'].includes(x.k))
 };
 
 const BENTUK = [['', 'Lurus'], ['gelombang', 'Gelombang'], ['lengkung', 'Lengkung'], ['cekung', 'Cekung'], ['miring', 'Miring'], ['segitiga', 'Segitiga'], ['gerigi', 'Gerigi'], ['awan', 'Awan']];

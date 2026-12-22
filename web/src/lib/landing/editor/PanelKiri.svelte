@@ -4,6 +4,8 @@
 	import ChevronDown from 'lucide-svelte/icons/chevron-down';
 	import Eye from 'lucide-svelte/icons/eye-off';
 	import Halaman from '../Halaman.svelte';
+	import PanelAnimasi from './PanelAnimasi.svelte';
+	import PanelAsisten from './PanelAsisten.svelte';
 	import { IKON_UI } from './ikonUi.js';
 	import { B, BLOK } from '../blok.js';
 	import { ELEMEN, halaman, salinBaru } from '../model.js';
@@ -11,8 +13,8 @@
 	import { TEMA } from '../tema.js';
 	import { SUSUNAN } from './skema.js';
 
-	/** @type {{ ed: import('./keadaan.svelte.js').Editor, tab: string, asal: string, mulaiSeret: (ev: PointerEvent, apa: any) => void, sesudah: () => void, sisipDi: number | null }} */
-	let { ed, tab, asal, mulaiSeret, sesudah, sisipDi } = $props();
+	/** @type {{ ed: import('./keadaan.svelte.js').Editor, tab: string, asal: string, mulaiSeret: (ev: PointerEvent, apa: any) => void, sesudah: () => void, sisipDi: number | null, putar: () => void, baru?: boolean }} */
+	let { ed, tab, asal, mulaiSeret, sesudah, sisipDi, putar, baru = false } = $props();
 	const grup = Object.entries(Object.groupBy(Object.entries(ELEMEN), ([, d]) => d.grup));
 	const GRUP = ['Semua', ...new Set(BLOK.map((b) => b.grup))];
 	let terbuka = $state(/** @type {Record<string, boolean>} */ ({}));
@@ -79,6 +81,8 @@
 			</li>
 		{/each}
 	</ol>
+{:else if tab === 'asisten'}<PanelAsisten {ed} {putar} {baru} />
+{:else if tab === 'animasi'}<PanelAnimasi {ed} {putar} />
 {:else if tab === 'tema'}
 	<h3>Tema siap pakai</h3>
 	<div class="tema">{#each TEMA as t (t.nama)}<button type="button" style="background:{t.tema.latar};color:{t.tema.teks};font-family:'{t.tema.fontJudul}'" onclick={() => ed.ubah(() => { ed.dok.tema = { ...t.tema }; })}><b>{t.nama}</b><span>{#each ['utama', 'aksen', 'lembut'] as w (w)}<i style="background:{t.tema[w]}"></i>{/each}</span></button>{/each}</div>

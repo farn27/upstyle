@@ -2,6 +2,7 @@
 import { BLOK, B } from '../blok.js';
 import { BISA_HP, ELEMEN, bagian, elemen, kolom, salinBaru, semuaElemen } from '../model.js';
 import { hrefAksi, teksPolos, video } from '../alat.js';
+import { terapkanOperasi } from '../asisten.js';
 
 const polos = (/** @type {any} */ v) => $state.snapshot(v);
 
@@ -17,10 +18,13 @@ export class Editor {
 	/** Kanvas sedang menampilkan HP: ukuran, jarak, dan perataan disimpan khusus untuk HP. */
 	hp = $state(false);
 	/** Blok simpanan pengguna. @type {{ id: string, nama: string, isi: any }[]} */ blokSaya = $state([]);
+	/** Percakapan dengan asisten AI; hilang saat editor ditutup. @type {any[]} */ obrolan = $state([]);
+	/** Bertambah setiap dokumen berubah: tombol "Batalkan" asisten hanya berlaku bila belum ada perubahan lain. */ langkah = $state(0);
 	bisaMundur = $state(false);
 	bisaMaju = $state(false);
 	/** @type {any[]} */ produk = [];
 	/** @type {string | null} */ toko = null;
+	/** Putar contoh gerak satu bagian di kanvas; diisi Editor.svelte. @type {((id: string) => void) | null} */ coba = null;
 
 	#mundur = /** @type {string[]} */ ([]);
 	#maju = /** @type {string[]} */ ([]);
@@ -84,6 +88,7 @@ export class Editor {
 	ulang() { this.#pindahRiwayat(this.#maju, this.#mundur); }
 	#tandai() {
 		this.#versi++;
+		this.langkah++;
 		this.bisaMundur = this.#mundur.length > 0;
 		this.bisaMaju = this.#maju.length > 0;
 		if (this.status === 'bentrok') return;
@@ -227,6 +232,23 @@ export class Editor {
 		return h;
 	}
 
+	// ── Asisten AI ───────────────────────────────────────────────────────
+	/** Kirim perintah, lalu terapkan operasinya sebagai satu langkah undo. @param {string} perintah @returns {Promise<any>} */
+	async perintahkan(perintah) {
+		const lama = this.obrolan.filter((x) => x.status === 'jadi').slice(-4).map((x) => ({ perintah: x.perintah, ringkas: x.ringkas }));
+		this.obrolan.push({ perintah, status: 'tunggu' });
+		const o = this.obrolan[this.obrolan.length - 1];
+		const h = await this.#server('asisten', { method: 'POST', body: JSON.stringify({ perintah, dok: polos(this.dok), pilih: this.pilih?.id ?? null, riwayat: lama }) });
+		if (!h.success) return Object.assign(o, { status: 'gagal', pesan: h.pesan || 'Belum berhasil. Coba lagi sebentar.' });
+		// Diterapkan ke isi yang sekarang, bukan yang dikirim: pemilik mungkin sempat mengubah hal lain sambil menunggu
+		const j = terapkanOperasi(polos(this.dok), h.data.operasi, { sumber: h.data.sumber, perintah });
+		if (j.ubahan.length) {
+			this.ubah(() => { this.dok = j.dok; });
+			if (this.pilih && !this.cari(this.pilih.id)) this.pilih = null;
+		}
+		return Object.assign(o, { status: 'jadi', ringkas: h.data.ringkas || (j.ubahan.length ? 'Selesai.' : 'Tidak ada yang diubah.'), tanya: h.data.tanya, ubahan: j.ubahan, catatan: [...new Set([...j.catatan, ...h.data.catatan])], sisa: h.data.sisa, langkah: this.langkah, gerak: h.data.operasi.some((/** @type {any} */ x) => x.op === 'animasi') });
+	}
+
 	/** Ganti susunan kolom; isi kolom yang hilang digabung ke kolom terakhir. @param {any} b @param {number[]} lebar */
 	susun(b, lebar) {
 		this.ubah(() => {
@@ -330,7 +352,9 @@ export class Editor {
 		if (tanpaWa.length) h.unshift({ id: tanpaWa[0], berat: true, pesan: `${tanpaWa.length} tombol butuh nomor WhatsApp. Isi sekali di Halaman › WhatsApp.` });
 		// Teks bawaan template ditandai `c` sampai diubah, supaya klaim contoh tidak ikut tayang tanpa sengaja
 		const BERTEKS = ['judul', 'teks', 'daftar', 'kotak', 'lencana', 'faq', 'harga', 'kartu', 'kutipan', 'tab', 'tabel', 'linimasa', 'kemajuan', 'daftarHarga', 'kupon', 'berjalan'];
-		const contoh = semuaElemen(d).filter((e) => e.c && BERTEKS.includes(e.jenis));
+		const contoh = semuaElemen(d).filter((e) => e.c === true && BERTEKS.includes(e.jenis));
+		const dariAi = semuaElemen(d).filter((e) => e.c === 'ai');
+		if (dariAi.length) h.push({ id: dariAi[0].id, berat: false, pesan: `${dariAi.length} bagian ditulis AI. Baca ulang dan pastikan semuanya benar.` });
 		if (contoh.length) h.push({ id: contoh[0].id, berat: true, pesan: `${contoh.length} bagian masih berisi tulisan contoh, mulai dari "${teksPolos(contoh[0].data.html || contoh[0].data.judul || contoh[0].data.teks || contoh[0].data.nama || '').slice(0, 40) || ELEMEN[contoh[0].jenis].label}"` });
 		if (semuaElemen(d).filter((e) => e.jenis === 'judul' && e.data.tag === 'h1').length > 1) h.push({ berat: false, pesan: 'Ada lebih dari satu judul H1. Google lebih mudah membaca satu saja.' });
 		const tanpaKet = semuaElemen(d).filter((e) => e.jenis === 'gambar' && e.data.src && !e.data.alt);

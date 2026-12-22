@@ -1,9 +1,12 @@
+import { pasangGerak } from './gerak.js';
+
 /**
  * Satu-satunya JavaScript di halaman publik (ditanam di HTML, tanpa berkas tambahan): hitung mundur, putar video,
  * animasi, asal iklan (UTM), hitung kunjungan, dan pixel iklan. Tanpa JavaScript pun isi, tautan, dan formulir tetap jalan.
  */
-function jalankan() {
-	const r = document.querySelector('.lp');
+/** @param {(r: HTMLElement) => void} pasangGerak */
+function jalankan(pasangGerak) {
+	const r = /** @type {HTMLElement | null} */ (document.querySelector('.lp'));
 	const c = JSON.parse(document.getElementById('lp-data')?.textContent || '{}');
 	if (!r) return;
 	const w = /** @type {any} */ (window);
@@ -26,11 +29,7 @@ function jalankan() {
 		f.src = el.dataset.video || ''; f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; f.title = 'Video';
 		el.replaceChildren(f);
 	}));
-	if ('IntersectionObserver' in w) {
-		const o = new IntersectionObserver((d) => d.forEach((x) => { if (x.isIntersecting) { x.target.classList.add('lp-tampak'); o.unobserve(x.target); } }), { rootMargin: '0px 0px -8% 0px' });
-		semua('.lp-an').forEach((el) => o.observe(el));
-		r.classList.add('lp-js');
-	}
+	pasangGerak(r);
 
 	const awas = (/** @type {HTMLElement[]} */ d, /** @type {(el: HTMLElement) => void} */ kerja) => {
 		if (!('IntersectionObserver' in w)) return;
@@ -161,4 +160,4 @@ function jalankan() {
 	} catch { /* tidak dihitung */ }
 }
 
-export const SKRIP_PUBLIK = `(${jalankan.toString()})()`;
+export const SKRIP_PUBLIK = `(${jalankan.toString()})(${pasangGerak.toString()})`;

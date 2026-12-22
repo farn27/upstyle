@@ -2,7 +2,7 @@
 	/** Pengaturan untuk yang sedang dipilih: section, kolom, atau elemen. */
 	import Bidang from './Bidang.svelte';
 	import { BISA_HP, ELEMEN } from '../model.js';
-	import { GAYA, GAYA_BAGIAN, GAYA_KOLOM, SKEMA, SUSUNAN } from './skema.js';
+	import { GAYA, GAYA_BAGIAN, GAYA_KOLOM, GERAK, GERAK_BAGIAN, KUNCI_GERAK, SKEMA, SUSUNAN } from './skema.js';
 
 	/** @type {{ ed: import('./keadaan.svelte.js').Editor }} */
 	let { ed } = $props();
@@ -11,7 +11,9 @@
 	let pilihanTab = $state('');
 	const tabKini = $derived(t?.jenis === 'e' ? pilihanTab || tab : 'Gaya');
 
-	const gaya = (/** @type {any} */ simpul, /** @type {string} */ k, /** @type {any} */ v) => ed.aturGaya(simpul, k, v);
+	const gaya = (/** @type {any} */ simpul, /** @type {string} */ k, /** @type {any} */ v) => { ed.aturGaya(simpul, k, v); if (KUNCI_GERAK.has(k)) ed.coba?.(simpul.id); };
+	/** Efek per kata hanya untuk judul dan teks; kilau hanya untuk tombol. */
+	const gerakUntuk = (/** @type {string} */ j) => Object.entries(GERAK).map(([n, d]) => /** @type {[string, any[]]} */ ([n, d.map((x) => (x.jenis === 'efek' ? { ...x, teks: ['judul', 'teks'].includes(j) } : x.k === 'ulang' && j !== 'tombol' ? { ...x, pilihan: x.pilihan.filter((/** @type {string[]} */ p) => p[0] !== 'kilau') } : x))]));
 	const FOTO = ['gambar', 'galeri', 'slider', 'kartu'];
 	const kelompokElemen = $derived.by(() => {
 		if (!t?.e) return [];
@@ -35,13 +37,14 @@
 	<header><h2>{t.jenis === 'e' ? ELEMEN[t.e.jenis].label : t.jenis === 'k' ? 'Kolom' : t.b.nama || 'Section'}</h2>
 		{#if t.jenis !== 'b'}<button type="button" onclick={() => ed.pilihId(t.jenis === 'e' ? t.k.id : t.b.id)}>{t.jenis === 'e' ? 'Pilih kolomnya' : 'Pilih section-nya'}</button>{/if}</header>
 	{#if t.jenis === 'e'}
-		<div class="tab" role="tablist">{#each ['Isi', 'Gaya'] as n (n)}<button type="button" role="tab" aria-selected={tabKini === n} class:aktif={tabKini === n} onclick={() => (pilihanTab = n)}>{n}</button>{/each}</div>
+		<div class="tab" role="tablist">{#each ['Isi', 'Gaya', 'Gerak'] as n (n)}<button type="button" role="tab" aria-selected={tabKini === n} class:aktif={tabKini === n} onclick={() => (pilihanTab = n)}>{n}</button>{/each}</div>
 		{#key t.e.id}
 			{#if tabKini === 'Isi'}
 				<div class="isi luar">
 					{#if ['judul', 'teks'].includes(t.e.jenis)}<p class="bantu">Klik dua kali teksnya di halaman untuk mengetik. Tebal, miring, dan tautan ada di bilah yang muncul.</p>{/if}
 					{#each SKEMA[t.e.jenis] as f (f.k)}{#if !f.bila || f.bila(t.e.data)}<Bidang {f} nilai={t.e.data[f.k]} ubah={(v) => { const e = t.e; ed.ubahIsi(e, () => { e.data[f.k] = v; }, `${e.id}.${f.k}`); }} />{/if}{/each}
 				</div>
+			{:else if tabKini === 'Gerak'}{#each gerakUntuk(t.e.jenis) as [n, isi], i (n)}{@render kelompok(n, isi, t.e, i < 1 || isi.some((f) => f.jenis === 'pilih' && t.e.gaya[f.k]))}{/each}
 			{:else}{#each kelompokElemen as [n, isi], i (n)}{@render kelompok(n, isi, t.e, i < 2)}{/each}{/if}
 		{/key}
 	{:else if t.jenis === 'k'}
@@ -54,6 +57,7 @@
 				<Bidang f={GAYA.Teks.find((x) => x.k === 'warna')} nilai={t.k.gaya.warna} ubah={(v) => gaya(t.k, 'warna', v)} />
 			</div>
 			{#each Object.entries(GAYA_KOLOM) as [n, isi], i (n)}{@render kelompok(n, isi, t.k, i < 1)}{/each}
+			{#each gerakUntuk('') as [n, isi] (n)}{@render kelompok(n === 'Kursor' ? 'Gerak: kursor' : `Gerak: ${n.toLowerCase()}`, isi, t.k, false)}{/each}
 		{/key}
 	{:else}
 		{#key t.b.id}
@@ -72,6 +76,7 @@
 				<Bidang f={{ jenis: 'waktu', label: 'Selesai tayang (WIB)', bantu: 'Di luar jadwal, section ini hilang sendiri dari halaman.' }} nilai={t.b.sampai} ubah={(v) => { const b = t.b; ed.ubah(() => { if (v) b.sampai = v; else delete b.sampai; }, `${b.id}.s`); }} />
 			</div></details>
 			{#each Object.entries(GAYA_BAGIAN) as [n, isi], i (n)}{@render kelompok(n, isi, t.b, i < 2)}{/each}
+			{@render kelompok('Gerak', GERAK_BAGIAN, t.b, false)}
 		{/key}
 	{/if}
 {/if}

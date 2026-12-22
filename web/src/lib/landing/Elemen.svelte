@@ -2,9 +2,10 @@
 	/** Satu elemen halaman. Sama di halaman publik dan editor; `k.edit` hanya menambah teks yang bisa diketik langsung. */
 	import { IKON } from './ikon.js';
 	import { angka, bersihkanHtml, cssFoto, cssGaya, hrefAksi, lolosHtml, rupiah, urlAman, urlWa, video, warnaKontras } from './alat.js';
+	import { gerak } from './gerak.js';
 
-	/** @type {{ e: any, k: any, awal?: boolean }} */
-	let { e, k, awal = false } = $props();
+	/** @type {{ e: any, k: any, awal?: boolean, waris?: any }} waris = animasi dari section */
+	let { e, k, awal = false, waris = null } = $props();
 
 	const d = $derived(e.data);
 	// Gambar kecil template berada di dalam tautan/tombol, jadi tidak boleh berisi tautan atau formulir lagi
@@ -12,9 +13,10 @@
 	const g = $derived(e.gaya || {});
 	// Pada elemen ini, warna/latar/sudut berlaku pada bendanya (tombol, foto), bukan pada kotak pembungkusnya
 	const inti = $derived(['tombol', 'gambar', 'lencana', 'video'].includes(e.jenis));
-	const LUAR = ['rata', 'rataHp', 'marAtas', 'marBawah', 'marAtasHp', 'marBawahHp', 'geserX', 'geserY', 'geserXHp', 'geserYHp', 'putar', 'transparan', 'lapis', 'tunda'];
+	const LUAR = ['rata', 'rataHp', 'marAtas', 'marBawah', 'marAtasHp', 'marBawahHp', 'geserX', 'geserY', 'geserXHp', 'geserYHp', 'putar', 'transparan', 'lapis'];
 	const pilah = (/** @type {boolean} */ luar) => Object.fromEntries(Object.entries(g).filter(([n]) => LUAR.includes(n) === luar));
-	const gayaLuar = $derived(cssGaya(inti ? pilah(true) : g));
+	const gr = $derived(k.contoh ? { kelas: '', gaya: '' } : gerak(g, { jenis: e.jenis, waris }));
+	const gayaLuar = $derived([cssGaya(inti ? pilah(true) : g), gr.gaya].filter(Boolean).join(';'));
 	/** @type {Record<string, string>} */
 	const KONTRAS = { utama: 'var(--lp-di-utama)', aksen: 'var(--lp-di-aksen)', teks: 'var(--lp-latar)' };
 	// Latar tombol diganti tanpa mengatur warna tulisan → pilih warna yang tetap terbaca
@@ -86,8 +88,8 @@
 {#snippet kosong(/** @type {string} */ teks)}{#if k.edit}<div class="lp-kosong">{teks}</div>{/if}{/snippet}
 
 <div
-	id="e-{e.id}" data-lp={k.edit ? 'e' : undefined} data-id={k.edit ? e.id : undefined} style={gayaLuar || undefined}
-	class={['lp-e', `lp-${e.jenis}`, g.rata && `lp-r-${g.rata}`, g.sembunyi && `lp-x-${g.sembunyi}`, g.animasi && `lp-an lp-an-${g.animasi}`, g.sorot && `lp-h-${g.sorot}`, g.warna && g.warna2 && 'lp-gradasi', (g.geserX || g.geserY || g.geserXHp || g.geserYHp || g.putar) && 'lp-ubah']}
+	id="e-{e.id}" data-lp={k.edit ? 'e' : undefined} data-id={k.edit ? e.id : undefined} data-urut={gr.urut} data-ulangi={gr.ulangi} data-huruf={gr.huruf} style={gayaLuar || undefined}
+	class={['lp-e', `lp-${e.jenis}`, g.rata && `lp-r-${g.rata}`, g.sembunyi && `lp-x-${g.sembunyi}`, gr.kelas, g.sorot && `lp-h-${g.sorot}`, g.warna && g.warna2 && 'lp-gradasi', (g.geserX || g.geserY || g.geserXHp || g.geserYHp || g.putar) && 'lp-ubah']}
 >
 	{#if e.jenis === 'judul'}
 		{@render tulis(['h1', 'h2', 'h3', 'h4', 'p'].includes(d.tag) ? d.tag : 'h2', 'html', d.html, true)}

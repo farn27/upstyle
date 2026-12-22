@@ -7,6 +7,7 @@
 	import Elemen from './Elemen.svelte';
 	import { IKON } from './ikon.js';
 	import { PEMBATAS, angka, cssBagian, cssGaya, cssLapisan, cssTema, cssWarna, urlWa } from './alat.js';
+	import { berkotak, gerak, warisan } from './gerak.js';
 
 	/** @type {{ dok: any, k?: any, sisipan?: import('svelte').Snippet<[any, number]> }} */
 	let { dok, k: konteks = {}, sisipan } = $props();
@@ -30,24 +31,31 @@
 
 {#snippet isiBagian(/** @type {any} */ b, /** @type {number} */ i)}
 	{@const g = b.gaya}
+	{@const waris = k.contoh ? null : warisan(b)}
+	{@const gl = k.contoh ? '' : g.gerakLatar}
 	<section
 		id={(!k.contoh && b.peran !== 'popup' && b.jangkar) || undefined} data-lp={k.edit ? 'b' : undefined} data-id={k.edit ? b.id : undefined} style={cssBagian(g)}
 		class={['lp-b', b.peran === 'popup' && 'lp-popup', b.peran === 'bilah' && 'lp-bilah-b', b.nama === 'Kaki halaman' && 'lp-kaki-b', g.layar && !k.contoh && 'lp-layar', g.lengket && !k.contoh && 'lp-lengket', g.balikHp && 'lp-balik', g.duaHp && 'lp-dua', g.sembunyi && `lp-x-${g.sembunyi}`]}
 	>
-		{#if g.gambar}<img class="lp-foto" src={src(g.gambar)} alt="" loading={i < 2 ? 'eager' : 'lazy'} fetchpriority={i < 2 ? 'high' : undefined} decoding="async" style={g.fokusX != null || g.fokusY != null ? `object-position:${angka(g.fokusX, 0, 100, 50)}% ${angka(g.fokusY, 0, 100, 50)}%` : undefined} />{/if}
+		{#if gl === 'gradasi' && cssWarna(g.latar) && cssWarna(g.latar2)}<div class="lp-lg-bk"><i class="lp-lg-gradasi" style="--a:{cssWarna(g.latar)};--b:{cssWarna(g.latar2)}"></i></div>{/if}
+		{#snippet foto()}<img class="lp-foto" src={src(g.gambar)} alt="" loading={i < 2 ? 'eager' : 'lazy'} fetchpriority={i < 2 ? 'high' : undefined} decoding="async" style={g.fokusX != null || g.fokusY != null ? `object-position:${angka(g.fokusX, 0, 100, 50)}% ${angka(g.fokusY, 0, 100, 50)}%` : undefined} />{/snippet}
+		{#if g.gambar}{#if gl === 'zoom' || gl === 'paralaks'}<div class="lp-lg-bk lp-lg-{gl}">{@render foto()}</div>{:else}{@render foto()}{/if}{/if}
 		{#if g.video && !k.contoh}<video class="lp-foto" src={g.video} poster={g.gambar || undefined} autoplay muted loop playsinline aria-hidden="true"></video>{/if}
 		{#if (g.gambar || g.video) && cssLapisan(g)}<div class="lp-gelap" style={cssLapisan(g)}></div>{/if}
+		{#if gl === 'cahaya'}<div class="lp-lg-bk lp-cahaya"><i></i><i></i></div>{/if}
 		{#if g.pola}<div class="lp-pola lp-pola-{g.pola}"></div>{/if}
 		{@render batas(b, g.bentukAtas, true)}{@render batas(b, g.bentukBawah, false)}
 		{#if b.peran === 'popup' && !k.edit && !k.contoh}<button type="button" class="lp-tutup" aria-label="Tutup"><svg class="lp-i" viewBox="0 0 24 24" aria-hidden="true">{@html IKON.silang}</svg></button>{/if}
 		<div class="lp-g lp-{g.lebar || 'sedang'}" style="--jarak:{angka(g.jarak, 0, 160, 32)}px{g.jarakHp != null ? `;--h-gp:${angka(g.jarakHp, 0, 160, 24)}px` : ''}{g.tegak ? `;--tegak:${g.tegak}` : ''}">
 			{#each b.kolom as kol (kol.id)}
+				{@const utuh = berkotak(kol)}
+				{@const gr = k.contoh ? { kelas: '', gaya: '' } : gerak(kol.gaya, { waris: utuh ? waris : null })}
 				<div
-					class={['lp-k', kol.gaya?.baris && 'lp-baris', kol.gaya?.rata && `lp-r-${kol.gaya.rata}`, kol.gaya?.sembunyi && `lp-x-${kol.gaya.sembunyi}`, kol.gaya?.animasi && `lp-an lp-an-${kol.gaya.animasi}`, kol.gaya?.sorot && `lp-e lp-h-${kol.gaya.sorot}`]} data-l={kol.lebar} data-lh={kol.lebarHp || undefined}
-					data-lp={k.edit ? 'k' : undefined} data-id={k.edit ? kol.id : undefined} style="--l:{kol.lebar}{kol.lebarHp ? `;--lh:${kol.lebarHp}` : ''};{cssGaya(kol.gaya)}{kol.gaya?.tegak ? `;justify-content:${kol.gaya.tegak}` : ''}"
+					class={['lp-k', kol.gaya?.baris && 'lp-baris', kol.gaya?.rata && `lp-r-${kol.gaya.rata}`, kol.gaya?.sembunyi && `lp-x-${kol.gaya.sembunyi}`, gr.kelas, kol.gaya?.sorot && `lp-e lp-h-${kol.gaya.sorot}`]} data-l={kol.lebar} data-lh={kol.lebarHp || undefined}
+					data-lp={k.edit ? 'k' : undefined} data-id={k.edit ? kol.id : undefined} data-urut={gr.urut} data-ulangi={gr.ulangi} style="--l:{kol.lebar}{kol.lebarHp ? `;--lh:${kol.lebarHp}` : ''};{cssGaya(kol.gaya)}{kol.gaya?.tegak ? `;justify-content:${kol.gaya.tegak}` : ''}{gr.gaya ? `;${gr.gaya}` : ''}"
 				>
 					{#if kol.gaya?.gambar}<img class="lp-foto" src={src(kol.gaya.gambar)} alt="" loading="lazy" decoding="async" />{#if cssLapisan(kol.gaya)}<div class="lp-gelap" style={cssLapisan(kol.gaya)}></div>{/if}{/if}
-					{#each kol.isi as e (e.id)}<Elemen {e} {k} awal={i < 2 && !b.peran} />{/each}
+					{#each kol.isi as e (e.id)}<Elemen {e} {k} awal={i < 2 && !b.peran} waris={utuh ? null : waris} />{/each}
 					{#if k.edit && !kol.isi.length}<div class="lp-kosong" style="min-height:90px">Taruh elemen di sini</div>{/if}
 				</div>
 			{/each}
@@ -55,7 +63,8 @@
 	</section>
 {/snippet}
 
-<div class={['lp', k.edit && 'lp-edit']} style={cssTema(dok.tema)}>
+<div class={['lp', k.edit && 'lp-edit', k.putar && 'lp-putar']} style={cssTema(dok.tema)}>
+	{#if dok.gerak?.progres && !k.edit && !k.contoh}<div class="lp-progres" aria-hidden="true"></div>{/if}
 	{#each dok.bagian as b, i (b.id)}
 		{#if b.peran === 'popup' && !k.edit && !k.contoh}
 			<div class="lp-tirai" id={b.jangkar || `popup-${b.id}`} data-pemicu={b.popup?.pemicu} data-tunda={b.popup?.tunda} role="dialog" aria-modal="true" aria-label={b.nama || 'Penawaran'}>{@render isiBagian(b, i + 9)}</div>

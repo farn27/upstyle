@@ -205,7 +205,6 @@ export function cssGaya(gaya) {
 	if (g.spasi) c.push(`line-height:${angka(g.spasi, 0.8, 3, 1.5)}`);
 	// Sebanding dengan ukurannya, supaya judul besar yang dirapatkan tidak menumpuk saat mengecil di HP
 	if (ada(g.huruf)) c.push(`letter-spacing:${g.ukuran ? `${(angka(g.huruf, -8, 24, 0) / angka(g.ukuran, 8, 200, 16)).toFixed(3)}em` : `${angka(g.huruf, -8, 24, 0)}px`}`);
-	if (Number(g.tunda) > 0) c.push(`transition-delay:${angka(g.tunda, 0, 2000, 0)}ms`);
 	return c.join(';');
 }
 

@@ -2,6 +2,7 @@
  * Bentuk dokumen landing page (versi 2): halaman → bagian (section) → kolom → elemen.
  * Halaman lama (versi 1: { sections: [{ type, data }] }) diubah otomatis lewat keV2().
  */
+import { rapikanGerak } from './gerak.js';
 import { angka, bersihkanHtml, gambarAman, lacakAman, nomorWa, urlAman, warnaAman, FONT, PEMBATAS } from './alat.js';
 
 let n = 0;
@@ -65,7 +66,7 @@ export const ELEMEN = {
 /** @param {any} v */
 const salin = (v) => JSON.parse(JSON.stringify(v));
 
-/** c = isinya masih contoh bawaan; dihapus editor begitu isinya diubah. @param {string} jenis @param {any} [data] @param {any} [gaya] */
+/** c = isinya masih contoh bawaan ('ai' = ditulis AI, belum dibaca pemilik); dihapus editor begitu isinya diubah. @param {string} jenis @param {any} [data] @param {any} [gaya] */
 export function elemen(jenis, data = {}, gaya = {}) {
 	const d = ELEMEN[jenis];
 	return { id: idBaru(), jenis, c: true, data: { ...salin(d.data), ...salin(data) }, gaya: { ...salin(d.gaya || {}), ...salin(gaya) } };
@@ -159,11 +160,10 @@ export function keV2(isi) {
 
 // ── Pembersihan sebelum disimpan / ditampilkan ──────────────────────────────
 
-const GAYA = ['ukuran', 'tebal', 'spasi', 'huruf', 'padX', 'padY', 'marAtas', 'marBawah', 'sudut', 'garis', 'bayang', 'lebar', 'tinggi', 'jarak', 'geserX', 'geserY', 'putar', 'transparan', 'lapis', 'arah', 'tunda', 'cerah', 'kontras', 'jenuh', 'abu', 'hangat', 'kabur', 'fokusX', 'fokusY', 'gelap'];
+const GAYA = ['ukuran', 'tebal', 'spasi', 'huruf', 'padX', 'padY', 'marAtas', 'marBawah', 'sudut', 'garis', 'bayang', 'lebar', 'tinggi', 'jarak', 'geserX', 'geserY', 'putar', 'transparan', 'lapis', 'arah', 'cerah', 'kontras', 'jenuh', 'abu', 'hangat', 'kabur', 'fokusX', 'fokusY', 'gelap'];
 /** Gaya yang boleh punya nilai sendiri di HP (kunci + "Hp") */
 export const BISA_HP = ['ukuran', 'rata', 'padX', 'padY', 'marAtas', 'marBawah', 'lebar', 'tinggi', 'jarak', 'geserX', 'geserY', 'padAtas', 'padBawah'];
 const GAYA_BAGIAN = ['padAtas', 'padBawah', 'padAtasHp', 'padBawahHp', 'jarak', 'jarakHp', 'tinggi', 'tinggiHp', 'arah', 'gelap', 'fokusX', 'fokusY', 'sudut', 'tepi', 'tinggiBentuk'];
-export const ANIMASI = ['naik', 'muncul', 'kiri', 'kanan', 'besar'];
 const satu = (/** @type {any} */ v, /** @type {any[]} */ pilihan, /** @type {any} */ bawaan = '') => (pilihan.includes(v) ? v : bawaan);
 const teks = (/** @type {unknown} */ v, maks = 3000) => (v == null || typeof v === 'object' ? '' : String(v).slice(0, maks));
 const idAman = (/** @type {unknown} */ v) => (/^[\w-]{1,40}$/.test(String(v ?? '')) ? String(v) : idBaru());
@@ -177,8 +177,6 @@ function rapikanGaya(g) {
 	for (const k of ['warna', 'warna2', 'latar', 'latar2', 'warnaGaris']) if (warnaAman(g?.[k])) h[k] = warnaAman(g[k]);
 	for (const k of ['rata', 'rataHp']) if (satu(g?.[k], ['left', 'center', 'right'])) h[k] = g[k];
 	if (satu(g?.sembunyi, ['hp', 'desktop'])) h.sembunyi = g.sembunyi;
-	if (satu(g?.animasi, ANIMASI)) h.animasi = g.animasi;
-	if (satu(g?.sorot, ['naik', 'besar', 'bayang', 'redup'])) h.sorot = g.sorot;
 	if (satu(g?.bentuk, ['lingkar', 'gumpal', 'kubah', 'daun', 'miring'])) h.bentuk = g.bentuk;
 	if (satu(g?.tegak, ['center', 'end', 'space-between'])) h.tegak = g.tegak;
 	if (warnaAman(g?.gelapWarna)) h.gelapWarna = warnaAman(g.gelapWarna);
@@ -186,7 +184,7 @@ function rapikanGaya(g) {
 	if (FONT[g?.font]) h.font = g.font;
 	if (gambarAman(g?.gambar)) h.gambar = gambarAman(g.gambar);
 	for (const k of ['baris', 'besar']) if (g?.[k] === true) h[k] = true;
-	return h;
+	return Object.assign(h, rapikanGerak(g));
 }
 
 /** Samakan bentuk nilai dengan contohnya; kunci yang tidak dikenal dibuang. @param {any} v @param {any} contoh @param {any} [item] @returns {any} */
@@ -215,7 +213,7 @@ function rapikanElemen(e) {
 	for (const k of Object.keys(d.data)) data[k] = samakan(e.data?.[k] ?? d.data[k], d.data[k], d.item?.[k]);
 	for (const k of d.html || []) data[k] = bersihkanHtml(e.data?.[k] ?? '');
 	saringTautan(data);
-	return { id: idAman(e.id), jenis: e.jenis, ...(e.c === true ? { c: true } : {}), data, gaya: rapikanGaya(e.gaya) };
+	return { id: idAman(e.id), jenis: e.jenis, ...(e.c === true || e.c === 'ai' ? { c: e.c } : {}), data, gaya: rapikanGaya(e.gaya) };
 }
 
 const waktuAman = (/** @type {unknown} */ v) => (/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(String(v ?? '')) ? String(v) : '');
@@ -250,6 +248,7 @@ export function rapikan(h) {
 		seo: { judul: teks(h?.seo?.judul, 120), deskripsi: teks(h?.seo?.deskripsi, 300), gambar: gambarAman(h?.seo?.gambar) },
 		lacak: lacakAman(h?.lacak),
 		wa: { nomor: nomorWa(h?.wa?.nomor), pesan: teks(h?.wa?.pesan, 500), mengambang: h?.wa?.mengambang === true },
+		...(h?.gerak?.progres === true ? { gerak: { progres: true } } : {}),
 		bagian: (Array.isArray(h?.bagian) ? h.bagian : []).slice(0, 60).map((/** @type {any} */ b) => {
 			const g = b?.gaya || {};
 			/** @type {any} */
@@ -263,6 +262,7 @@ export function rapikan(h) {
 			if (satu(g.tegak, ['start', 'center', 'end', 'stretch'])) gaya.tegak = g.tegak;
 			if (satu(g.sembunyi, ['hp', 'desktop'])) gaya.sembunyi = g.sembunyi;
 			for (const k of ['balikHp', 'duaHp', 'lengket', 'layar']) if (g[k] === true) gaya[k] = true;
+			Object.assign(gaya, rapikanGerak(g, true));
 			return unik({
 				id: idAman(b?.id), nama: teks(b?.nama, 60), jangkar: jangkarAman(b?.jangkar), gaya, ...khusus(b),
 				kolom: (Array.isArray(b?.kolom) && b.kolom.length ? b.kolom : [kolom()]).slice(0, 12).map((/** @type {any} */ k) =>

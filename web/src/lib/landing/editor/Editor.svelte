@@ -13,6 +13,11 @@
 	import Layers from 'lucide-svelte/icons/layers';
 	import Palette from 'lucide-svelte/icons/palette';
 	import Settings from 'lucide-svelte/icons/settings';
+	import Play from 'lucide-svelte/icons/play';
+	import Berhenti from 'lucide-svelte/icons/square';
+	import Gerak from 'lucide-svelte/icons/activity';
+	import Wand from 'lucide-svelte/icons/wand-sparkles';
+	import { page } from '$app/state';
 	import Rows from 'lucide-svelte/icons/rows-3';
 	import Up from 'lucide-svelte/icons/arrow-up';
 	import Down from 'lucide-svelte/icons/arrow-down';
@@ -33,6 +38,7 @@
 	import PilihGambar from './PilihGambar.svelte';
 	import { Editor } from './keadaan.svelte.js';
 	import { ELEMEN } from '../model.js';
+	import { pasangGerak } from '../gerak.js';
 	import { bersihkanHtml, fontDipakai, lolosHtml, urlAman, urlFont } from '../alat.js';
 
 	/** @type {{ data: any }} */
@@ -61,12 +67,13 @@
 	/** @type {HTMLElement} */ let papan;
 	/** @type {HTMLElement} */ let isi;
 
-	let tab = $state('blok');
+	const buatanAi = page.url.searchParams.has('ai');
+	let tab = $state(buatanAi ? 'asisten' : 'blok');
 	let kiriBuka = $state(true);
 	let kananBuka = $state(false);
 	let sisipDi = $state(/** @type {number | null} */ (null));
 	/** @type {[string, string, any][]} */
-	const TAB = [['blok', 'Blok', Rows], ['elemen', 'Elemen', Plus], ['lapisan', 'Lapisan', Layers], ['tema', 'Tema', Palette], ['halaman', 'Halaman', Settings]];
+	const TAB = [['asisten', 'Asisten', Wand], ['blok', 'Blok', Rows], ['elemen', 'Elemen', Plus], ['lapisan', 'Lapisan', Layers], ['tema', 'Tema', Palette], ['animasi', 'Animasi', Gerak], ['halaman', 'Halaman', Settings]];
 	function bukaTab(/** @type {string} */ t) { if (kiriBuka && tab === t) kiriBuka = false; else { tab = t; kiriBuka = true; kananBuka = false; } if (t !== 'blok') sisipDi = null; }
 	const tutupBilaSempit = () => { sisipDi = null; if (sempit) kiriBuka = false; };
 
@@ -113,6 +120,41 @@
 			if (r.bottom < p.top + 60 || r.top > p.bottom - 60) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
 		});
 	});
+
+	// ── Memutar animasi di kanvas ────────────────────────────────────────
+	let putar = $state(false);
+	const tenang = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+	/** @type {(() => void) | null} */ let henti = null;
+	/** @type {ReturnType<typeof setTimeout>} */ let jamCoba;
+	const berhenti = () => { clearTimeout(jamCoba); henti?.(); henti = null; putar = false; };
+	async function putarHalaman() {
+		berhenti(); selesaiKetik(); ed.pilihId(null);
+		if (sempit) kiriBuka = false;
+		papan.scrollTo(0, 0);
+		putar = true;
+		await tick();
+		henti = pasangGerak(/** @type {HTMLElement} */ (isi.querySelector('.lp')));
+	}
+	// Dipanggil setiap pengaturan gerak diubah; ditunda sebentar supaya penggaris yang sedang digeser tidak memutar berkali-kali
+	ed.coba = (id) => {
+		if (putar) return;
+		berhenti();
+		jamCoba = setTimeout(async () => {
+			await tick();
+			const el = /** @type {HTMLElement | null} */ (isi?.querySelector(`[data-id="${CSS.escape(id)}"]`));
+			if (!el || ketik) return;
+			const d = /** @type {HTMLElement[]} */ (el.dataset.lp === 'b' ? [...el.querySelectorAll('.lp-gk')] : el.matches('.lp-gk') ? [el] : []);
+			const semua = [el, ...d];
+			void el.offsetWidth;
+			semua.forEach((x) => x.classList.add('lp-coba'));
+			const stop = pasangGerak(el, d);
+			henti = () => { stop(); semua.forEach((x) => x.classList.remove('lp-coba')); };
+			const ms = (/** @type {HTMLElement} */ x, /** @type {string} */ n) => parseFloat(x.style.getPropertyValue(n)) || 0;
+			const habis = Math.max(600, ...d.map((x) => ms(x, '--at') + ms(x, '--ad') + (x.dataset.huruf ? (x.textContent || '').length * ms(x, '--aj') : 0) + (/lp-ul-/.test(x.className) ? Math.min(6000, ms(x, '--ul')) : 0)), el.dataset.lp === 'b' && ed.cari(id)?.b.gaya.gerakLatar ? 5000 : 0);
+			jamCoba = setTimeout(berhenti, habis + 300);
+		}, 220);
+	};
+	onMount(() => berhenti);
 
 	// ── Mengetik langsung ────────────────────────────────────────────────
 	let ketik = $state(/** @type {{ simpul: HTMLElement, id: string, kunci: string, html: boolean } | null} */ (null));
@@ -210,6 +252,8 @@
 		menu = null;
 		if (t.closest('[data-ui]')) return;
 		ev.preventDefault();
+		if (putar) { berhenti(); return; }
+		if (henti) berhenti();
 		// Tab dan slider tetap bisa dibuka di kanvas supaya semua isinya bisa diedit
 		const tb = t.closest('[role="tab"]');
 		if (tb) { const semua = [...(tb.parentElement?.children || [])], i = semua.indexOf(tb); semua.forEach((x, n) => x.setAttribute('aria-selected', String(n === i))); tb.closest('[data-tab]')?.querySelectorAll('.lp-tab-i').forEach((x, n) => x.classList.toggle('lp-tab-buka', n === i)); }
@@ -226,6 +270,7 @@
 		if (sempit) kiriBuka = false;
 	}
 	function klikDua(/** @type {MouseEvent} */ ev) {
+		if (putar) return;
 		const t = /** @type {HTMLElement} */ (ev.target);
 		const teks = /** @type {HTMLElement | null} */ (t.closest('[data-teks]'));
 		if (teks) return mulaiKetik(teks, ev.clientX, ev.clientY);
@@ -236,7 +281,7 @@
 	let menu = $state(/** @type {{ x: number, y: number } | null} */ (null));
 	function klikKanan(/** @type {MouseEvent} */ ev) {
 		const t = /** @type {HTMLElement} */ (ev.target);
-		if (ketik || t.closest('[data-ui]')) return;
+		if (ketik || putar || t.closest('[data-ui]')) return;
 		const s = simpulDari(t);
 		if (!s) return;
 		ev.preventDefault();
@@ -272,7 +317,7 @@
 	function tekanKanvas(/** @type {PointerEvent} */ ev) {
 		baruSeret = false;
 		const t = /** @type {HTMLElement} */ (ev.target);
-		if (t.closest('[data-ui]') || ketik?.simpul.contains(t)) return;
+		if (putar || t.closest('[data-ui]') || ketik?.simpul.contains(t)) return;
 		const s = simpulDari(t);
 		if (s?.dataset.lp === 'e') { const e = ed.cari(String(s.dataset.id))?.e; mulaiSeret(ev, { id: s.dataset.id, nama: e && ELEMEN[e.jenis].label }); }
 	}
@@ -336,6 +381,7 @@
 		if (ctrl && ev.key.toLowerCase() === 's') { ev.preventDefault(); selesaiKetik(); ed.simpan(); return; }
 		if (seret && ev.key === 'Escape') { calon = null; seret = null; jatuh = null; return; }
 		if (menu && ev.key === 'Escape') { menu = null; return; }
+		if (putar) { if (ev.key === 'Escape') berhenti(); return; }
 		if (ev.key === 'Escape' && (versi || bantuan || namaBlok !== null)) { versi = null; bantuan = false; namaBlok = null; return; }
 		if (gambarUntuk || terbitBuka || versi || bantuan || namaBlok !== null) return;
 		if (ketik) {
@@ -419,14 +465,14 @@
 	<div class="badan">
 		<nav class="rel" aria-label="Panel">{#each TAB as [k, n, I] (k)}<button type="button" class:aktif={kiriBuka && tab === k} onclick={() => bukaTab(k)}><I size={19} strokeWidth={1.8} />{n}</button>{/each}
 			{#if sempit}<button type="button" class:aktif={kananBuka} disabled={!ed.pilih} onclick={() => { kananBuka = !kananBuka; kiriBuka = false; }}><Settings size={19} strokeWidth={1.8} />Atur</button>{/if}</nav>
-		{#if kiriBuka}<aside class="kiri" aria-label="Tambah dan atur halaman">{#if sempit}<button type="button" class="tutup" aria-label="Tutup panel" onclick={() => (kiriBuka = false)}><X size={18} /></button>{/if}<PanelKiri {ed} {tab} asal={data.asal} {mulaiSeret} {sisipDi} sesudah={tutupBilaSempit} /></aside>{/if}
+		{#if kiriBuka}<aside class="kiri" aria-label="Tambah dan atur halaman">{#if sempit}<button type="button" class="tutup" aria-label="Tutup panel" onclick={() => (kiriBuka = false)}><X size={18} /></button>{/if}<PanelKiri {ed} {tab} asal={data.asal} {mulaiSeret} {sisipDi} sesudah={tutupBilaSempit} putar={putarHalaman} baru={buatanAi} /></aside>{/if}
 
 		<div class="tengahan"><BarisAlat {ed} {pilihGambar} {ukuranAsli} /><div class="wadah">
 			<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 			<main class="papan" use:gulir oncontextmenu={klikKanan} onscroll={() => (menu = null)} bind:this={papan} bind:clientWidth={lebarPapan} onclick={klikKanvas} ondblclick={klikDua} onpointerdown={tekanKanvas} ondragstart={(/** @type {Event} */ e) => e.preventDefault()} onsubmit={(/** @type {Event} */ e) => e.preventDefault()}>
 				<div class="kertas" style="width:{ALAT[alat] * skala}px;height:{Math.max(tinggiIsi, 560) * skala}px">
-					<div class="isi" bind:this={isi} bind:clientHeight={tinggiIsi} style="width:{ALAT[alat]}px;transform:scale({skala})">
-						<Halaman dok={ed.dok} k={{ edit: true, produk: ed.produk, toko: ed.toko }}>
+					<div class="isi" class:main={putar} bind:this={isi} bind:clientHeight={tinggiIsi} style="width:{ALAT[alat]}px;transform:scale({skala})">
+						<Halaman dok={ed.dok} k={{ edit: true, putar, produk: ed.produk, toko: ed.toko }}>
 							{#snippet sisipan(_, i)}<div class="sela" data-ui><button type="button" class:tampak={sisipDi === i + 1} style="scale:{1 / skala}" onclick={() => { sisipDi = i + 1; tab = 'blok'; kiriBuka = true; kananBuka = false; }}><Plus size={14} />Tambah section</button></div>{/snippet}
 						</Halaman>
 						{#if !ed.dok.bagian.length}<div class="mulai"><b>Halaman ini masih kosong</b><p>Pilih blok di kiri, atau seret ke sini.</p><button type="button" data-ui class="utama" onclick={() => bukaTab('blok')}>Pilih blok</button></div>{/if}
@@ -459,7 +505,8 @@
 				</div>
 			{/if}
 			{#if jatuh}<div class="garis" style="left:{jatuh.garis.x}px;top:{jatuh.garis.y}px;width:{jatuh.garis.w}px;height:{jatuh.garis.h}px"></div>{/if}
-			<div class="zoom" data-ui><button type="button" aria-label="Perkecil" onclick={() => perbesar(-0.1)}><Min size={15} /></button><button type="button" class="pas" title="Pas dengan layar" onclick={() => (zoom = null)}>{Math.round(skala * 100)}%</button><button type="button" aria-label="Perbesar" onclick={() => perbesar(0.1)}><Plus size={15} /></button></div>
+			{#if putar}<div class="diputar" data-ui role="status"><span>{tenang() ? 'Perangkatmu mematikan animasi, jadi yang tampil halaman diam' : 'Animasi diputar, gulir ke bawah'}</span><button type="button" onclick={berhenti}><Berhenti size={12} fill="currentColor" />Berhenti</button></div>{/if}
+			<div class="zoom" data-ui>{#if !putar}<button type="button" class="main" title="Putar animasi halaman" aria-label="Putar animasi" onclick={putarHalaman}><Play size={14} /></button>{/if}<button type="button" aria-label="Perkecil" onclick={() => perbesar(-0.1)}><Min size={15} /></button><button type="button" class="pas" title="Pas dengan layar" onclick={() => (zoom = null)}>{Math.round(skala * 100)}%</button><button type="button" aria-label="Perbesar" onclick={() => perbesar(0.1)}><Plus size={15} /></button></div>
 		</div></div>
 		{#if !sempit || (kananBuka && ed.pilih)}<aside class="kanan" aria-label="Pengaturan">{#if sempit}<button type="button" class="tutup" aria-label="Tutup panel" onclick={() => (kananBuka = false)}><X size={18} /></button>{/if}<PanelKanan {ed} /></aside>{/if}
 	</div>
@@ -518,16 +565,17 @@
 	.badan { flex: 1; display: flex; min-height: 0; position: relative; } .rel { width: 72px; background: #fff; border-right: 1px solid #e0e3de; display: flex; flex-direction: column; gap: 4px; padding: 10px 6px; flex: none; } .rel button { display: grid; justify-items: center; gap: 4px; padding: 9px 2px; border-radius: 10px; font-size: 11px; font-weight: 600; color: #59615c; } .rel button:hover { background: #f3f5f1; } .rel .aktif { background: #e4e8e3; color: #1b1f1d; }
 	aside { background: #fff; overflow: auto; flex: none; overscroll-behavior: contain; position: relative; } .kiri { width: 306px; padding: 16px; border-right: 1px solid #e0e3de; } .kanan { width: 306px; border-left: 1px solid #e0e3de; }
 	.tengahan { flex: 1; min-width: 0; display: flex; flex-direction: column; } .wadah { flex: 1; min-height: 0; min-width: 0; position: relative; overflow: hidden; } .papan { position: absolute; inset: 0; overflow: auto; padding: 24px 0 80px; } .kertas { margin: 0 auto; position: relative; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0/.1); } .isi { transform-origin: 0 0; position: absolute; top: 0; left: 0; }
-	.isi :global([data-lp]) { cursor: default; user-select: none; } .isi :global([data-lp='e']:hover) { outline: 1.5px dashed #7ea4f3; outline-offset: 2px; } .isi :global([data-lp='b']:hover:not(:has([data-lp='e']:hover))) { box-shadow: inset 0 0 0 2px #a9c2f7; }
+	.isi :global([data-lp]) { cursor: default; user-select: none; } .isi:not(.main) :global([data-lp='e']:hover) { outline: 1.5px dashed #7ea4f3; outline-offset: 2px; } .isi:not(.main) :global([data-lp='b']:hover:not(:has([data-lp='e']:hover))) { box-shadow: inset 0 0 0 2px #a9c2f7; }
 	.isi :global([contenteditable='true']), .isi :global([contenteditable='plaintext-only']) { user-select: text; cursor: text; outline: none; min-width: 1ch; } .isi :global([data-teks]:empty)::before { content: 'Tulis di sini'; opacity: .4; } .isi :global(.lp-wa) { position: absolute; }
 	.isi :global(a), .isi :global(button:not([data-ui] *)) { cursor: default !important; }
-	.sela { position: relative; height: 0; z-index: 25; } .sela button { position: absolute; left: 50%; top: 0; translate: -50% -50%; display: inline-flex; align-items: center; gap: 5px; background: #2f6fed; color: #fff; font: 600 12.5px/1 'Manrope', sans-serif; padding: 9px 13px; border-radius: 99px; opacity: 0; transition: opacity .12s; white-space: nowrap; } .sela button.tampak, .sela button:hover, .sela button:focus-visible, .isi :global([data-lp='b']:hover + .sela button) { opacity: 1; }
+	.isi.main .sela { display: none; } .sela { position: relative; height: 0; z-index: 25; } .sela button { position: absolute; left: 50%; top: 0; translate: -50% -50%; display: inline-flex; align-items: center; gap: 5px; background: #2f6fed; color: #fff; font: 600 12.5px/1 'Manrope', sans-serif; padding: 9px 13px; border-radius: 99px; opacity: 0; transition: opacity .12s; white-space: nowrap; } .sela button.tampak, .sela button:hover, .sela button:focus-visible, .isi :global([data-lp='b']:hover + .sela button) { opacity: 1; }
 	.mulai { display: grid; justify-items: center; gap: 8px; padding: 150px 20px; text-align: center; color: #59615c; } .mulai b { font-size: 19px; color: #1b1f1d; } .mulai button { margin-top: 10px; }
 	.tanda { position: absolute; pointer-events: none; border: 2px solid #2f6fed; border-radius: 2px; } .tanda.k { border-style: dashed; } .garis { position: absolute; background: #2f6fed; border-radius: 3px; pointer-events: none; }
 	.bilah { position: absolute; display: flex; align-items: center; background: #1b1f1d; color: #fff; border-radius: 9px; padding: 3px; font-size: 12px; font-weight: 600; box-shadow: 0 6px 20px rgb(0 0 0/.22); z-index: 5; } .bilah span { padding: 0 8px; white-space: nowrap; } .bilah button { min-width: 28px; height: 28px; display: grid; place-items: center; border-radius: 6px; font-size: 13px; } .bilah button:hover { background: #3b423e; } .bilah .pegang { cursor: grab !important; touch-action: none; } .bilah .ok { padding: 0 10px; } .bilah form { display: flex; } .bilah input { width: 190px; background: #333a36; border-radius: 6px; padding: 4px 9px; color: #fff; } .bilah form button { padding: 0 8px; }
 	.pg { position: absolute; z-index: 6; width: 12px; height: 12px; translate: -50% -50%; background: #fff; border: 2px solid #2f6fed; border-radius: 50%; touch-action: none; } .pg::after { content: ''; position: absolute; inset: -9px; } .kanan-pg { width: 9px; height: 26px; border-radius: 6px; cursor: ew-resize; } .bawah-pg { width: 30px; height: 9px; border-radius: 6px; cursor: ns-resize; } .sudut-pg { cursor: nwse-resize; }
 	.pg-kolom { position: absolute; z-index: 4; width: 16px; translate: -50% 0; cursor: col-resize; touch-action: none; } .pg-kolom::after { content: ''; position: absolute; left: 7px; top: 0; bottom: 0; width: 2px; background: #2f6fed; opacity: .35; } .pg-kolom:hover::after { opacity: 1; } .pg-kolom::before { content: ''; position: absolute; left: 3px; top: calc(50% - 17px); width: 10px; height: 34px; border-radius: 6px; background: #fff; border: 2px solid #2f6fed; z-index: 1; }
 	.zoom { position: absolute; right: 16px; bottom: 16px; display: flex; align-items: center; background: #fff; border-radius: 10px; box-shadow: 0 3px 14px rgb(0 0 0/.16); padding: 3px; font-size: 12.5px; font-weight: 600; z-index: 6; } .zoom button { min-width: 30px; height: 30px; display: grid; place-items: center; border-radius: 7px; } .zoom button:hover { background: #eff1ed; } .zoom .pas { min-width: 50px; font-variant-numeric: tabular-nums; }
+	.diputar { position: absolute; left: 50%; bottom: 16px; translate: -50% 0; z-index: 8; display: flex; align-items: center; gap: 12px; background: #1b1f1d; color: #fff; border-radius: 11px; padding: 6px 6px 6px 16px; font-size: 13px; font-weight: 500; box-shadow: 0 8px 26px rgb(0 0 0/.28); width: max-content; max-width: calc(100% - 20px); } .diputar button { display: inline-flex; align-items: center; gap: 7px; background: #fff; color: #1b1f1d; font-weight: 600; padding: 7px 13px; border-radius: 7px; white-space: nowrap; }
 	.menu { position: fixed; z-index: 70; width: 228px; background: #fff; border-radius: 11px; box-shadow: 0 14px 44px rgb(0 0 0/.24); padding: 6px; display: grid; } .menu button { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 7px; font-size: 13px; text-align: left; } .menu button:hover, .menu button:focus-visible { background: #eef3fe; } kbd { font: 500 11.5px/1 inherit; color: #8a918c; white-space: nowrap; }
 	.wt { position: relative; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 6px; cursor: pointer; } .wt:hover { background: #3b423e; } .wt span { padding: 0; border-bottom: 3px solid #e09a5f; line-height: 1.1; } .wt input { position: absolute; inset: 0; width: 100%; opacity: 0; padding: 0; cursor: pointer; }
 	.pintas { display: grid; grid-template-columns: auto 1fr; gap: 9px 18px; margin: 0; font-size: 13.5px; } .pintas dt { font-weight: 700; } .pintas dd { margin: 0; color: #4d5551; } .kolom-nama { width: 100%; border: 1px solid #d9dcd7; border-radius: 9px; padding: 10px 12px; font-weight: 400; } .ukur { background: #1b1f1d; font-variant-numeric: tabular-nums; }
