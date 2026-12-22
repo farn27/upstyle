@@ -34,7 +34,7 @@
 	});
 </script>
 
-<div class="pg {kelas}" bind:this={el} data-adegan={adegan} data-geser={adegan === 'pembuka' || adegan === 'ponsel' ? 1 : undefined} aria-hidden="true">
+<div class="pg {kelas}" bind:this={el} data-adegan={adegan} data-geser={['pembuka', 'ponsel', 'asisten'].includes(adegan) ? 1 : undefined} aria-hidden="true">
 	{#if poster && (segera || gagal)}
 		<picture>
 			<source media="(max-width: 719px)" srcset="/landing/3d/{poster}-hp.webp" />
@@ -46,7 +46,8 @@
 
 <style>
 	.pg { position: relative; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
-	canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+	canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 0.5s; }
+	.pg:global(.siap) canvas { opacity: 1; }
 	img { position: absolute; left: 50%; top: 0; height: 100%; width: auto; max-width: none; transform: translateX(-50%); pointer-events: none; }
-	.pg:global(.siap) img { visibility: hidden; }
+	.pg:global(.siap) img { opacity: 0; transition: opacity 0.5s 0.15s; }
 </style>
