@@ -7,6 +7,8 @@ import { bersihkanHtml, gambarAman, hrefAksi, lacakAman, nomorWa, urlAman, video
 import { keV2, rapikan, salinBaru, semuaElemen } from '../lib/landing/model.js';
 import { TEMPLATE, cariTemplate, dokumenTemplate } from '../lib/landing/template.js';
 import { BLOK, B } from '../lib/landing/blok.js';
+import { ELEMEN, saringJadwal } from '../lib/landing/model.js';
+import { existsSync } from 'node:fs';
 
 const TEST_DB = process.env.TEST_DATABASE_URL;
 if (TEST_DB) process.env.DATABASE_URL = TEST_DB;
@@ -41,6 +43,22 @@ describe('Isi halaman aman', () => {
 		expect(hrefAksi({ jenis: 'wa', nilai: '', pesan: 'a b' }, { wa: { nomor: '081234567890' } })).toBe('https://wa.me/6281234567890?text=a%20b');
 		expect(hrefAksi({ jenis: 'toko' }, { toko: null })).toBe('');
 	});
+	it('warna teks boleh, gaya lain dan tautan jahat di dalam daftar dibuang', () => {
+		const w = bersihkanHtml('<span style="color:#cc0000;background:url(//x)">a</span>');
+		expect(w).toMatch(/color: ?#cc0000/);
+		expect(w).not.toMatch(/url|background/);
+		const h = rapikan({ bagian: [{ kolom: [{ isi: [
+			{ jenis: 'menu', data: { butir: [{ teks: 'a', tautan: 'javascript:alert(1)' }, { teks: 'b', tautan: '#faq' }] } },
+			{ jenis: 'galeri', data: { gambar: [{ src: 'javascript:1', alt: 'x' }] } },
+			{ jenis: 'tab', data: { butir: [{ judul: 'x', teks: '<img src=x onerror=alert(1)>', gambar: 'data:text/html,x' }] } }
+		] }] }] });
+		expect(JSON.stringify(h)).not.toMatch(/javascript:|data:text/);
+		expect(JSON.stringify(h)).toContain('#faq');
+	});
+	it('section tampil sesuai jadwalnya', () => {
+		const h = rapikan({ bagian: [{ nama: 'lewat', sampai: '2020-01-01T00:00', kolom: [] }, { nama: 'nanti', mulai: '2099-01-01T00:00', kolom: [] }, { nama: 'biasa', kolom: [] }] });
+		expect(saringJadwal(h).bagian.map((/** @type {any} */ b) => b.nama)).toEqual(['biasa']);
+	});
 	it('dokumen sembarang dirapikan', () => {
 		const h = rapikan({ bagian: [{ id: '"><x', gaya: { latar: 'x', gambar: 'javascript:1' }, kolom: [{ id: 'a', lebar: 99, isi: [{ id: 'a', jenis: 'tidak-ada' }, { id: 'a', jenis: 'gambar', data: { src: 'javascript:1', asing: 1 }, gaya: { ukuran: 'NaN', warna: '}' } }] }] }], lacak: 'x' });
 		expect(h.bagian[0].id).toMatch(/^[\w-]+$/);
@@ -67,6 +85,13 @@ describe('Template dan halaman lama', () => {
 		}
 		for (const b of BLOK) expect(/** @type {any} */ (B)[b.kunci]({}).kolom.length, b.kunci).toBeGreaterThan(0);
 		expect(cariTemplate('leadgen')?.kunci).toBe('kontak');
+	});
+	it('semua foto bawaan ada berkasnya, dan semua elemen terpakai aman', () => {
+		const isi = JSON.stringify([TEMPLATE.map((t) => dokumenTemplate(t.kunci, 'X')), BLOK.map((b) => /** @type {any} */ (B)[b.kunci]({}))]);
+		const foto = new Set(isi.match(/\/lp-(?:foto|contoh)\/[\w.-]+/g));
+		expect(foto.size).toBeGreaterThan(40);
+		for (const f of foto) expect(existsSync(`static${f}`), f).toBe(true);
+		for (const j of Object.keys(ELEMEN)) expect(semuaElemen(rapikan({ bagian: [{ kolom: [{ isi: [{ jenis: j }] }] }] })), j).toHaveLength(1);
 	});
 	it('halaman versi lama menampilkan semua section, termasuk FAQ, harga, video, dan galeri', () => {
 		const h = keV2({ globalSettings: { primaryColor: '#4f46e5' }, sections: [
@@ -126,12 +151,12 @@ describe.skipIf(!TEST_DB)('Landing page di database', () => {
 			const form = semuaElemen(L.dokTerbit(await baca(a.id))).find((e) => e.jenis === 'formulir');
 			const kirim = async (/** @type {Record<string, string>} */ x) => { const f = new FormData(); f.set('elemen', form.id); for (const [k, v] of Object.entries(x)) f.set(k, v); return L.terimaFormulir(db, await baca(a.id), f); };
 			await expect(kirim({ f0: 'Ani' })).rejects.toMatchObject({ status: 400 });
-			await expect(kirim({ f0: 'Ani', f1: '12', f2: 'Pilihan 1' })).rejects.toThrow(/Nomor/);
+			await expect(kirim({ f0: 'Ani', f1: '12', f2: 'Rumah' })).rejects.toThrow(/Nomor/);
 			expect((await kirim({ f0: 'Robot', f1: '081234567890', f2: 'x', situs: 'http://x' })).robot).toBe(true);
-			await kirim({ f0: 'Ani', f1: '081234567890', f2: 'Pilihan 1', asal: 'source=meta' });
+			await kirim({ f0: 'Ani', f1: '081234567890', f2: 'Rumah', asal: 'source=meta' });
 			const lead = await db.select().from(s.marketingLeads).where(eq(s.marketingLeads.landingPageId, a.id));
 			expect(lead).toHaveLength(1);
-			expect(lead[0]).toMatchObject({ firstName: 'Ani', phone: '081234567890', notes: 'Kebutuhan: Pilihan 1\nAsal iklan: source=meta' });
+			expect(lead[0]).toMatchObject({ firstName: 'Ani', phone: '081234567890', notes: 'Jenis pekerjaan: Rumah\nAsal iklan: source=meta' });
 			expect((await L.statistikHalaman(db, [a.id]))[a.id].kontak).toBe(1);
 
 			// produk: hanya yang aktif, id berupa teks, tanpa harga modal

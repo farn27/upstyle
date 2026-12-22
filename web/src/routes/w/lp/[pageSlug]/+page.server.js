@@ -5,6 +5,7 @@ import { and, eq } from 'drizzle-orm';
 import { getCurrentUserId } from '$lib/server/getUser';
 import { checkRateLimit, getClientIP } from '$lib/server/rateLimit';
 import { log } from '$lib/server/logger';
+import { saringJadwal } from '$lib/landing/model.js';
 import { LandingError, dataPublik, dokEditor, dokTerbit, terimaFormulir } from '$lib/server/landingPage';
 
 /** @param {string} pageSlug */
@@ -25,7 +26,7 @@ export const load = async ({ params, url, cookies, setHeaders }) => {
     }
 
     if (!baris.isActive) throw error(404, 'Halaman tidak ditemukan atau tidak aktif');
-    const dok = dokTerbit(baris);
+    const dok = saringJadwal(dokTerbit(baris));
     // CDN menyimpan sebentar supaya iklan ramai tetap cepat. Isi halaman sama untuk semua pengunjung (tidak membaca sesi).
     setHeaders({ 'cache-control': 'public, max-age=0, s-maxage=60' });
     return { id: baris.id, judul: baris.title, dok, ...(await dataPublik(db, baris.unitId, dok)), pratinjau: false, terkirim: (url.searchParams.get('terkirim') || '').slice(0, 40), asal: url.origin + url.pathname };

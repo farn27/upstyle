@@ -32,6 +32,76 @@ function jalankan() {
 		r.classList.add('lp-js');
 	}
 
+	const awas = (/** @type {HTMLElement[]} */ d, /** @type {(el: HTMLElement) => void} */ kerja) => {
+		if (!('IntersectionObserver' in w)) return;
+		const o = new IntersectionObserver((x) => x.forEach((y) => { if (y.isIntersecting) { o.unobserve(y.target); kerja(/** @type {HTMLElement} */ (y.target)); } }));
+		d.forEach((el) => o.observe(el));
+	};
+	// Angka naik dari nol: "1.250+" → bagian angkanya saja, format aslinya dipertahankan
+	if (!matchMedia('(prefers-reduced-motion: reduce)').matches) awas(semua('[data-naik] b'), (el) => {
+		const teks = el.textContent || '', cocok = teks.match(/\d[\d.]*/);
+		const n = cocok ? Number(cocok[0].replace(/\./g, '')) : 0;
+		if (!cocok || !n || n > 1e9) return;
+		const awal = performance.now();
+		const langkah = (/** @type {number} */ t) => {
+			const p = Math.min(1, (t - awal) / 1100);
+			el.textContent = p < 1 ? teks.replace(cocok[0], cocok[0].includes('.') ? Math.round(n * (1 - (1 - p) ** 3)).toLocaleString('id-ID') : String(Math.round(n * (1 - (1 - p) ** 3)))) : teks;
+			if (p < 1) requestAnimationFrame(langkah);
+		};
+		requestAnimationFrame(langkah);
+	});
+	semua('[data-geser]').forEach((el) => {
+		const jalur = /** @type {HTMLElement} */ (el.querySelector('.lp-gs-r'));
+		const maju = (/** @type {number} */ a) => {
+			const lebar = (/** @type {HTMLElement} */ (jalur.children[0])?.offsetWidth || 300) + 14, ujung = jalur.scrollWidth - jalur.clientWidth - 4;
+			jalur.scrollTo({ left: a > 0 && jalur.scrollLeft >= ujung ? 0 : a < 0 && jalur.scrollLeft < 4 ? ujung + 4 : jalur.scrollLeft + a * lebar, behavior: 'smooth' });
+		};
+		el.querySelectorAll('.lp-gs-a button').forEach((b, i) => b.addEventListener('click', () => maju(i ? 1 : -1)));
+		if (el.dataset.geser === 'auto' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+			let diam = false;
+			['pointerenter', 'focusin', 'touchstart'].forEach((n) => el.addEventListener(n, () => (diam = true), { passive: true }));
+			el.addEventListener('pointerleave', () => (diam = false));
+			setInterval(() => { if (!diam && !document.hidden) maju(1); }, 4500);
+		}
+	});
+	semua('[data-tab]').forEach((el) => {
+		const t = [...el.querySelectorAll('[role=tab]')], p = [...el.querySelectorAll('[role=tabpanel]')];
+		const buka = (/** @type {number} */ i) => { t.forEach((x, j) => x.setAttribute('aria-selected', String(i === j))); p.forEach((x, j) => x.classList.toggle('lp-tab-buka', i === j)); };
+		t.forEach((x, i) => x.addEventListener('click', () => buka(i)));
+		buka(0);
+	});
+	semua('[data-banding] input').forEach((el) => el.addEventListener('input', () => el.parentElement?.style.setProperty('--p', `${/** @type {HTMLInputElement} */ (el).value}%`)));
+	semua('[data-salin]').forEach((el) => el.addEventListener('click', async () => {
+		const asli = el.innerHTML;
+		try { await navigator.clipboard.writeText(el.dataset.salin || ''); el.textContent = 'Tersalin'; setTimeout(() => (el.innerHTML = asli), 1800); } catch { /* kodenya tetap terlihat untuk disalin manual */ }
+	}));
+	semua('img[data-besar]').forEach((el) => el.addEventListener('click', () => {
+		const d = document.createElement('div'), g = document.createElement('img');
+		d.className = 'lp-lihat'; g.src = /** @type {HTMLImageElement} */ (el).src; g.alt = /** @type {HTMLImageElement} */ (el).alt; d.append(g);
+		const tutup = () => { d.remove(); removeEventListener('keydown', tombol); };
+		const tombol = (/** @type {KeyboardEvent} */ ev) => { if (ev.key === 'Escape') tutup(); };
+		d.addEventListener('click', tutup); addEventListener('keydown', tombol); r.append(d);
+	}));
+	document.addEventListener('click', (ev) => { document.querySelectorAll('.lp-ham[open]').forEach((h) => { if (!h.contains(/** @type {Node} */ (ev.target)) || /** @type {HTMLElement} */ (ev.target).closest('a')) h.removeAttribute('open'); }); });
+	semua('.lp-tirai').forEach((el) => {
+		const kunci = `lp_popup_${el.id}`;
+		/** @type {Element | null} */
+		let asal = null;
+		const pernah = () => { try { return !!sessionStorage.getItem(kunci); } catch { return false; } };
+		const buka = () => { asal = document.activeElement; el.classList.add('lp-buka'); try { sessionStorage.setItem(kunci, '1'); } catch { /* boleh gagal */ } /** @type {HTMLElement} */ (el.querySelector('.lp-tutup'))?.focus(); };
+		const tutup = () => { el.classList.remove('lp-buka'); if (location.hash === `#${el.id}`) location.hash = '_'; if (asal instanceof HTMLElement) asal.focus({ preventScroll: true }); };
+		el.addEventListener('click', (ev) => { if (ev.target === el || /** @type {HTMLElement} */ (ev.target).closest('.lp-tutup')) tutup(); });
+		addEventListener('keydown', (ev) => { if (ev.key === 'Escape') tutup(); });
+		document.querySelectorAll(`a[href="#${CSS.escape(el.id)}"]`).forEach((a) => a.addEventListener('click', (ev) => { ev.preventDefault(); buka(); }));
+		const otomatis = () => { if (!pernah()) buka(); };
+		if (el.dataset.pemicu === 'waktu') setTimeout(otomatis, Number(el.dataset.tunda || 5) * 1000);
+		if (el.dataset.pemicu === 'keluar') {
+			document.addEventListener('mouseout', (ev) => { if (!ev.relatedTarget && ev.clientY < 10) otomatis(); });
+			// Di HP tidak ada kursor: tanda mau pergi = menggulir cepat ke atas setelah membaca
+			let puncak = 0; addEventListener('scroll', () => { puncak = Math.max(puncak, scrollY); if (matchMedia('(pointer: coarse)').matches && puncak > 900 && puncak - scrollY > 500) otomatis(); }, { passive: true });
+		}
+	});
+
 	// Asal iklan ikut tersimpan pada data calon pelanggan
 	let asal = '';
 	try {

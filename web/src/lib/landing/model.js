@@ -2,7 +2,7 @@
  * Bentuk dokumen landing page (versi 2): halaman → bagian (section) → kolom → elemen.
  * Halaman lama (versi 1: { sections: [{ type, data }] }) diubah otomatis lewat keV2().
  */
-import { angka, bersihkanHtml, gambarAman, lacakAman, nomorWa, urlAman, warnaAman, FONT } from './alat.js';
+import { angka, bersihkanHtml, gambarAman, lacakAman, nomorWa, urlAman, warnaAman, FONT, PEMBATAS } from './alat.js';
 
 let n = 0;
 export const idBaru = () => `${Date.now().toString(36)}${(n++ % 1296).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -17,23 +17,23 @@ export const ELEMEN = {
 	judul: { label: 'Judul', ikon: 'Heading', grup: 'Dasar', data: { html: 'Tulis judul di sini', tag: 'h2' }, gaya: { ukuran: 36 }, html: ['html'] },
 	teks: { label: 'Teks', ikon: 'Type', grup: 'Dasar', data: { html: 'Tulis penjelasan singkat di sini.' }, gaya: { ukuran: 17 }, html: ['html'] },
 	tombol: { label: 'Tombol', ikon: 'MousePointerClick', grup: 'Dasar', data: { teks: 'Pesan sekarang', aksi: AKSI, varian: 'isi', ikon: '', ukuran: 'm', penuh: false, tabBaru: false } },
-	gambar: { label: 'Gambar', ikon: 'Image', grup: 'Dasar', data: { src: '', alt: '', rasio: 'asli', pas: 'cover', tautan: '' } },
+	gambar: { label: 'Gambar', ikon: 'Image', grup: 'Dasar', data: { src: '', alt: '', rasio: 'asli', pas: 'cover', tautan: '', besar: false } },
 	video: { label: 'Video', ikon: 'Play', grup: 'Dasar', data: { url: '', sampul: '' } },
 	daftar: { label: 'Daftar poin', ikon: 'ListChecks', grup: 'Dasar', data: { ikon: 'centang', butir: [{ teks: 'Poin pertama' }, { teks: 'Poin kedua' }, { teks: 'Poin ketiga' }] }, item: { butir: { teks: '' } } },
 	lencana: { label: 'Label kecil', ikon: 'Tag', grup: 'Dasar', data: { teks: 'Promo terbatas', ikon: '' } },
 	pemisah: { label: 'Garis pemisah', ikon: 'Minus', grup: 'Dasar', data: { tebal: 1 } },
 	jarak: { label: 'Jarak kosong', ikon: 'MoveVertical', grup: 'Dasar', data: { tinggi: 40 } },
 	kotak: { label: 'Kotak ikon', ikon: 'LayoutGrid', grup: 'Isi', data: { ikon: 'perisai', judul: 'Keunggulan', teks: 'Jelaskan manfaatnya untuk pelanggan.', letak: 'atas' } },
-	statistik: { label: 'Angka penting', ikon: 'ChartNoAxesColumn', grup: 'Isi', data: { angka: '100+', label: 'Ganti dengan angka usahamu' } },
+	statistik: { label: 'Angka penting', ikon: 'ChartNoAxesColumn', grup: 'Isi', data: { angka: '100+', label: 'Ganti dengan angka usahamu', naik: true } },
 	testimoni: { label: 'Testimoni', ikon: 'Quote', grup: 'Isi', data: { teks: 'Tempel ulasan asli dari pelangganmu di sini.', nama: 'Nama pelanggan', peran: '', foto: '', bintang: 5 } },
 	faq: { label: 'Tanya jawab', ikon: 'CircleHelp', grup: 'Isi', data: { butir: [{ tanya: 'Berapa lama pengirimannya?', jawab: 'Tulis jawabanmu di sini.' }, { tanya: 'Bisa bayar di tempat?', jawab: 'Tulis jawabanmu di sini.' }] }, item: { butir: { tanya: '', jawab: '' } } },
-	galeri: { label: 'Galeri foto', ikon: 'Images', grup: 'Isi', data: { kolom: 3, rasio: '1/1', gambar: [] }, item: { gambar: { src: '', alt: '' } } },
+	galeri: { label: 'Galeri foto', ikon: 'Images', grup: 'Isi', data: { kolom: 3, rasio: '1/1', tata: 'kisi', besar: true, gambar: [] }, item: { gambar: { src: '', alt: '' } } },
 	harga: {
 		label: 'Paket harga', ikon: 'BadgeDollarSign', grup: 'Jualan',
 		data: { nama: 'Paket', harga: 'Rp 100.000', coret: '', satuan: '', label: '', unggulan: false, butir: [{ teks: 'Isi paket 1' }, { teks: 'Isi paket 2' }], tombol: 'Pilih paket', aksi: { jenis: 'wa', nilai: '', pesan: '' } },
 		item: { butir: { teks: '' } }
 	},
-	produk: { label: 'Produk', ikon: 'ShoppingBag', grup: 'Jualan', data: { sumber: 'semua', ids: [], jumlah: 6, kolom: 3, tombol: 'Beli', aksi: 'toko', tampilStok: true }, item: { ids: '' } },
+	produk: { label: 'Produk', ikon: 'ShoppingBag', grup: 'Jualan', data: { sumber: 'semua', ids: [], jumlah: 6, kolom: 3, tata: 'kisi', tombol: 'Beli', aksi: 'toko', tampilStok: true }, item: { ids: '' } },
 	hitung: { label: 'Hitung mundur', ikon: 'Timer', grup: 'Jualan', data: { sampai: '', selesai: 'Promo sudah berakhir' } },
 	formulir: {
 		label: 'Formulir', ikon: 'ClipboardList', grup: 'Jualan',
@@ -41,20 +41,34 @@ export const ELEMEN = {
 			kolom: [{ label: 'Nama', jenis: 'nama', wajib: true, isian: '', pilihan: '' }, { label: 'Nomor WhatsApp', jenis: 'telepon', wajib: true, isian: '08…', pilihan: '' }, { label: 'Pesan', jenis: 'panjang', wajib: false, isian: '', pilihan: '' }],
 			tombol: 'Kirim', sukses: 'Terima kasih, data kamu sudah kami terima.', lanjut: '', nilai: '', catatan: ''
 		},
-		item: { kolom: { label: '', jenis: 'teks', wajib: false, isian: '', pilihan: '' } }
+		item: { kolom: { label: '', jenis: 'teks', wajib: false, isian: '', pilihan: '', separuh: false } }
 	},
 	sosial: { label: 'Media sosial', ikon: 'Share2', grup: 'Lainnya', data: { butir: [{ jenis: 'instagram', url: '' }, { jenis: 'whatsapp', url: '' }] }, item: { butir: { jenis: 'instagram', url: '' } } },
 	menu: { label: 'Menu tautan', ikon: 'Menu', grup: 'Lainnya', data: { butir: [{ teks: 'Produk', tautan: '#produk' }, { teks: 'Kontak', tautan: '#form' }] }, item: { butir: { teks: '', tautan: '' } } },
+	kartu: { label: 'Kartu foto', ikon: 'GalleryVertical', grup: 'Isi', data: { src: '', label: '', judul: 'Judul kartu', teks: 'Jelaskan singkat isinya.', tombol: 'Lihat', aksi: { jenis: 'jangkar', nilai: 'form', pesan: '' }, rasio: '4/3', letak: 'bawah' } },
+	ikon: { label: 'Ikon', ikon: 'Star', grup: 'Dasar', data: { ikon: 'bintang', bentuk: 'bulat', besar: 56 } },
+	kutipan: { label: 'Kutipan', ikon: 'TextQuote', grup: 'Isi', data: { teks: 'Tulis kalimat yang ingin ditonjolkan.', sumber: '' }, gaya: { ukuran: 26 } },
+	slider: { label: 'Slider foto', ikon: 'GalleryHorizontal', grup: 'Gerak', data: { gambar: [], tampil: 1, rasio: '16/9', otomatis: false }, item: { gambar: { src: '', alt: '' } } },
+	ulasan: { label: 'Slider ulasan', ikon: 'MessagesSquare', grup: 'Gerak', data: { tampil: 3, otomatis: false, butir: [{ teks: 'Tempel ulasan asli dari pelangganmu di sini.', nama: 'Nama pelanggan', peran: '', foto: '', bintang: 5 }, { teks: 'Tempel ulasan asli dari pelangganmu di sini.', nama: 'Nama pelanggan', peran: '', foto: '', bintang: 5 }, { teks: 'Tempel ulasan asli dari pelangganmu di sini.', nama: 'Nama pelanggan', peran: '', foto: '', bintang: 5 }, { teks: 'Tempel ulasan asli dari pelangganmu di sini.', nama: 'Nama pelanggan', peran: '', foto: '', bintang: 5 }] }, item: { butir: { teks: '', nama: '', peran: '', foto: '', bintang: 5 } } },
+	tab: { label: 'Tab', ikon: 'PanelTop', grup: 'Gerak', data: { butir: [{ judul: 'Tab pertama', teks: 'Isi tab pertama.', gambar: '' }, { judul: 'Tab kedua', teks: 'Isi tab kedua.', gambar: '' }] }, item: { butir: { judul: '', teks: '', gambar: '' } } },
+	banding: { label: 'Sebelum–sesudah', ikon: 'SquareSplitHorizontal', grup: 'Gerak', data: { sebelum: '', sesudah: '', labelA: 'Sebelum', labelB: 'Sesudah', rasio: '4/3' } },
+	berjalan: { label: 'Teks berjalan', ikon: 'MoveRight', grup: 'Gerak', data: { detik: 24, pemisah: 'bintang', butir: [{ teks: 'Tulis info penting' }, { teks: 'Tulis promo berjalan' }, { teks: 'Tulis jam buka' }] }, item: { butir: { teks: '' } } },
+	logo: { label: 'Deret logo', ikon: 'Handshake', grup: 'Isi', data: { tinggi: 40, abu: true, jalan: false, gambar: [] }, item: { gambar: { src: '', alt: '' } } },
+	tabel: { label: 'Tabel banding', ikon: 'Table', grup: 'Isi', data: { kepala: 'Yang dibandingkan | Kami | Lainnya', unggul: 2, butir: [{ teks: 'Tulis pembeda pertama | ya | tidak' }, { teks: 'Tulis pembeda kedua | ya | ya' }] }, item: { butir: { teks: '' } } },
+	linimasa: { label: 'Linimasa', ikon: 'Milestone', grup: 'Isi', data: { butir: [{ waktu: '08.00', judul: 'Tahap pertama', teks: 'Jelaskan singkat.' }, { waktu: '09.00', judul: 'Tahap kedua', teks: 'Jelaskan singkat.' }] }, item: { butir: { waktu: '', judul: '', teks: '' } } },
+	kemajuan: { label: 'Batang persen', ikon: 'ChartBar', grup: 'Isi', data: { butir: [{ teks: 'Tulis ukurannya', persen: 80 }] }, item: { butir: { teks: '', persen: 50 } } },
+	daftarHarga: { label: 'Daftar harga', ikon: 'ReceiptText', grup: 'Jualan', data: { butir: [{ nama: 'Nama menu atau layanan', harga: 'Rp 25.000', ket: 'Keterangan singkat' }, { nama: 'Nama menu atau layanan', harga: 'Rp 30.000', ket: '' }] }, item: { butir: { nama: '', harga: '', ket: '' } } },
+	kupon: { label: 'Kode kupon', ikon: 'TicketPercent', grup: 'Jualan', data: { kode: 'KODEPROMO', teks: 'Tulis potongan dan syaratnya', tombol: 'Salin kode' } },
 	peta: { label: 'Peta lokasi', ikon: 'MapPin', grup: 'Lainnya', data: { alamat: '', tinggi: 320 } }
 };
 
 /** @param {any} v */
 const salin = (v) => JSON.parse(JSON.stringify(v));
 
-/** @param {string} jenis @param {any} [data] @param {any} [gaya] */
+/** c = isinya masih contoh bawaan; dihapus editor begitu isinya diubah. @param {string} jenis @param {any} [data] @param {any} [gaya] */
 export function elemen(jenis, data = {}, gaya = {}) {
 	const d = ELEMEN[jenis];
-	return { id: idBaru(), jenis, data: { ...salin(d.data), ...salin(data) }, gaya: { ...salin(d.gaya || {}), ...salin(gaya) } };
+	return { id: idBaru(), jenis, c: true, data: { ...salin(d.data), ...salin(data) }, gaya: { ...salin(d.gaya || {}), ...salin(gaya) } };
 }
 /** @param {any[]} isi @param {number} [lebar] @param {any} [gaya] */
 export const kolom = (isi = [], lebar = 12, gaya = {}) => ({ id: idBaru(), lebar, gaya: salin(gaya), isi });
@@ -145,8 +159,11 @@ export function keV2(isi) {
 
 // ── Pembersihan sebelum disimpan / ditampilkan ──────────────────────────────
 
-const GAYA = ['ukuran', 'ukuranHp', 'tebal', 'spasi', 'huruf', 'padX', 'padY', 'marAtas', 'marBawah', 'sudut', 'garis', 'bayang', 'lebar'];
-const GAYA_BAGIAN = ['padAtas', 'padBawah', 'jarak', 'tinggi', 'arah', 'gelap'];
+const GAYA = ['ukuran', 'tebal', 'spasi', 'huruf', 'padX', 'padY', 'marAtas', 'marBawah', 'sudut', 'garis', 'bayang', 'lebar', 'tinggi', 'jarak', 'geserX', 'geserY', 'putar', 'transparan', 'lapis', 'arah', 'tunda', 'cerah', 'kontras', 'jenuh', 'abu', 'hangat', 'kabur', 'fokusX', 'fokusY', 'gelap'];
+/** Gaya yang boleh punya nilai sendiri di HP (kunci + "Hp") */
+export const BISA_HP = ['ukuran', 'rata', 'padX', 'padY', 'marAtas', 'marBawah', 'lebar', 'tinggi', 'jarak', 'geserX', 'geserY', 'padAtas', 'padBawah'];
+const GAYA_BAGIAN = ['padAtas', 'padBawah', 'padAtasHp', 'padBawahHp', 'jarak', 'jarakHp', 'tinggi', 'tinggiHp', 'arah', 'gelap', 'fokusX', 'fokusY', 'sudut', 'tepi', 'tinggiBentuk'];
+export const ANIMASI = ['naik', 'muncul', 'kiri', 'kanan', 'besar'];
 const satu = (/** @type {any} */ v, /** @type {any[]} */ pilihan, /** @type {any} */ bawaan = '') => (pilihan.includes(v) ? v : bawaan);
 const teks = (/** @type {unknown} */ v, maks = 3000) => (v == null || typeof v === 'object' ? '' : String(v).slice(0, maks));
 const idAman = (/** @type {unknown} */ v) => (/^[\w-]{1,40}$/.test(String(v ?? '')) ? String(v) : idBaru());
@@ -156,12 +173,19 @@ const jangkarAman = (/** @type {unknown} */ v) => teks(v, 40).toLowerCase().repl
 function rapikanGaya(g) {
 	/** @type {any} */
 	const h = {};
-	for (const k of GAYA) if (g?.[k] !== '' && g?.[k] != null && Number.isFinite(Number(g[k]))) h[k] = angka(g[k], -200, 1600, 0);
-	for (const k of ['warna', 'latar', 'warnaGaris']) if (warnaAman(g?.[k])) h[k] = warnaAman(g[k]);
+	for (const k of [...GAYA, ...BISA_HP.map((x) => `${x}Hp`)]) if (g?.[k] !== '' && g?.[k] != null && Number.isFinite(Number(g[k]))) h[k] = angka(g[k], -900, 1600, 0);
+	for (const k of ['warna', 'warna2', 'latar', 'latar2', 'warnaGaris']) if (warnaAman(g?.[k])) h[k] = warnaAman(g[k]);
 	for (const k of ['rata', 'rataHp']) if (satu(g?.[k], ['left', 'center', 'right'])) h[k] = g[k];
 	if (satu(g?.sembunyi, ['hp', 'desktop'])) h.sembunyi = g.sembunyi;
-	if (satu(g?.animasi, ['naik', 'muncul'])) h.animasi = g.animasi;
-	if (g?.baris === true) h.baris = true;
+	if (satu(g?.animasi, ANIMASI)) h.animasi = g.animasi;
+	if (satu(g?.sorot, ['naik', 'besar', 'bayang', 'redup'])) h.sorot = g.sorot;
+	if (satu(g?.bentuk, ['lingkar', 'gumpal', 'kubah', 'daun', 'miring'])) h.bentuk = g.bentuk;
+	if (satu(g?.tegak, ['center', 'end', 'space-between'])) h.tegak = g.tegak;
+	if (warnaAman(g?.gelapWarna)) h.gelapWarna = warnaAman(g.gelapWarna);
+	if (satu(g?.gelapArah, ['bawah', 'kiri', 'kanan'])) h.gelapArah = g.gelapArah;
+	if (FONT[g?.font]) h.font = g.font;
+	if (gambarAman(g?.gambar)) h.gambar = gambarAman(g.gambar);
+	for (const k of ['baris', 'besar']) if (g?.[k] === true) h[k] = true;
 	return h;
 }
 
@@ -174,6 +198,14 @@ function samakan(v, contoh, item) {
 	return teks(v);
 }
 
+/** Alamat gambar dan tautan di elemen maupun di dalam daftarnya (menu, media sosial, tab, …). @param {any} o */
+function saringTautan(o) {
+	for (const [k, v] of Object.entries(o)) {
+		if (Array.isArray(v)) v.forEach((x) => x && typeof x === 'object' && saringTautan(x));
+		else if (['src', 'foto', 'sampul', 'gambar', 'sebelum', 'sesudah'].includes(k)) o[k] = gambarAman(v);
+		else if (k === 'tautan' || k === 'url') o[k] = urlAman(v);
+	}
+}
 /** @param {any} e */
 function rapikanElemen(e) {
 	const d = ELEMEN[e?.jenis];
@@ -182,10 +214,24 @@ function rapikanElemen(e) {
 	const data = {};
 	for (const k of Object.keys(d.data)) data[k] = samakan(e.data?.[k] ?? d.data[k], d.data[k], d.item?.[k]);
 	for (const k of d.html || []) data[k] = bersihkanHtml(e.data?.[k] ?? '');
-	for (const k of ['src', 'foto', 'sampul']) if (k in data) data[k] = gambarAman(data[k]);
-	for (const k of ['tautan', 'url']) if (k in data) data[k] = urlAman(data[k]);
-	if (Array.isArray(data.gambar)) data.gambar = data.gambar.map((/** @type {any} */ g) => ({ ...g, src: gambarAman(g.src) }));
-	return { id: idAman(e.id), jenis: e.jenis, data, gaya: rapikanGaya(e.gaya) };
+	saringTautan(data);
+	return { id: idAman(e.id), jenis: e.jenis, ...(e.c === true ? { c: true } : {}), data, gaya: rapikanGaya(e.gaya) };
+}
+
+const waktuAman = (/** @type {unknown} */ v) => (/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(String(v ?? '')) ? String(v) : '');
+/** Section berperan khusus: popup, bilah bawah, dan jadwal tayang. @param {any} b */
+function khusus(b) {
+	/** @type {any} */
+	const h = {};
+	if (satu(b?.peran, ['popup', 'bilah'])) h.peran = b.peran;
+	if (h.peran === 'popup') h.popup = { pemicu: satu(b.popup?.pemicu, ['waktu', 'keluar', 'klik'], 'klik'), tunda: angka(b.popup?.tunda, 0, 120, 5) };
+	for (const k of ['mulai', 'sampai']) if (waktuAman(b?.[k])) h[k] = waktuAman(b[k]);
+	return h;
+}
+/** Section yang sedang di luar jadwalnya tidak ditampilkan ke pengunjung. Waktu diisi dalam WIB. @param {any} h @param {number} [kini] */
+export function saringJadwal(h, kini = Date.now()) {
+	const t = (/** @type {string} */ v) => new Date(`${v}:00+07:00`).getTime();
+	return { ...h, bagian: h.bagian.filter((/** @type {any} */ b) => !(b.mulai && kini < t(b.mulai)) && !(b.sampai && kini >= t(b.sampai))) };
 }
 
 /** Bersihkan dokumen dari klien. Hasilnya selalu utuh dan aman ditampilkan. @param {any} h */
@@ -207,17 +253,20 @@ export function rapikan(h) {
 		bagian: (Array.isArray(h?.bagian) ? h.bagian : []).slice(0, 60).map((/** @type {any} */ b) => {
 			const g = b?.gaya || {};
 			/** @type {any} */
-			const gaya = { lebar: satu(g.lebar, ['kecil', 'sempit', 'sedang', 'lebar', 'penuh'], 'sedang') };
+			const gaya = { lebar: satu(g.lebar, ['kecil', 'sempit', 'sedang', 'lebar', 'penuh', 'tepi'], 'sedang') };
 			for (const k of GAYA_BAGIAN) if (g[k] !== '' && g[k] != null && Number.isFinite(Number(g[k]))) gaya[k] = angka(g[k], 0, 1200, 0);
-			for (const k of ['latar', 'latar2', 'teks']) if (warnaAman(g[k])) gaya[k] = warnaAman(g[k]);
-			if (gambarAman(g.gambar)) gaya.gambar = gambarAman(g.gambar);
+			for (const k of ['latar', 'latar2', 'teks', 'gelapWarna']) if (warnaAman(g[k])) gaya[k] = warnaAman(g[k]);
+			for (const k of ['gambar', 'video']) if (gambarAman(g[k])) gaya[k] = gambarAman(g[k]);
+			if (satu(g.gelapArah, ['bawah', 'kiri', 'kanan'])) gaya.gelapArah = g.gelapArah;
+			for (const k of ['bentukAtas', 'bentukBawah']) if (Object.hasOwn(PEMBATAS, g[k] ?? '')) gaya[k] = g[k];
+			if (satu(g.pola, ['titik', 'kisi', 'garis'])) gaya.pola = g.pola;
 			if (satu(g.tegak, ['start', 'center', 'end', 'stretch'])) gaya.tegak = g.tegak;
 			if (satu(g.sembunyi, ['hp', 'desktop'])) gaya.sembunyi = g.sembunyi;
-			for (const k of ['balikHp', 'duaHp', 'lengket']) if (g[k] === true) gaya[k] = true;
+			for (const k of ['balikHp', 'duaHp', 'lengket', 'layar']) if (g[k] === true) gaya[k] = true;
 			return unik({
-				id: idAman(b?.id), nama: teks(b?.nama, 60), jangkar: jangkarAman(b?.jangkar), gaya,
+				id: idAman(b?.id), nama: teks(b?.nama, 60), jangkar: jangkarAman(b?.jangkar), gaya, ...khusus(b),
 				kolom: (Array.isArray(b?.kolom) && b.kolom.length ? b.kolom : [kolom()]).slice(0, 12).map((/** @type {any} */ k) =>
-					unik({ id: idAman(k?.id), lebar: Math.round(angka(k?.lebar, 1, 12, 12)), gaya: rapikanGaya(k?.gaya), isi: (Array.isArray(k?.isi) ? k.isi : []).slice(0, 60).map(rapikanElemen).filter(Boolean).map(unik) })
+					unik({ id: idAman(k?.id), lebar: Math.round(angka(k?.lebar, 1, 12, 12)), ...(k?.lebarHp ? { lebarHp: Math.round(angka(k.lebarHp, 1, 12, 12)) } : {}), gaya: rapikanGaya(k?.gaya), isi: (Array.isArray(k?.isi) ? k.isi : []).slice(0, 60).map(rapikanElemen).filter(Boolean).map(unik) })
 				)
 			});
 		})

@@ -21,6 +21,11 @@
 	import Grip from 'lucide-svelte/icons/grip-vertical';
 	import Link from 'lucide-svelte/icons/link';
 	import X from 'lucide-svelte/icons/x';
+	import Move from 'lucide-svelte/icons/move';
+	import History from 'lucide-svelte/icons/history';
+	import Help from 'lucide-svelte/icons/keyboard';
+	import Min from 'lucide-svelte/icons/minus';
+	import BarisAlat from './BarisAlat.svelte';
 	import Warn from 'lucide-svelte/icons/triangle-alert';
 	import Halaman from '../Halaman.svelte';
 	import PanelKiri from './PanelKiri.svelte';
@@ -28,16 +33,18 @@
 	import PilihGambar from './PilihGambar.svelte';
 	import { Editor } from './keadaan.svelte.js';
 	import { ELEMEN } from '../model.js';
-	import { bersihkanHtml, lolosHtml, urlAman, urlFont } from '../alat.js';
+	import { bersihkanHtml, fontDipakai, lolosHtml, urlAman, urlFont } from '../alat.js';
 
 	/** @type {{ data: any }} */
 	let { data } = $props();
 	const dasar = `/ecommerce/${data.unit.slug}/landing-page`;
 	const ed = new Editor(data, `${dasar}/${data.halaman.id}/simpan`);
 
-	/** @type {((v: string) => void) | null} */
+	/** @type {((v: any) => void) | null} */
 	let gambarUntuk = $state(null);
-	setContext('lp-editor', { ed, pilihGambar: (/** @type {(v: string) => void} */ f) => (gambarUntuk = f) });
+	let gambarBanyak = $state(false);
+	const pilihGambar = (/** @type {(v: any) => void} */ f, banyak = false) => { gambarBanyak = banyak; gambarUntuk = f; };
+	setContext('lp-editor', { ed, pilihGambar });
 
 	// ── Ukuran kanvas ────────────────────────────────────────────────────
 	const ALAT = { desktop: 1280, tablet: 820, hp: 390 };
@@ -47,7 +54,10 @@
 	let lebarPapan = $state(1280);
 	let tinggiIsi = $state(800);
 	let sempit = $state(false);
-	const skala = $derived(Math.min(1, (lebarPapan - (sempit ? 16 : 48)) / ALAT[alat]));
+	let zoom = $state(/** @type {number | null} */ (null)); // null = pas dengan ruang yang ada
+	const skala = $derived(zoom ?? Math.min(1, (lebarPapan - (sempit ? 16 : 48)) / ALAT[alat]));
+	const perbesar = (/** @type {number} */ d) => (zoom = Math.min(2, Math.max(0.25, Math.round((skala + d) * 20) / 20)));
+	$effect(() => { ed.hp = alat === 'hp' && !sempit; });
 	/** @type {HTMLElement} */ let papan;
 	/** @type {HTMLElement} */ let isi;
 
@@ -60,10 +70,12 @@
 	function bukaTab(/** @type {string} */ t) { if (kiriBuka && tab === t) kiriBuka = false; else { tab = t; kiriBuka = true; kananBuka = false; } if (t !== 'blok') sisipDi = null; }
 	const tutupBilaSempit = () => { sisipDi = null; if (sempit) kiriBuka = false; };
 
-	const fontUrl = $derived(urlFont([ed.dok.tema.font, ed.dok.tema.fontJudul]));
+	const fontUrl = $derived(urlFont(fontDipakai(ed.dok)));
 
 	// ── Kotak penanda pilihan ────────────────────────────────────────────
 	let kotak = $state(/** @type {{ x: number, y: number, w: number, h: number } | null} */ (null));
+	/** Batas antarkolom pada section terpilih, bisa ditarik. @type {{ i: number, x: number, y: number, h: number }[]} */
+	let batas = $state([]);
 	onMount(() => {
 		const mq = matchMedia('(max-width: 900px)');
 		const atur = () => { sempit = mq.matches; if (sempit) { alat = 'hp'; kiriBuka = false; } };
@@ -76,6 +88,15 @@
 				const k = { x: r.left - p.left, y: r.top - p.top, w: r.width, h: r.height };
 				if (!kotak || Math.abs(k.x - kotak.x) + Math.abs(k.y - kotak.y) + Math.abs(k.w - kotak.w) + Math.abs(k.h - kotak.h) > 0.5) kotak = k;
 			} else if (kotak) kotak = null;
+			const b = ed.terpilih?.b;
+			/** @type {typeof batas} */
+			const g = [];
+			if (b && !ketik && alat !== 'hp') {
+				const p = papan.getBoundingClientRect();
+				const k = b.kolom.map((/** @type {any} */ x) => isi?.querySelector(`[data-id="${CSS.escape(x.id)}"]`)?.getBoundingClientRect());
+				for (let i = 0; i + 1 < k.length; i++) if (k[i] && k[i + 1] && k[i + 1].left > k[i].left && k[i + 1].top < k[i].bottom && b.kolom[i].lebar < 12) g.push({ i, x: (k[i].right + k[i + 1].left) / 2 - p.left, y: Math.min(k[i].top, k[i + 1].top) - p.top, h: Math.max(k[i].bottom, k[i + 1].bottom) - Math.min(k[i].top, k[i + 1].top) });
+			}
+			if (JSON.stringify(g) !== JSON.stringify(batas)) batas = g;
 			id = requestAnimationFrame(ikut);
 		};
 		ikut();
@@ -124,7 +145,7 @@
 		const jalur = k.kunci.split('.');
 		const akhir = /** @type {string} */ (jalur.pop());
 		const wadah = jalur.reduce((/** @type {any} */ o, x) => o?.[x], e.data);
-		if (wadah && wadah[akhir] !== nilai) ed.ubah(() => { wadah[akhir] = nilai; });
+		if (wadah && wadah[akhir] !== nilai) ed.ubahIsi(e, () => { wadah[akhir] = nilai; });
 	}
 	const perintah = (/** @type {string} */ n) => { document.execCommand('styleWithCSS', false, 'false'); document.execCommand(n); };
 	function bukaTautan() {
@@ -142,6 +163,40 @@
 	}
 
 	// ── Klik dan seret di kanvas ─────────────────────────────────────────
+	/** Menarik pegangan (lebar, ukuran, jarak, posisi). Satu tarikan = satu langkah undo. @type {any} */
+	let tarik = $state(null);
+	const elTerpilih = () => /** @type {HTMLElement | null} */ (isi?.querySelector(`[data-id="${CSS.escape(ed.pilih?.id || '')}"]`));
+	const ukuranAsli = () => { const el = elTerpilih(); return el ? Math.round(parseFloat(getComputedStyle(/** @type {Element} */ (el.querySelector('.lp-t, .lp-label, [data-teks]') || el)).fontSize)) : 16; };
+	const TARIK_HURUF = ['judul', 'teks', 'tombol', 'lencana', 'kutipan', 'statistik', 'daftar', 'berjalan'];
+	function mulaiTarik(/** @type {PointerEvent} */ ev, /** @type {string} */ apa, i = 0) {
+		const t = ed.terpilih, el = elTerpilih();
+		if (ev.button !== 0 || !t || !el) return;
+		ev.preventDefault(); ev.stopPropagation(); selesaiKetik();
+		const s = t.larik[t.i], kunci = `tarik.${Date.now()}`;
+		const awal = (/** @type {string} */ k, /** @type {number} */ d) => s.gaya[ed.kunciGaya(k)] ?? s.gaya[k] ?? d;
+		const pasang = (/** @type {string} */ k, /** @type {number} */ v) => { ed.aturGaya(s, k, Math.round(v), kunci); return `${Math.round(v)} px`; };
+		/** @type {Record<string, () => (dx: number, dy: number) => string>} */
+		const CARA = {
+			lebar: () => {
+				const benda = /** @type {HTMLElement} */ (el.querySelector('.lp-img, .lp-vid') || el), w0 = benda.offsetWidth, penuh = /** @type {HTMLElement} */ (el.parentElement).clientWidth;
+				const kali = awal('rata', 0) === 'center' || el.parentElement?.classList.contains('lp-r-center') ? 2 : 1;
+				return (dx) => { const w = Math.max(40, w0 + dx * kali); if (w >= penuh) { ed.aturGaya(s, 'lebar', undefined, kunci); return 'Selebar kolom'; } return pasang('lebar', w); };
+			},
+			huruf: () => { const u0 = ukuranAsli(); return (dx, dy) => pasang('ukuran', Math.min(160, Math.max(10, u0 + (dx + dy) * 0.22))); },
+			jarak: () => { const h0 = t.e.data.tinggi; return (_, dy) => { const h = Math.round(Math.min(400, Math.max(0, h0 + dy))); ed.ubah(() => { t.e.data.tinggi = h; }, kunci); return `${h} px`; }; },
+			bawah: () => { const m0 = awal('marBawah', 0); return (_, dy) => pasang('marBawah', Math.max(-160, Math.min(200, m0 + dy))); },
+			bebas: () => { const x0 = awal('geserX', 0), y0 = awal('geserY', 0); return (dx, dy) => { const x = Math.round(x0 + dx), y = Math.round(y0 + dy); pasang('geserX', Math.abs(x) < 5 ? 0 : x); pasang('geserY', Math.abs(y) < 5 ? 0 : y); return `${x}, ${y}`; }; },
+			padAtas: () => { const p0 = awal('padAtas', 80); return (_, dy) => pasang('padAtas', Math.min(300, Math.max(0, p0 + dy))); },
+			padBawah: () => { const p0 = awal('padBawah', 80); return (_, dy) => pasang('padBawah', Math.min(300, Math.max(0, p0 + dy))); },
+			kolom: () => {
+				const b = t.b, a0 = b.kolom[i].lebar, n = a0 + b.kolom[i + 1].lebar;
+				const satuan = /** @type {HTMLElement} */ (isi.querySelector(`[data-id="${CSS.escape(b.id)}"] > .lp-g`)).clientWidth / 12;
+				return (dx) => { const a = Math.min(n - 1, Math.max(1, Math.round(a0 + dx / satuan))); ed.bagiKolom(b, i, a, n - a, kunci); return `${a} : ${n - a}`; };
+			}
+		};
+		tarik = { x: ev.clientX, y: ev.clientY, kerja: CARA[apa](), label: '' };
+	}
+
 	/** @type {any} */ let calon = null;
 	let seret = $state(/** @type {any} */ (null));
 	let titik = $state({ x: 0, y: 0 });
@@ -152,8 +207,14 @@
 
 	function klikKanvas(/** @type {MouseEvent} */ ev) {
 		const t = /** @type {HTMLElement} */ (ev.target);
+		menu = null;
 		if (t.closest('[data-ui]')) return;
 		ev.preventDefault();
+		// Tab dan slider tetap bisa dibuka di kanvas supaya semua isinya bisa diedit
+		const tb = t.closest('[role="tab"]');
+		if (tb) { const semua = [...(tb.parentElement?.children || [])], i = semua.indexOf(tb); semua.forEach((x, n) => x.setAttribute('aria-selected', String(n === i))); tb.closest('[data-tab]')?.querySelectorAll('.lp-tab-i').forEach((x, n) => x.classList.toggle('lp-tab-buka', n === i)); }
+		const gs = t.closest('.lp-gs-a button');
+		if (gs) { const r = gs.closest('.lp-gs')?.querySelector('.lp-gs-r'); r?.scrollBy({ left: (gs.matches(':first-child') ? -1 : 1) * r.clientWidth * 0.8, behavior: 'smooth' }); return; }
 		if (baruSeret) { baruSeret = false; return; }
 		if (ketik?.simpul.contains(t)) return;
 		selesaiKetik();
@@ -169,8 +230,39 @@
 		const teks = /** @type {HTMLElement | null} */ (t.closest('[data-teks]'));
 		if (teks) return mulaiKetik(teks, ev.clientX, ev.clientY);
 		const e = ed.terpilih?.e;
-		if (e?.jenis === 'gambar') gambarUntuk = (v) => ed.ubah(() => { e.data.src = v; });
+		if (e?.jenis === 'gambar' || e?.jenis === 'kartu') pilihGambar((v) => ed.ubahIsi(e, () => { e.data.src = v; }));
 	}
+	// ── Klik kanan ───────────────────────────────────────────────────────
+	let menu = $state(/** @type {{ x: number, y: number } | null} */ (null));
+	function klikKanan(/** @type {MouseEvent} */ ev) {
+		const t = /** @type {HTMLElement} */ (ev.target);
+		if (ketik || t.closest('[data-ui]')) return;
+		const s = simpulDari(t);
+		if (!s) return;
+		ev.preventDefault();
+		ed.pilihId(s.dataset.id || null);
+		menu = { x: Math.min(ev.clientX, innerWidth - 240), y: Math.min(ev.clientY, innerHeight - 380) };
+	}
+	/** @type {[string, string, () => void][][]} */
+	const MENU = [
+		[['Salin', 'Ctrl+C', () => ed.salin()], ['Tempel', 'Ctrl+V', () => ed.tempel()], ['Gandakan', 'Ctrl+D', () => ed.gandakan(ed.pilih?.id || '')]],
+		[['Salin gaya', 'Ctrl+Alt+C', () => ed.salinGaya()], ['Tempel gaya', 'Ctrl+Alt+V', () => ed.tempelGaya()]],
+		[['Pilih induknya', 'Esc', () => { const x = ed.terpilih; ed.pilihId(x?.jenis === 'e' ? x.k.id : x?.jenis === 'k' ? x.b.id : null); }], ['Simpan section ke Blok saya', '', () => (namaBlok = ed.terpilih?.b.nama || '')]],
+		[['Hapus', 'Delete', () => ed.hapus(ed.pilih?.id || '')]]
+	];
+	let namaBlok = $state(/** @type {string | null} */ (null));
+	async function simpanBlok() { sibuk = true; const h = await ed.simpanBlok(namaBlok || ''); sibuk = false; if (h.success) { namaBlok = null; pesan = ''; tab = 'blok'; if (!sempit) kiriBuka = true; } else pesan = h.pesan; }
+
+	// ── Riwayat versi & bantuan ──────────────────────────────────────────
+	let versi = $state(/** @type {any[] | null} */ (null));
+	let bantuan = $state(false);
+	async function bukaVersi() { pesan = ''; versi = []; sibuk = true; const h = await ed.daftarVersi(); sibuk = false; if (h.success) versi = h.data; else pesan = h.pesan; }
+	async function pulihkan(/** @type {string} */ id) { sibuk = true; const h = await ed.pulihkan(id); sibuk = false; if (h.success) versi = null; else pesan = h.pesan; }
+	const waktu = (/** @type {number} */ n) => new Date(n).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+	const PINTASAN = [['Klik dua kali', 'Ketik teks atau ganti foto'], ['Ctrl+Z / Ctrl+Y', 'Batalkan / ulangi'], ['Ctrl+C / Ctrl+V', 'Salin / tempel, juga antarhalaman'], ['Ctrl+D', 'Gandakan'], ['Ctrl+Alt+C / V', 'Salin / tempel gaya'], ['↑ ↓', 'Pindah urutan'], ['Delete', 'Hapus'], ['Esc', 'Pilih induknya'], ['Ctrl+S', 'Simpan'], ['Ctrl+gulir', 'Perbesar kanvas']];
+	const perbesarGulir = (/** @type {WheelEvent} */ ev) => { if (ev.ctrlKey || ev.metaKey) { ev.preventDefault(); perbesar(ev.deltaY < 0 ? 0.05 : -0.05); } };
+	const gulir = (/** @type {HTMLElement} */ el) => { el.addEventListener('wheel', perbesarGulir, { passive: false }); return { destroy: () => el.removeEventListener('wheel', perbesarGulir) }; };
+
 	/** Mulai menyeret: dari panel (elemen/blok baru) atau dari kanvas (pindah). @param {PointerEvent} ev @param {any} apa */
 	function mulaiSeret(ev, apa) {
 		if (ev.button !== 0 || (ev.pointerType !== 'mouse' && !apa.pegangan)) return;
@@ -185,6 +277,7 @@
 		if (s?.dataset.lp === 'e') { const e = ed.cari(String(s.dataset.id))?.e; mulaiSeret(ev, { id: s.dataset.id, nama: e && ELEMEN[e.jenis].label }); }
 	}
 	function gerak(/** @type {PointerEvent} */ ev) {
+		if (tarik) { ev.preventDefault(); titik = { x: ev.clientX, y: ev.clientY }; tarik.label = tarik.kerja((ev.clientX - tarik.x) / skala, (ev.clientY - tarik.y) / skala); return; }
 		if (!calon) return;
 		if (!seret) {
 			if (Math.hypot(ev.clientX - calon.x, ev.clientY - calon.y) < 6) return;
@@ -224,6 +317,7 @@
 		return { kolomId: k.dataset.id, i, garis: g };
 	}
 	function lepas() {
+		if (tarik) { tarik = null; baruSeret = true; setTimeout(() => (baruSeret = false), 60); return; }
 		const s = seret, j = jatuh;
 		calon = null; seret = null; jatuh = null;
 		if (!s) return;
@@ -241,7 +335,9 @@
 		const ctrl = ev.ctrlKey || ev.metaKey;
 		if (ctrl && ev.key.toLowerCase() === 's') { ev.preventDefault(); selesaiKetik(); ed.simpan(); return; }
 		if (seret && ev.key === 'Escape') { calon = null; seret = null; jatuh = null; return; }
-		if (gambarUntuk || terbitBuka) return;
+		if (menu && ev.key === 'Escape') { menu = null; return; }
+		if (ev.key === 'Escape' && (versi || bantuan || namaBlok !== null)) { versi = null; bantuan = false; namaBlok = null; return; }
+		if (gambarUntuk || terbitBuka || versi || bantuan || namaBlok !== null) return;
 		if (ketik) {
 			if (ev.key === 'Escape' || (ev.key === 'Enter' && !ketik.html)) { ev.preventDefault(); selesaiKetik(); }
 			else if (ev.key === ' ' && ketik.simpul.closest('button, summary')) { ev.preventDefault(); document.execCommand('insertText', false, ' '); }
@@ -249,7 +345,9 @@
 		}
 		if (t.closest('input, textarea, select, [contenteditable="true"]')) return;
 		const k = ev.key.toLowerCase();
-		if (ctrl && k === 'z') { ev.preventDefault(); if (ev.shiftKey) ed.ulang(); else ed.batal(); }
+		if (ctrl && ev.altKey && k === 'c') { ev.preventDefault(); ed.salinGaya(); }
+		else if (ctrl && ev.altKey && k === 'v') { ev.preventDefault(); ed.tempelGaya(); }
+		else if (ctrl && k === 'z') { ev.preventDefault(); if (ev.shiftKey) ed.ulang(); else ed.batal(); }
 		else if (ctrl && k === 'y') { ev.preventDefault(); ed.ulang(); }
 		else if (ctrl && k === 'v') { ev.preventDefault(); ed.tempel(); }
 		else if (!ed.pilih) return;
@@ -287,7 +385,7 @@
 		sibuk = false;
 		if (h.success) hasilTerbit = true; else pesan = h.pesan;
 	}
-	async function tarik() { sibuk = true; const h = await ed.simpan('tarik'); sibuk = false; if (h.success) terbitBuka = false; else pesan = h.pesan; }
+	async function sembunyikan() { sibuk = true; const h = await ed.simpan('tarik'); sibuk = false; if (h.success) terbitBuka = false; else pesan = h.pesan; }
 	async function salinTautan() { try { await navigator.clipboard.writeText(tautanUmum); pesan = 'Tautan disalin.'; } catch { pesan = 'Tekan lama tautannya untuk menyalin.'; } }
 	const belumAman = () => ketik || ed.status !== 'tersimpan';
 	beforeNavigate((n) => {
@@ -298,7 +396,7 @@
 	});
 </script>
 
-<svelte:window onkeydown={tombol} onkeyup={lepasTombol} onpointermove={gerak} onpointerup={lepas} onpointercancel={() => { calon = null; seret = null; jatuh = null; }} onbeforeunload={(e) => { if (belumAman()) e.preventDefault(); }} />
+<svelte:window onclick={(e) => { if (menu && !(/** @type {HTMLElement} */ (e.target).closest('.menu'))) menu = null; }} onkeydown={tombol} onkeyup={lepasTombol} onpointermove={gerak} onpointerup={lepas} onpointercancel={() => { calon = null; seret = null; jatuh = null; }} onbeforeunload={(e) => { if (belumAman()) e.preventDefault(); }} />
 <svelte:head><title>{ed.judul} · Editor</title>{#if fontUrl}<link rel="stylesheet" href={fontUrl} />{/if}</svelte:head>
 
 <div class="ed" class:menyeret={!!seret}>
@@ -310,8 +408,9 @@
 			<button type="button" class="ik" disabled={!ed.bisaMundur} aria-label="Batalkan" title="Batalkan (Ctrl+Z)" onclick={() => ed.batal()}><Undo size={17} /></button>
 			<button type="button" class="ik" disabled={!ed.bisaMaju} aria-label="Ulangi" title="Ulangi (Ctrl+Y)" onclick={() => ed.ulang()}><Redo size={17} /></button>
 			<span class="pilahan"></span>
-			{#each LAYAR as [k, I, n] (k)}<button type="button" class="ik" class:aktif={alat === k} aria-pressed={alat === k} aria-label="Tampilan {n}" title={n} onclick={() => (alat = k)}><I size={17} /></button>{/each}
+			{#each LAYAR as [k, I, n] (k)}<button type="button" class="ik" class:aktif={alat === k} aria-pressed={alat === k} aria-label="Tampilan {n}" title={n} onclick={() => { alat = k; zoom = null; }}><I size={17} /></button>{/each}
 		</div>
+		<button type="button" class="ik lebih" aria-label="Riwayat versi" title="Riwayat versi" onclick={bukaVersi}><History size={17} /></button><button type="button" class="ik lebih" aria-label="Pintasan" title="Pintasan" onclick={() => (bantuan = true)}><Help size={17} /></button>
 		<button type="button" class="biasa" onclick={pratinjau}><Eye size={16} /><span>Pratinjau</span></button>
 		<button type="button" class="utama" onclick={() => { selesaiKetik(); hasilTerbit = false; pesan = ''; terbitBuka = true; }}>Terbitkan</button>
 	</header>
@@ -322,9 +421,9 @@
 			{#if sempit}<button type="button" class:aktif={kananBuka} disabled={!ed.pilih} onclick={() => { kananBuka = !kananBuka; kiriBuka = false; }}><Settings size={19} strokeWidth={1.8} />Atur</button>{/if}</nav>
 		{#if kiriBuka}<aside class="kiri" aria-label="Tambah dan atur halaman">{#if sempit}<button type="button" class="tutup" aria-label="Tutup panel" onclick={() => (kiriBuka = false)}><X size={18} /></button>{/if}<PanelKiri {ed} {tab} asal={data.asal} {mulaiSeret} {sisipDi} sesudah={tutupBilaSempit} /></aside>{/if}
 
-		<div class="wadah">
+		<div class="tengahan"><BarisAlat {ed} {pilihGambar} {ukuranAsli} /><div class="wadah">
 			<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-			<main class="papan" bind:this={papan} bind:clientWidth={lebarPapan} onclick={klikKanvas} ondblclick={klikDua} onpointerdown={tekanKanvas} ondragstart={(e) => e.preventDefault()} onsubmit={(e) => e.preventDefault()}>
+			<main class="papan" use:gulir oncontextmenu={klikKanan} onscroll={() => (menu = null)} bind:this={papan} bind:clientWidth={lebarPapan} onclick={klikKanvas} ondblclick={klikDua} onpointerdown={tekanKanvas} ondragstart={(/** @type {Event} */ e) => e.preventDefault()} onsubmit={(/** @type {Event} */ e) => e.preventDefault()}>
 				<div class="kertas" style="width:{ALAT[alat] * skala}px;height:{Math.max(tinggiIsi, 560) * skala}px">
 					<div class="isi" bind:this={isi} bind:clientHeight={tinggiIsi} style="width:{ALAT[alat]}px;transform:scale({skala})">
 						<Halaman dok={ed.dok} k={{ edit: true, produk: ed.produk, toko: ed.toko }}>
@@ -336,15 +435,23 @@
 			</main>
 			{#if kotak && ed.terpilih && !seret}
 				{@const t = ed.terpilih}
+				{#if !ketik}{#each batas as g (g.i)}<div class="pg-kolom" data-ui role="presentation" title="Tarik untuk mengatur lebar kolom" style="left:{g.x}px;top:{g.y}px;height:{g.h}px" onpointerdown={(ev) => mulaiTarik(ev, 'kolom', g.i)}></div>{/each}
+					{#if t.jenis === 'e'}
+						{#if !['tombol', 'lencana', 'jarak', 'menu', 'sosial', 'ikon'].includes(t.e.jenis)}<div class="pg kanan-pg" data-ui role="presentation" title="Tarik untuk mengatur lebar" style="left:{kotak.x + kotak.w}px;top:{kotak.y + kotak.h / 2}px" onpointerdown={(ev) => mulaiTarik(ev, 'lebar')}></div>{/if}
+						{#if TARIK_HURUF.includes(t.e.jenis)}<div class="pg sudut-pg" data-ui role="presentation" title="Tarik untuk mengatur besar huruf" style="left:{kotak.x + kotak.w}px;top:{kotak.y + kotak.h}px" onpointerdown={(ev) => mulaiTarik(ev, 'huruf')}></div>{/if}
+						<div class="pg bawah-pg" data-ui role="presentation" title="Tarik untuk mengatur jarak bawah" style="left:{kotak.x + kotak.w / 2}px;top:{kotak.y + kotak.h}px" onpointerdown={(ev) => mulaiTarik(ev, t.e.jenis === 'jarak' ? 'jarak' : 'bawah')}></div>
+					{:else if t.jenis === 'b'}
+						<div class="pg bawah-pg" data-ui role="presentation" title="Tarik untuk mengatur ruang atas" style="left:{kotak.x + kotak.w / 2}px;top:{kotak.y + 1}px" onpointerdown={(ev) => mulaiTarik(ev, 'padAtas')}></div><div class="pg bawah-pg" data-ui role="presentation" title="Tarik untuk mengatur ruang bawah" style="left:{kotak.x + kotak.w / 2}px;top:{kotak.y + kotak.h}px" onpointerdown={(ev) => mulaiTarik(ev, 'padBawah')}></div>
+					{/if}{/if}
 				<div class="tanda {t.jenis}" style="left:{kotak.x}px;top:{kotak.y}px;width:{kotak.w}px;height:{kotak.h}px"></div>
-				<div class="bilah" data-ui style="left:{Math.max(6, Math.min(kotak.x, lebarPapan - (ketik ? 220 : 250)))}px;top:{kotak.y > 44 ? kotak.y - 40 : Math.max(6, Math.min(kotak.y + 6, kotak.y + kotak.h - 40))}px">
+				<div class="bilah" data-ui style="left:{Math.max(6, Math.min(kotak.x, lebarPapan - (ketik ? 250 : 280)))}px;top:{kotak.y > 44 ? kotak.y - 40 : Math.max(6, Math.min(kotak.y + 6, kotak.y + kotak.h - 40))}px">
 					{#if ketik?.html}
 						{#if isiTautan !== null}<form onsubmit={(e) => { e.preventDefault(); pasangTautan(); }}><!-- svelte-ignore a11y_autofocus --><input autofocus aria-label="Alamat tautan" placeholder="https://… atau #nama-section" bind:value={isiTautan} /><button type="submit">Pasang</button></form>
-						{:else}{#each [['bold', 'B', 'Tebal', 'font-weight:800'], ['italic', 'I', 'Miring', 'font-style:italic'], ['underline', 'U', 'Garis bawah', 'text-decoration:underline'], ['strikeThrough', 'S', 'Coret', 'text-decoration:line-through']] as [p, h, n, g] (p)}<button type="button" title={n} aria-label={n} style={g} onmousedown={(e) => { e.preventDefault(); perintah(p); }}>{h}</button>{/each}<button type="button" title="Tautan" aria-label="Tautan" onmousedown={(e) => { e.preventDefault(); bukaTautan(); }}><Link size={14} /></button>{/if}
+						{:else}{#each [['bold', 'B', 'Tebal', 'font-weight:800'], ['italic', 'I', 'Miring', 'font-style:italic'], ['underline', 'U', 'Garis bawah', 'text-decoration:underline'], ['strikeThrough', 'S', 'Coret', 'text-decoration:line-through']] as [p, h, n, g] (p)}<button type="button" title={n} aria-label={n} style={g} onmousedown={(e) => { e.preventDefault(); perintah(p); }}>{h}</button>{/each}<label class="wt" title="Warna tulisan terpilih"><span>A</span><input type="color" aria-label="Warna tulisan terpilih" value="#c8743c" onpointerdown={() => { const s = getSelection(); rentang = s?.rangeCount ? s.getRangeAt(0).cloneRange() : null; }} oninput={(e) => { const v = e.currentTarget.value, s = getSelection(); if (rentang && ketik) { s?.removeAllRanges(); s?.addRange(rentang); document.execCommand('styleWithCSS', false, 'true'); document.execCommand('foreColor', false, v); rentang = s?.rangeCount ? s.getRangeAt(0).cloneRange() : rentang; } }} /></label><button type="button" title="Tautan" aria-label="Tautan" onmousedown={(e) => { e.preventDefault(); bukaTautan(); }}><Link size={14} /></button>{/if}
 						<button type="button" class="ok" onmousedown={(e) => { e.preventDefault(); selesaiKetik(); }}>Selesai</button>
 					{:else if ketik}<button type="button" class="ok" onmousedown={(e) => { e.preventDefault(); selesaiKetik(); }}>Selesai</button>
 					{:else}
-						{#if t.jenis === 'e'}<button type="button" class="pegang" title="Seret untuk memindahkan" aria-label="Seret untuk memindahkan" onpointerdown={(ev) => mulaiSeret(ev, { id: t.e.id, nama: ELEMEN[t.e.jenis].label, pegangan: true })}><Grip size={15} /></button>{/if}
+						{#if t.jenis === 'e'}<button type="button" class="pegang" title="Seret untuk memindahkan" aria-label="Seret untuk memindahkan" onpointerdown={(ev) => mulaiSeret(ev, { id: t.e.id, nama: ELEMEN[t.e.jenis].label, pegangan: true })}><Grip size={15} /></button><button type="button" class="pegang" title="Geser bebas, boleh menumpuk" aria-label="Geser bebas" onpointerdown={(ev) => mulaiTarik(ev, 'bebas')}><Move size={14} /></button>{/if}
 						<span>{t.jenis === 'e' ? ELEMEN[t.e.jenis].label : t.jenis === 'k' ? 'Kolom' : 'Section'}</span>
 						<button type="button" title="Naikkan (↑)" aria-label="Naikkan" onclick={() => ed.geser(ed.pilih?.id || '', -1)}><Up size={15} /></button><button type="button" title="Turunkan (↓)" aria-label="Turunkan" onclick={() => ed.geser(ed.pilih?.id || '', 1)}><Down size={15} /></button>
 						<button type="button" title="Gandakan (Ctrl+D)" aria-label="Gandakan" onclick={() => ed.gandakan(ed.pilih?.id || '')}><Copy size={14} /></button><button type="button" title="Hapus (Delete)" aria-label="Hapus" onclick={() => ed.hapus(ed.pilih?.id || '')}><Trash size={14} /></button>
@@ -352,14 +459,33 @@
 				</div>
 			{/if}
 			{#if jatuh}<div class="garis" style="left:{jatuh.garis.x}px;top:{jatuh.garis.y}px;width:{jatuh.garis.w}px;height:{jatuh.garis.h}px"></div>{/if}
-		</div>
+			<div class="zoom" data-ui><button type="button" aria-label="Perkecil" onclick={() => perbesar(-0.1)}><Min size={15} /></button><button type="button" class="pas" title="Pas dengan layar" onclick={() => (zoom = null)}>{Math.round(skala * 100)}%</button><button type="button" aria-label="Perbesar" onclick={() => perbesar(0.1)}><Plus size={15} /></button></div>
+		</div></div>
 		{#if !sempit || (kananBuka && ed.pilih)}<aside class="kanan" aria-label="Pengaturan">{#if sempit}<button type="button" class="tutup" aria-label="Tutup panel" onclick={() => (kananBuka = false)}><X size={18} /></button>{/if}<PanelKanan {ed} /></aside>{/if}
 	</div>
+	{#if tarik?.label}<div class="bawaan ukur" style="left:{titik.x + 14}px;top:{titik.y + 14}px">{tarik.label}</div>{/if}
+	{#if menu && ed.terpilih}<div class="menu" role="menu" data-ui style="left:{menu.x}px;top:{menu.y}px">{#each MENU as g, i (i)}{#each g as [n, p, f] (n)}<button type="button" role="menuitem" onclick={() => { menu = null; f(); }}>{n}<kbd>{p}</kbd></button>{/each}{/each}</div>{/if}
 	{#if seret}<div class="bawaan" style="left:{titik.x + 12}px;top:{titik.y + 10}px">{seret.nama}</div>{/if}
 </div>
 
-{#if gambarUntuk}<PilihGambar {ed} pilih={gambarUntuk} tutup={() => (gambarUntuk = null)} />{/if}
+{#if gambarUntuk}<PilihGambar {ed} banyak={gambarBanyak} pilih={gambarUntuk} tutup={() => (gambarUntuk = null)} />{/if}
 
+{#if namaBlok !== null}
+	<div class="latar" role="presentation" onclick={(e) => e.target === e.currentTarget && (namaBlok = null)}><form class="jendela" role="dialog" aria-modal="true" aria-label="Simpan blok" onsubmit={(e) => { e.preventDefault(); simpanBlok(); }}>
+		<header><h2>Simpan ke Blok saya</h2><button type="button" class="ik" aria-label="Tutup" onclick={() => (namaBlok = null)}><X size={18} /></button></header>
+		<label class="bid">Nama blok<!-- svelte-ignore a11y_autofocus --><input class="kolom-nama" autofocus maxlength="60" placeholder="mis. Penutup dengan WhatsApp" bind:value={namaBlok} /></label><p class="kecil">Blok ini bisa dipakai di semua halaman usahamu.</p>
+		{#if pesan}<p class="kecil merah" role="alert">{pesan}</p>{/if}<div class="kaki"><button class="utama" disabled={sibuk}>Simpan blok</button></div></form></div>
+{/if}
+{#if versi}
+	<div class="latar" role="presentation" onclick={(e) => e.target === e.currentTarget && (versi = null)}><div class="jendela" role="dialog" aria-modal="true" aria-label="Riwayat versi">
+		<header><h2>Riwayat versi</h2><button type="button" class="ik" aria-label="Tutup" onclick={() => (versi = null)}><X size={18} /></button></header>
+		{#if versi.length}<ul>{#each versi as v (v.id)}<li><span>{waktu(v.waktu)} · {v.jenis === 'terbit' ? 'Diterbitkan' : 'Tersimpan otomatis'}</span><button type="button" disabled={sibuk} onclick={() => pulihkan(v.id)}>Pulihkan</button></li>{/each}</ul><p class="kecil">Memulihkan hanya mengubah draf dan bisa dibatalkan dengan Ctrl+Z.</p>
+		{:else}<p>{sibuk ? 'Memuat…' : pesan || 'Belum ada versi tersimpan.'}</p>{/if}</div></div>
+{/if}
+{#if bantuan}
+	<div class="latar" role="presentation" onclick={(e) => e.target === e.currentTarget && (bantuan = false)}><div class="jendela" role="dialog" aria-modal="true" aria-label="Pintasan"><header><h2>Pintasan</h2><button type="button" class="ik" aria-label="Tutup" onclick={() => (bantuan = false)}><X size={18} /></button></header>
+		<dl class="pintas">{#each PINTASAN as [a, b] (a)}<dt>{a}</dt><dd>{b}</dd>{/each}</dl></div></div>
+{/if}
 {#if terbitBuka}
 	<div class="latar" role="presentation" onclick={(e) => e.target === e.currentTarget && (terbitBuka = false)}>
 		<div class="jendela" role="dialog" aria-modal="true" aria-label="Terbitkan halaman">
@@ -374,7 +500,7 @@
 					<p>{berat ? `Ada ${berat} hal yang sebaiknya dibereskan dulu.` : 'Halaman siap terbit. Beberapa catatan:'}</p>
 					<ul>{#each temuan as t, i (i)}<li class:berat={t.berat}><Warn size={15} /><span>{t.pesan}</span>{#if t.id}<button type="button" onclick={() => { terbitBuka = false; ed.pilihId(t.id || null); if (sempit) kananBuka = true; }}>Perbaiki</button>{/if}</li>{/each}</ul>
 				{:else}<p>Semua sudah lengkap. Halaman bisa dibuka siapa saja setelah terbit.</p>{/if}
-				<div class="kaki">{#if ed.aktif}<button type="button" class="biasa merah" disabled={sibuk} onclick={tarik}>Sembunyikan halaman</button>{/if}<button type="button" class={berat ? 'biasa' : 'utama'} disabled={sibuk || !ed.dok.bagian.length} onclick={terbitkan}>{sibuk ? 'Menerbitkan…' : berat ? 'Tetap terbitkan' : 'Terbitkan sekarang'}</button></div>
+				<div class="kaki">{#if ed.aktif}<button type="button" class="biasa merah" disabled={sibuk} onclick={sembunyikan}>Sembunyikan halaman</button>{/if}<button type="button" class={berat ? 'biasa' : 'utama'} disabled={sibuk || !ed.dok.bagian.length} onclick={terbitkan}>{sibuk ? 'Menerbitkan…' : berat ? 'Tetap terbitkan' : 'Terbitkan sekarang'}</button></div>
 			{/if}
 			{#if pesan}<p class="kecil" role="status">{pesan}</p>{/if}
 		</div>
@@ -391,7 +517,7 @@
 	.peringatan { display: flex; align-items: center; gap: 9px; padding: 9px 16px; background: #fdf0e4; color: #6d3d11; font-size: 13px; font-weight: 600; } .peringatan button { text-decoration: underline; margin-left: 6px; }
 	.badan { flex: 1; display: flex; min-height: 0; position: relative; } .rel { width: 72px; background: #fff; border-right: 1px solid #e0e3de; display: flex; flex-direction: column; gap: 4px; padding: 10px 6px; flex: none; } .rel button { display: grid; justify-items: center; gap: 4px; padding: 9px 2px; border-radius: 10px; font-size: 11px; font-weight: 600; color: #59615c; } .rel button:hover { background: #f3f5f1; } .rel .aktif { background: #e4e8e3; color: #1b1f1d; }
 	aside { background: #fff; overflow: auto; flex: none; overscroll-behavior: contain; position: relative; } .kiri { width: 306px; padding: 16px; border-right: 1px solid #e0e3de; } .kanan { width: 306px; border-left: 1px solid #e0e3de; }
-	.wadah { flex: 1; min-width: 0; position: relative; overflow: hidden; } .papan { position: absolute; inset: 0; overflow: auto; padding: 24px 0 80px; } .kertas { margin: 0 auto; position: relative; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0/.1); } .isi { transform-origin: 0 0; position: absolute; top: 0; left: 0; }
+	.tengahan { flex: 1; min-width: 0; display: flex; flex-direction: column; } .wadah { flex: 1; min-height: 0; min-width: 0; position: relative; overflow: hidden; } .papan { position: absolute; inset: 0; overflow: auto; padding: 24px 0 80px; } .kertas { margin: 0 auto; position: relative; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0/.1); } .isi { transform-origin: 0 0; position: absolute; top: 0; left: 0; }
 	.isi :global([data-lp]) { cursor: default; user-select: none; } .isi :global([data-lp='e']:hover) { outline: 1.5px dashed #7ea4f3; outline-offset: 2px; } .isi :global([data-lp='b']:hover:not(:has([data-lp='e']:hover))) { box-shadow: inset 0 0 0 2px #a9c2f7; }
 	.isi :global([contenteditable='true']), .isi :global([contenteditable='plaintext-only']) { user-select: text; cursor: text; outline: none; min-width: 1ch; } .isi :global([data-teks]:empty)::before { content: 'Tulis di sini'; opacity: .4; } .isi :global(.lp-wa) { position: absolute; }
 	.isi :global(a), .isi :global(button:not([data-ui] *)) { cursor: default !important; }
@@ -399,6 +525,12 @@
 	.mulai { display: grid; justify-items: center; gap: 8px; padding: 150px 20px; text-align: center; color: #59615c; } .mulai b { font-size: 19px; color: #1b1f1d; } .mulai button { margin-top: 10px; }
 	.tanda { position: absolute; pointer-events: none; border: 2px solid #2f6fed; border-radius: 2px; } .tanda.k { border-style: dashed; } .garis { position: absolute; background: #2f6fed; border-radius: 3px; pointer-events: none; }
 	.bilah { position: absolute; display: flex; align-items: center; background: #1b1f1d; color: #fff; border-radius: 9px; padding: 3px; font-size: 12px; font-weight: 600; box-shadow: 0 6px 20px rgb(0 0 0/.22); z-index: 5; } .bilah span { padding: 0 8px; white-space: nowrap; } .bilah button { min-width: 28px; height: 28px; display: grid; place-items: center; border-radius: 6px; font-size: 13px; } .bilah button:hover { background: #3b423e; } .bilah .pegang { cursor: grab !important; touch-action: none; } .bilah .ok { padding: 0 10px; } .bilah form { display: flex; } .bilah input { width: 190px; background: #333a36; border-radius: 6px; padding: 4px 9px; color: #fff; } .bilah form button { padding: 0 8px; }
+	.pg { position: absolute; z-index: 6; width: 12px; height: 12px; translate: -50% -50%; background: #fff; border: 2px solid #2f6fed; border-radius: 50%; touch-action: none; } .pg::after { content: ''; position: absolute; inset: -9px; } .kanan-pg { width: 9px; height: 26px; border-radius: 6px; cursor: ew-resize; } .bawah-pg { width: 30px; height: 9px; border-radius: 6px; cursor: ns-resize; } .sudut-pg { cursor: nwse-resize; }
+	.pg-kolom { position: absolute; z-index: 4; width: 16px; translate: -50% 0; cursor: col-resize; touch-action: none; } .pg-kolom::after { content: ''; position: absolute; left: 7px; top: 0; bottom: 0; width: 2px; background: #2f6fed; opacity: .35; } .pg-kolom:hover::after { opacity: 1; } .pg-kolom::before { content: ''; position: absolute; left: 3px; top: calc(50% - 17px); width: 10px; height: 34px; border-radius: 6px; background: #fff; border: 2px solid #2f6fed; z-index: 1; }
+	.zoom { position: absolute; right: 16px; bottom: 16px; display: flex; align-items: center; background: #fff; border-radius: 10px; box-shadow: 0 3px 14px rgb(0 0 0/.16); padding: 3px; font-size: 12.5px; font-weight: 600; z-index: 6; } .zoom button { min-width: 30px; height: 30px; display: grid; place-items: center; border-radius: 7px; } .zoom button:hover { background: #eff1ed; } .zoom .pas { min-width: 50px; font-variant-numeric: tabular-nums; }
+	.menu { position: fixed; z-index: 70; width: 228px; background: #fff; border-radius: 11px; box-shadow: 0 14px 44px rgb(0 0 0/.24); padding: 6px; display: grid; } .menu button { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 7px; font-size: 13px; text-align: left; } .menu button:hover, .menu button:focus-visible { background: #eef3fe; } kbd { font: 500 11.5px/1 inherit; color: #8a918c; white-space: nowrap; }
+	.wt { position: relative; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 6px; cursor: pointer; } .wt:hover { background: #3b423e; } .wt span { padding: 0; border-bottom: 3px solid #e09a5f; line-height: 1.1; } .wt input { position: absolute; inset: 0; width: 100%; opacity: 0; padding: 0; cursor: pointer; }
+	.pintas { display: grid; grid-template-columns: auto 1fr; gap: 9px 18px; margin: 0; font-size: 13.5px; } .pintas dt { font-weight: 700; } .pintas dd { margin: 0; color: #4d5551; } .kolom-nama { width: 100%; border: 1px solid #d9dcd7; border-radius: 9px; padding: 10px 12px; font-weight: 400; } .ukur { background: #1b1f1d; font-variant-numeric: tabular-nums; }
 	.bawaan { position: fixed; z-index: 95; pointer-events: none; background: #2f6fed; color: #fff; padding: 7px 12px; border-radius: 8px; font-size: 12.5px; font-weight: 600; box-shadow: 0 8px 20px rgb(0 0 0/.2); }
 	.latar { position: fixed; inset: 0; z-index: 80; background: rgb(20 24 22/.5); display: grid; place-items: center; padding: 16px; } .jendela { width: min(480px, 100%); max-height: 90dvh; overflow: auto; background: #fff; color: #1b1f1d; border-radius: 16px; padding: 18px 22px 22px; display: grid; gap: 14px; font-size: 14px; } .jendela header { display: flex; justify-content: space-between; align-items: center; } h2 { font-size: 17px; font-weight: 700; }
 	.jendela ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; max-height: 300px; overflow: auto; } .jendela li { display: flex; gap: 10px; align-items: center; padding: 9px 11px; border-radius: 9px; background: #f6f7f4; font-size: 13px; } .jendela li span { flex: 1; } .jendela li.berat { background: #fdf0e4; color: #6d3d11; } .jendela li button { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
@@ -407,7 +539,7 @@
 	@media (max-width: 1180px) { .kiri, .kanan { width: 270px; } .status { display: none; } .judul { width: 140px; } }
 	@media (max-width: 900px) {
 		.atas { gap: 4px; padding: 0 8px; } .judul { flex: 1; width: auto; } .tengah { flex: none; } .pilahan, .tengah .ik:nth-of-type(n + 3) { display: none; } .biasa span { display: none; } .atas .biasa { padding: 0 11px; } .atas .utama { padding: 0 13px; }
-		.badan { flex-direction: column-reverse; } .rel { flex-direction: row; width: 100%; justify-content: space-between; border: 0; border-top: 1px solid #e0e3de; padding: 5px 6px calc(5px + env(safe-area-inset-bottom)); } .rel button { flex: 1; padding: 6px 0; font-size: 10.5px; }
+		.lebih, .zoom, .pg-kolom { display: none; } .badan { flex-direction: column-reverse; } .rel { flex-direction: row; width: 100%; justify-content: space-between; border: 0; border-top: 1px solid #e0e3de; padding: 5px 6px calc(5px + env(safe-area-inset-bottom)); } .rel button { flex: 1; padding: 6px 0; font-size: 10.5px; }
 		aside.kiri, aside.kanan { position: absolute; left: 0; right: 0; bottom: 59px; width: auto; height: 56%; z-index: 30; border: 0; border-radius: 16px 16px 0 0; box-shadow: 0 -10px 30px rgb(0 0 0/.18); padding: 14px; } .papan { padding: 8px 0 60px; }
 	}
 </style>

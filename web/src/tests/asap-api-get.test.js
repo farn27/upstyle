@@ -17,7 +17,7 @@ vi.mock('$lib/server/logger', () => {
 });
 vi.mock('$env/dynamic/private', () => ({ env: process.env }));
 vi.mock('$lib/server/getUser', () => ({ getCurrentUserId: async () => login.userId }));
-vi.mock('$lib/server/redis', () => ({ redis: { get: async () => null, set: async () => 'OK', del: async () => 0, keys: async () => [], incr: async () => 1, expire: async () => 1, ping: async () => 'PONG' } }));
+vi.mock('$lib/server/redis', () => ({ redis: { get: async () => null, set: async () => 'OK', del: async () => 0, keys: async () => [], incr: async () => 1, expire: async () => 1, hgetall: async () => null, hkeys: async () => [], hget: async () => null, ping: async () => 'PONG' } }));
 vi.mock('$lib/server/pusher', () => ({ triggerEvent: async () => {}, pusherServer: { trigger: async () => {} } }));
 vi.mock('$lib/server/inngest', () => ({ inngest: { send: async () => {} } }));
 

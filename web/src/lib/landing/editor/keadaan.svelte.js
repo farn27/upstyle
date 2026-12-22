@@ -1,7 +1,7 @@
 /** Isi dan perintah editor landing page: pilihan, ubah, undo, salin, geser, dan simpan otomatis. */
 import { BLOK, B } from '../blok.js';
-import { ELEMEN, bagian, elemen, kolom, salinBaru, semuaElemen } from '../model.js';
-import { hrefAksi, video } from '../alat.js';
+import { BISA_HP, ELEMEN, bagian, elemen, kolom, salinBaru, semuaElemen } from '../model.js';
+import { hrefAksi, teksPolos, video } from '../alat.js';
 
 const polos = (/** @type {any} */ v) => $state.snapshot(v);
 
@@ -14,6 +14,9 @@ export class Editor {
 	adaDraf = $state(false);
 	/** @type {'tersimpan' | 'berubah' | 'menyimpan' | 'gagal' | 'bentrok'} */ status = $state('tersimpan');
 	galat = $state('');
+	/** Kanvas sedang menampilkan HP: ukuran, jarak, dan perataan disimpan khusus untuk HP. */
+	hp = $state(false);
+	/** Blok simpanan pengguna. @type {{ id: string, nama: string, isi: any }[]} */ blokSaya = $state([]);
 	bisaMundur = $state(false);
 	bisaMaju = $state(false);
 	/** @type {any[]} */ produk = [];
@@ -49,7 +52,7 @@ export class Editor {
 	 */
 	ubah(kerja, kunci = '') {
 		const kini = Date.now();
-		if (!kunci || kunci !== this.#kunci || kini - this.#waktu > 900) {
+		if (!kunci || kunci !== this.#kunci || (kini - this.#waktu > 900 && !kunci.startsWith('tarik'))) {
 			this.#mundur.push(JSON.stringify(this.dok));
 			if (this.#mundur.length > 100) this.#mundur.shift();
 		}
@@ -58,6 +61,15 @@ export class Editor {
 		this.#waktu = kini;
 		kerja();
 		this.#tandai();
+	}
+	/** Ubah isi satu elemen; tandanya sebagai isi contoh ikut hilang. @param {any} e @param {() => void} kerja @param {string} [kunci] */
+	ubahIsi(e, kerja, kunci = '') { this.ubah(() => { kerja(); delete e.c; }, kunci); }
+	/** Kunci gaya yang berlaku di tampilan sekarang. @param {string} k */
+	kunciGaya(k) { return this.hp && BISA_HP.includes(k) ? `${k}Hp` : k; }
+	/** @param {any} simpul @param {string} k @param {any} v @param {string} [kunci] */
+	aturGaya(simpul, k, v, kunci) {
+		const n = this.kunciGaya(k);
+		this.ubah(() => { if (v === undefined || v === '' || v === false) delete simpul.gaya[n]; else simpul.gaya[n] = v; }, kunci ?? `${simpul.id}.g.${n}`);
 	}
 	#pindahRiwayat(/** @type {string[]} */ dari, /** @type {string[]} */ ke) {
 		const isi = dari.pop();
@@ -134,6 +146,13 @@ export class Editor {
 	/** @param {number[]} lebar @param {number} [i] */
 	tambahSusunan(lebar, i) { this.sisipBagian(bagian(lebar.map((l) => kolom([], l))), i); }
 
+	/** Pindahkan section atau elemen ke sebelah simpul lain (panel Lapisan). @param {string} id @param {string} sasaran */
+	pindahKe(id, sasaran) {
+		const a = this.cari(id), b = this.cari(sasaran);
+		if (!a || !b || id === sasaran) return;
+		if (a.jenis === 'b') this.ubah(() => { const j = this.dok.bagian.findIndex((/** @type {any} */ x) => x.id === b.b.id); const [x] = a.larik.splice(a.i, 1); a.larik.splice(j, 0, x); });
+		else if (a.jenis === 'e' && b.jenis !== 'b') this.pindahElemen(id, b.jenis === 'k' ? { kolomId: b.k.id, i: 0 } : { kolomId: b.k.id, i: b.i });
+	}
 	/** Pindahkan elemen ke kolom/posisi lain. @param {string} id @param {{ kolomId: string, i: number }} ke */
 	pindahElemen(id, ke) {
 		const dari = this.cari(id);
@@ -172,6 +191,42 @@ export class Editor {
 		this.ubah(() => t.larik.splice(t.i, 1));
 		this.pilihId(t.jenis === 'b' ? null : t.jenis === 'k' ? t.b.id : (t.k.isi[Math.min(t.i, t.k.isi.length - 1)]?.id ?? t.k.id));
 	}
+	/** Salin tampilan saja (warna, ukuran, jarak), bukan isinya. */
+	salinGaya() { const t = this.terpilih; if (t) try { localStorage.setItem('lp_gaya', JSON.stringify({ jenis: t.jenis, isi: polos(t.larik[t.i].gaya), varian: t.e?.data.varian })); } catch { /* penuh */ } }
+	tempelGaya() {
+		const t = this.terpilih;
+		/** @type {any} */ let g;
+		try { g = JSON.parse(localStorage.getItem('lp_gaya') || 'null'); } catch { return; }
+		if (!t || g?.jenis !== t.jenis) return;
+		this.ubah(() => { t.larik[t.i].gaya = g.isi; if (g.varian && t.e?.jenis === 'tombol') t.e.data.varian = g.varian; });
+	}
+	/** Geser batas dua kolom bersebelahan. @param {any} b @param {number} i @param {number} kiri @param {number} kanan @param {string} kunci */
+	bagiKolom(b, i, kiri, kanan, kunci) { if (b.kolom[i].lebar !== kiri) this.ubah(() => { b.kolom[i].lebar = kiri; b.kolom[i + 1].lebar = kanan; }, kunci); }
+
+	// ── Blok simpanan & riwayat versi (di server, ikut ke perangkat lain) ─
+	/** @param {string} jalur @param {RequestInit} [opsi] */
+	async #server(jalur, opsi) {
+		try { return await (await fetch(this.#url.replace(/simpan$/, jalur), { ...opsi, headers: { 'content-type': 'application/json' } })).json(); } catch { return { success: false, pesan: 'Tidak tersambung. Coba lagi.' }; }
+	}
+	async muatBlok() { const h = await this.#server('blok'); if (h.success) this.blokSaya = h.data; return h; }
+	/** @param {string} nama */
+	async simpanBlok(nama) {
+		const t = this.terpilih;
+		if (!t) return { success: false, pesan: 'Pilih section dulu' };
+		const h = await this.#server('blok', { method: 'POST', body: JSON.stringify({ nama, isi: polos(t.b) }) });
+		if (h.success) this.blokSaya = [h.data, ...this.blokSaya];
+		return h;
+	}
+	/** @param {string} id */
+	async hapusBlok(id) { const h = await this.#server('blok', { method: 'DELETE', body: JSON.stringify({ id }) }); if (h.success) this.blokSaya = this.blokSaya.filter((x) => x.id !== id); return h; }
+	daftarVersi() { return this.#server('versi'); }
+	/** @param {string} id */
+	async pulihkan(id) {
+		const h = await this.#server(`versi?id=${encodeURIComponent(id)}`);
+		if (h.success) { this.ubah(() => { this.dok = h.data; }); this.pilih = null; }
+		return h;
+	}
+
 	/** Ganti susunan kolom; isi kolom yang hilang digabung ke kolom terakhir. @param {any} b @param {number[]} lebar */
 	susun(b, lebar) {
 		this.ubah(() => {
@@ -251,26 +306,35 @@ export class Editor {
 		const h = [];
 		const d = this.dok;
 		if (!d.bagian.length) return [{ pesan: 'Halaman masih kosong', berat: true }];
+		/** @type {string[]} Digabung jadi satu peringatan: satu nomor membereskan semuanya. */
+		const tanpaWa = [];
 		const jangkar = new Set(d.bagian.map((/** @type {any} */ b) => b.jangkar).filter(Boolean));
-		const contoh = JSON.stringify(d.bagian).match(/Tempel ulasan asli|Nama pelanggan|Isi dengan angka asli|Tulis jawab|Ganti dengan|"(?:Tulis|Jelaskan|Sebutkan) [^"]{4,}/g);
 		for (const e of semuaElemen(d)) {
 			const cek = (/** @type {any} */ a, /** @type {string} */ nama) => {
+				if (a?.jenis === 'wa' && !hrefAksi(a, { wa: d.wa, toko: this.toko })) { tanpaWa.push(e.id); return; }
 				const url = hrefAksi(a, { wa: d.wa, toko: this.toko });
-				if (a?.jenis === 'jangkar' ? !jangkar.has(url.slice(1)) : !url) h.push({ id: e.id, berat: true, pesan: a?.jenis === 'wa' ? `Tombol "${nama}" butuh nomor WhatsApp` : a?.jenis === 'toko' ? `Tombol "${nama}" butuh toko online yang aktif` : `Tombol "${nama}" belum punya tujuan` });
+				if (a?.jenis === 'jangkar' ? !jangkar.has(url.slice(1)) : !url) h.push({ id: e.id, berat: true, pesan: a?.jenis === 'toko' ? `Tombol "${nama}" butuh toko online yang aktif` : `Tombol "${nama}" belum punya tujuan` });
 			};
 			if (e.jenis === 'tombol') cek(e.data.aksi, e.data.teks);
 			if (e.jenis === 'harga' && e.data.tombol) cek(e.data.aksi, `${e.data.tombol} (${e.data.nama})`);
 			if (e.jenis === 'gambar' && !e.data.src) h.push({ id: e.id, berat: false, pesan: 'Ada gambar yang belum diisi' });
-			if (e.jenis === 'gambar' && e.data.src.startsWith('/lp-contoh/')) h.push({ id: e.id, berat: false, pesan: 'Masih memakai gambar contoh' });
-			if (e.jenis === 'video' && !video(e.data.url)) h.push({ id: e.id, berat: false, pesan: 'Tautan video belum diisi atau tidak dikenal' });
-			if (e.jenis === 'hitung' && !e.data.sampai) h.push({ id: e.id, berat: false, pesan: 'Hitung mundur belum punya tanggal' });
-			if (e.jenis === 'peta' && !e.data.alamat) h.push({ id: e.id, berat: false, pesan: 'Alamat peta belum diisi' });
+			if (e.jenis === 'gambar' && /^\/lp-(contoh|foto)\//.test(e.data.src) && e.c) h.push({ id: e.id, berat: false, pesan: 'Masih memakai gambar contoh' });
+			if (e.jenis === 'video' && !video(e.data.url)) h.push({ id: e.id, berat: true, pesan: 'Tautan video belum diisi atau tidak dikenal, jadi videonya tidak akan tampil' });
+			if (e.jenis === 'hitung' && !e.data.sampai) h.push({ id: e.id, berat: true, pesan: 'Hitung mundur belum punya tanggal, jadi tidak akan tampil' });
+			if (e.jenis === 'peta' && !e.data.alamat) h.push({ id: e.id, berat: true, pesan: 'Alamat peta belum diisi, jadi petanya tidak akan tampil' });
 			if (e.jenis === 'produk' && !this.produk.length) h.push({ id: e.id, berat: false, pesan: 'Belum ada produk aktif untuk ditampilkan' });
 			else if (e.jenis === 'produk' && !(e.data.aksi === 'toko' && this.toko) && !d.wa?.nomor) h.push({ id: e.id, berat: true, pesan: 'Tombol beli produk butuh toko online aktif atau nomor WhatsApp' });
-			if (e.jenis === 'testimoni' && /Tempel ulasan asli/.test(e.data.teks)) h.push({ id: e.id, berat: true, pesan: 'Testimoni masih berisi contoh' });
+			if ((e.jenis === 'testimoni' || e.jenis === 'ulasan') && /Tempel ulasan asli/.test(JSON.stringify(e.data))) h.push({ id: e.id, berat: true, pesan: 'Testimoni masih berisi contoh' });
 			if (e.jenis === 'statistik' && e.data.angka === '00') h.push({ id: e.id, berat: true, pesan: 'Angka penting masih berisi contoh' });
 		}
-		if (contoh?.length) h.push({ berat: false, pesan: `${contoh.length} teks petunjuk belum diganti` });
+		if (tanpaWa.length) h.unshift({ id: tanpaWa[0], berat: true, pesan: `${tanpaWa.length} tombol butuh nomor WhatsApp. Isi sekali di Halaman › WhatsApp.` });
+		// Teks bawaan template ditandai `c` sampai diubah, supaya klaim contoh tidak ikut tayang tanpa sengaja
+		const BERTEKS = ['judul', 'teks', 'daftar', 'kotak', 'lencana', 'faq', 'harga', 'kartu', 'kutipan', 'tab', 'tabel', 'linimasa', 'kemajuan', 'daftarHarga', 'kupon', 'berjalan'];
+		const contoh = semuaElemen(d).filter((e) => e.c && BERTEKS.includes(e.jenis));
+		if (contoh.length) h.push({ id: contoh[0].id, berat: true, pesan: `${contoh.length} bagian masih berisi tulisan contoh, mulai dari "${teksPolos(contoh[0].data.html || contoh[0].data.judul || contoh[0].data.teks || contoh[0].data.nama || '').slice(0, 40) || ELEMEN[contoh[0].jenis].label}"` });
+		if (semuaElemen(d).filter((e) => e.jenis === 'judul' && e.data.tag === 'h1').length > 1) h.push({ berat: false, pesan: 'Ada lebih dari satu judul H1. Google lebih mudah membaca satu saja.' });
+		const tanpaKet = semuaElemen(d).filter((e) => e.jenis === 'gambar' && e.data.src && !e.data.alt);
+		if (tanpaKet.length) h.push({ id: tanpaKet[0].id, berat: false, pesan: `${tanpaKet.length} foto belum punya keterangan` });
 		if (!d.seo?.deskripsi) h.push({ berat: false, pesan: 'Deskripsi untuk Google dan WhatsApp belum diisi' });
 		return h;
 	}

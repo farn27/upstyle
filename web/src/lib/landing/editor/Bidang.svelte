@@ -8,13 +8,14 @@
 	import X from 'lucide-svelte/icons/x';
 	import { getContext } from 'svelte';
 	import { IKON } from '../ikon.js';
-	import { WARNA_TEMA, rupiah, teksPolos } from '../alat.js';
+	import { FONT, WARNA_TEMA, cssFont, rupiah, teksPolos, urlFont } from '../alat.js';
 
-	/** @type {{ f: any, nilai: any, ubah: (v: any) => void }} */
-	let { f, nilai, ubah } = $props();
+	/** @type {{ f: any, nilai: any, ubah: (v: any) => void, asal?: any, hp?: boolean }} asal = nilai komputer yang berlaku bila nilai HP kosong */
+	let { f, nilai, ubah, asal = undefined, hp = false } = $props();
 	const ed = /** @type {any} */ (getContext('lp-editor'));
 	const uid = $props.id();
 	let bukaIkon = $state(false);
+	let bukaHuruf = $state(false);
 	let buka = $state(-1);
 	let cariProduk = $state('');
 
@@ -25,11 +26,12 @@
 	const jangkar = $derived(f.jenis === 'aksi' ? ed.ed.dok.bagian.filter((/** @type {any} */ b) => b.jangkar) : []);
 	const larik = $derived(Array.isArray(nilai) ? nilai : []);
 	const gantiButir = (/** @type {number} */ i, /** @type {string} */ k, /** @type {any} */ v) => ubah(larik.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
-	const ringkas = (/** @type {any} */ b) => teksPolos(String(b.teks || b.tanya || b.label || b.alt || b.jenis || '')).slice(0, 34) || f.nama;
+	const ringkas = (/** @type {any} */ b) => teksPolos(String(b.teks || b.tanya || b.judul || b.nama || b.label || b.alt || b.jenis || '')).slice(0, 34) || f.nama;
 	const produk = $derived(f.jenis === 'produk' ? ed.ed.produk.filter((/** @type {any} */ p) => p.nama.toLowerCase().includes(cariProduk.toLowerCase())) : []);
 </script>
 
-{#snippet label()}<span class="l">{f.label}</span>{/snippet}
+{#snippet label()}<span class="l">{f.label}{#if hp}<i class="hp">HP</i>{/if}</span>{/snippet}
+<svelte:head>{#if f.jenis === 'huruf' && bukaHuruf}<link rel="stylesheet" href={urlFont(Object.keys(FONT))} />{/if}</svelte:head>
 
 {#if f.jenis === 'saklar'}
 	<label class="b saklar"><span>{f.label}</span><input type="checkbox" checked={!!nilai} onchange={(e) => ubah(e.currentTarget.checked)} /></label>
@@ -45,10 +47,10 @@
 			<label>{@render label()}<select value={nilai ?? ''} onchange={(e) => ubah(e.currentTarget.value)}>{#each f.pilihan as [v, n] (v)}<option value={v}>{n}</option>{/each}</select></label>
 		{:else if f.jenis === 'segmen'}
 			{@render label()}
-			<div class="segmen">{#each f.pilihan as [v, n] (v)}{@const aktif = (nilai ?? '') === v}<button type="button" class:aktif aria-pressed={aktif} onclick={() => ubah(aktif && f.lepas ? undefined : v)}>{n}</button>{/each}</div>
+			<div class="segmen">{#each f.pilihan as [v, n] (v)}{@const aktif = (nilai ?? asal ?? '') === v}<button type="button" class:aktif aria-pressed={aktif} onclick={() => ubah(aktif && f.lepas ? undefined : v)}>{n}</button>{/each}</div>
 		{:else if f.jenis === 'geser'}
-			<div class="baris"><label for="{uid}g" class="l">{f.label}</label>{#if f.kosong && nilai != null && nilai !== ''}<button type="button" class="kecil" title="Kembalikan" aria-label="Kembalikan {f.label}" onclick={() => ubah(undefined)}><X size={13} /></button>{/if}</div>
-			<div class="geser"><input id="{uid}g" type="range" min={f.min} max={f.maks} step={f.langkah || 1} value={nilai ?? f.min} oninput={(e) => ubah(Number(e.currentTarget.value))} /><input type="number" aria-label={f.label} min={f.min} max={f.maks} step={f.langkah || 1} value={nilai ?? ''} placeholder="–" oninput={(e) => ubah(e.currentTarget.value === '' ? undefined : Number(e.currentTarget.value))} /></div>
+			<div class="baris"><label for="{uid}g" class="l">{f.label}{#if hp}<i class="hp">HP</i>{/if}</label>{#if f.kosong && nilai != null && nilai !== ''}<button type="button" class="kecil" title="Kembalikan" aria-label="Kembalikan {f.label}" onclick={() => ubah(undefined)}><X size={13} /></button>{/if}</div>
+			<div class="geser"><input id="{uid}g" type="range" min={f.min} max={f.maks} step={f.langkah || 1} value={nilai ?? asal ?? (f.min < 0 ? 0 : f.k === 'spasi' ? 1.4 : f.k === 'transparan' || ['cerah', 'kontras', 'jenuh'].includes(f.k) ? 100 : f.k?.startsWith('fokus') ? 50 : f.min)} oninput={(e) => ubah(Number(e.currentTarget.value))} /><input type="number" aria-label={f.label} min={f.min} max={f.maks} step={f.langkah || 1} value={nilai ?? ''} placeholder={asal != null ? String(asal) : '–'} oninput={(e) => ubah(e.currentTarget.value === '' ? undefined : Number(e.currentTarget.value))} /></div>
 		{:else if f.jenis === 'warna'}
 			{@render label()}
 			<div class="warna">
@@ -59,6 +61,10 @@
 				<input type="color" class:aktif={/^#/.test(nilai || '')} value={heks} title="Warna lain" aria-label="Pilih {f.label}" oninput={(e) => ubah(e.currentTarget.value)} />
 				{#if f.heks}<input class="heks" aria-label="Kode {f.label}" value={nilai} maxlength="7" onchange={(e) => /^#[0-9a-f]{6}$/i.test(e.currentTarget.value) ? ubah(e.currentTarget.value) : (e.currentTarget.value = nilai)} />{/if}
 			</div>
+		{:else if f.jenis === 'huruf'}
+			{@render label()}
+			<div class="baris"><button type="button" class="tipis huruf" aria-expanded={bukaHuruf} onclick={() => (bukaHuruf = !bukaHuruf)}>{nilai || 'Ikut tema'}<ChevronDown size={14} /></button>{#if nilai}<button type="button" class="kecil" aria-label="Kembali ke huruf tema" onclick={() => ubah(undefined)}><X size={13} /></button>{/if}</div>
+			{#if bukaHuruf}<div class="kisi-huruf">{#each Object.keys(FONT) as n (n)}<button type="button" class:aktif={nilai === n} style="font-family:{cssFont(n)}" onclick={() => { ubah(n); bukaHuruf = false; }}>{n}</button>{/each}</div>{/if}
 		{:else if f.jenis === 'gambar'}
 			{@render label()}
 			<div class="gambar">
@@ -86,9 +92,10 @@
 		{:else if f.jenis === 'larik'}
 			{@render label()}
 			<div class="larik">
+				{#if f.banyak}<button type="button" class="tambah" onclick={() => ed.pilihGambar((/** @type {any} */ v) => ubah([...larik, ...(Array.isArray(v) ? v : [v]).map((src) => ({ ...f.baru, src }))]), true)}><Plus size={14} />Pilih beberapa foto</button>{/if}
 				{#each larik as b, i (i)}
 					<div class="butir">
-						<div class="kepala"><button type="button" class="judul" aria-expanded={buka === i} onclick={() => (buka = buka === i ? -1 : i)}><ChevronDown size={14} style="transform:rotate({buka === i ? 0 : -90}deg)" />{ringkas(b)}</button>
+						<div class="kepala"><button type="button" class="judul" aria-expanded={buka === i} onclick={() => (buka = buka === i ? -1 : i)}><ChevronDown size={14} style="transform:rotate({buka === i ? 0 : -90}deg)" />{#if b.src}<img src={b.src} alt="" />{/if}{ringkas(b)}</button>
 							{#if i > 0}<button type="button" class="kecil" aria-label="Naikkan" onclick={() => { const x = [...larik]; [x[i - 1], x[i]] = [x[i], x[i - 1]]; ubah(x); buka = -1; }}><Up size={13} /></button>{/if}
 							<button type="button" class="kecil" aria-label="Hapus {f.nama}" onclick={() => { ubah(larik.filter((_, j) => j !== i)); buka = -1; }}><Trash size={13} /></button></div>
 						{#if buka === i}<div class="isi">{#each f.isi as x (x.k)}{#if !x.bila || x.bila(b)}<Bidang f={x} nilai={b[x.k]} ubah={(v) => gantiButir(i, x.k, v)} />{/if}{/each}</div>{/if}
@@ -105,6 +112,7 @@
 	.b { display: grid; gap: 6px; font-size: 13px; }
 	.b label:not(.l) { display: grid; gap: 6px; }
 	.l { font-weight: 600; color: #4d5551; font-size: 12.5px; }
+	.hp { font-style: normal; font-size: 10px; font-weight: 700; background: #e5edfd; color: #1d4fb8; border-radius: 4px; padding: 2px 5px; margin-left: 6px; } .huruf { flex: 1; justify-content: space-between !important; display: flex; } .kisi-huruf { display: grid; max-height: 260px; overflow: auto; border: 1px solid #e3e5e1; border-radius: 9px; } .kisi-huruf button { text-align: left; padding: 9px 12px; font-size: 16px; } .kisi-huruf button:hover, .kisi-huruf .aktif { background: #eef3fe; } .judul img { width: 26px; height: 26px; border-radius: 5px; object-fit: cover; }
 	small { color: #6c746f; font-size: 12px; line-height: 1.45; }
 	input:not([type]), input[type='number'], input[type='datetime-local'], select, textarea { width: 100%; border: 1px solid #d9dcd7; border-radius: 8px; padding: 8px 10px; font-size: 13px; background: #fff; color: #1b1f1d; min-height: 36px; }
 	textarea { resize: vertical; line-height: 1.45; }

@@ -21,5 +21,20 @@ import Tag from 'lucide-svelte/icons/tag';
 import Timer from 'lucide-svelte/icons/timer';
 import Type from 'lucide-svelte/icons/type';
 
+import ChartBar from 'lucide-svelte/icons/chart-bar';
+import GalleryHorizontal from 'lucide-svelte/icons/gallery-horizontal';
+import GalleryVertical from 'lucide-svelte/icons/gallery-vertical';
+import Handshake from 'lucide-svelte/icons/handshake';
+import MessagesSquare from 'lucide-svelte/icons/messages-square';
+import Milestone from 'lucide-svelte/icons/milestone';
+import MoveRight from 'lucide-svelte/icons/move-right';
+import PanelTop from 'lucide-svelte/icons/panel-top';
+import ReceiptText from 'lucide-svelte/icons/receipt-text';
+import SquareSplitHorizontal from 'lucide-svelte/icons/square-split-horizontal';
+import Star from 'lucide-svelte/icons/star';
+import Table from 'lucide-svelte/icons/table';
+import TextQuote from 'lucide-svelte/icons/text-quote';
+import TicketPercent from 'lucide-svelte/icons/ticket-percent';
+
 /** @type {Record<string, any>} */
-export const IKON_UI = { BadgeDollarSign, ChartNoAxesColumn, CircleHelp, ClipboardList, Heading, Image, Images, LayoutGrid, ListChecks, MapPin, Menu, Minus, MousePointerClick, MoveVertical, Play, Quote, Share2, ShoppingBag, Tag, Timer, Type };
+export const IKON_UI = { BadgeDollarSign, ChartNoAxesColumn, CircleHelp, ClipboardList, Heading, Image, Images, LayoutGrid, ListChecks, MapPin, Menu, Minus, MousePointerClick, MoveVertical, Play, Quote, Share2, ShoppingBag, Tag, Timer, Type, ChartBar, GalleryHorizontal, GalleryVertical, Handshake, MessagesSquare, Milestone, MoveRight, PanelTop, ReceiptText, SquareSplitHorizontal, Star, Table, TextQuote, TicketPercent };

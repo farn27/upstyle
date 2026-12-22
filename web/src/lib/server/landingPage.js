@@ -10,7 +10,7 @@ import { slugDasar } from '$lib/server/unitBaru';
 import { nowSqlWIB, todayStrWIB } from '$lib/server/dateUtils';
 import { tandaiBerubah } from '$lib/server/cacheVersi';
 import { redis } from '$lib/server/redis';
-import { keV2, rapikan, semuaElemen } from '$lib/landing/model.js';
+import { halaman, keV2, rapikan, semuaElemen } from '$lib/landing/model.js';
 import { dokumenTemplate, cariTemplate } from '$lib/landing/template.js';
 
 /** @typedef {import('drizzle-orm/mysql2').MySql2Database<any>} Db */
@@ -85,7 +85,9 @@ export async function gandakanHalaman(db, unitId, id) {
  * @param {Db} db @param {number} unitId @param {unknown} id @param {{ aksi: string, dok?: any, judul?: string, alamat?: string, rev?: number }} p
  */
 export async function simpanHalaman(db, unitId, id, { aksi, dok, judul, alamat, rev }) {
-	return db.transaction(async (/** @type {any} */ tx) => {
+	/** @type {any} isi yang benar-benar terbit, untuk riwayat versi */
+	let terbit = null;
+	const hasil = await db.transaction(async (/** @type {any} */ tx) => {
 		const [baris] = await tx.select().from(landingPages).where(and(eq(landingPages.id, Number(id) || 0), eq(landingPages.unitId, unitId))).for('update');
 		if (!baris) throw new LandingError('Halaman tidak ditemukan', 404);
 		const lama = objek(baris.contentJson);
@@ -111,6 +113,7 @@ export async function simpanHalaman(db, unitId, id, { aksi, dok, judul, alamat, 
 		if (aksi === 'terbit') {
 			ubah.isActive = true;
 			ubah.contentJson = { ...(dok ? rapikan(dok) : keV2(lama.draf || lama)), draf: null, rev: revLama + 1 };
+			terbit = ubah.contentJson;
 		} else if (aksi === 'draf' && dok) {
 			ubah.contentJson = { ...keV2(lama), draf: rapikan(dok), rev: revLama + 1 };
 		}
@@ -125,14 +128,65 @@ export async function simpanHalaman(db, unitId, id, { aksi, dok, judul, alamat, 
 		const isi = ubah.contentJson || lama;
 		return { rev: Number(isi.rev) || 0, adaDraf: Boolean(isi.draf), isActive: ubah.isActive ?? Boolean(baris.isActive), pageSlug: ubah.pageSlug || baris.pageSlug, title: ubah.title || baris.title };
 	});
+	if (aksi === 'terbit' || aksi === 'draf') await simpanVersi(Number(id), aksi, terbit || dok);
+	return hasil;
 }
+
 
 /** @param {Db} db @param {number} unitId @param {unknown} id */
 export async function hapusHalaman(db, unitId, id) {
 	const baris = await halamanMilik(db, unitId, id);
 	await db.delete(landingPages).where(eq(landingPages.id, baris.id));
-	await redis?.del(kunciLihat(baris.id)).catch(() => {});
+	await redis?.del(kunciLihat(baris.id), kunciVersi(baris.id)).catch(() => {});
 }
+
+// ── Riwayat versi & blok simpanan (Redis, seperti kunjungan: tanpa ubah skema database) ──
+const kunciVersi = (/** @type {number} */ id) => `lp:versi:${id}`;
+const kunciBlok = (/** @type {number} */ unitId) => `lp:blok:${unitId}`;
+const JEDA_VERSI = 600, MAKS_VERSI = 25, MAKS_BLOK = 60;
+
+/** Satu versi tiap kali terbit, dan paling sering satu per 10 menit dari simpan otomatis. @param {number} id @param {string} aksi @param {any} dok */
+async function simpanVersi(id, aksi, dok) {
+	if (!redis || !dok) return;
+	try {
+		if (aksi !== 'terbit' && !(await redis.set(`lp:jeda:${id}`, 1, { nx: true, ex: JEDA_VERSI }))) return;
+		const kini = Date.now();
+		await redis.hset(kunciVersi(id), { [`${kini}-${aksi}`]: JSON.stringify(rapikan(dok)) });
+		const semua = (/** @type {string[]} */ (await redis.hkeys(kunciVersi(id))) || []).sort();
+		if (semua.length > MAKS_VERSI) await redis.hdel(kunciVersi(id), ...semua.slice(0, semua.length - MAKS_VERSI));
+		await redis.expire(kunciVersi(id), 180 * 86400);
+	} catch { /* riwayat versi tidak boleh menggagalkan penyimpanan */ }
+}
+/** @param {Db} db @param {number} unitId @param {unknown} id */
+export async function daftarVersi(db, unitId, id) {
+	const b = await halamanMilik(db, unitId, id);
+	if (!redis) return [];
+	const k = /** @type {string[]} */ ((await redis.hkeys(kunciVersi(b.id))) || []);
+	return k.sort().reverse().map((x) => ({ id: x, waktu: Number(x.split('-')[0]), jenis: x.split('-')[1] }));
+}
+/** @param {Db} db @param {number} unitId @param {unknown} id @param {string} versi */
+export async function isiVersi(db, unitId, id, versi) {
+	const b = await halamanMilik(db, unitId, id);
+	const isi = /^\d+-\w+$/.test(versi) ? await redis?.hget(kunciVersi(b.id), versi) : null;
+	if (!isi) throw new LandingError('Versi ini sudah tidak tersimpan', 404);
+	return rapikan(objek(isi));
+}
+/** @param {number} unitId */
+export async function blokUnit(unitId) {
+	const h = /** @type {Record<string, any>} */ ((await redis?.hgetall(kunciBlok(unitId))) || {});
+	return Object.entries(h).map(([id, v]) => { const o = objek(v); return { id, nama: String(o.nama || 'Blok'), isi: rapikan(halaman([o.isi])).bagian[0] }; }).sort((a, b) => b.id.localeCompare(a.id));
+}
+/** @param {number} unitId @param {unknown} nama @param {any} isi satu section */
+export async function simpanBlok(unitId, nama, isi) {
+	if (!redis) throw new LandingError('Penyimpanan blok sedang tidak tersedia', 503);
+	if (!Array.isArray(isi?.kolom)) throw new LandingError('Section tidak valid');
+	if ((await redis.hlen(kunciBlok(unitId))) >= MAKS_BLOK) throw new LandingError(`Paling banyak ${MAKS_BLOK} blok. Hapus yang tidak dipakai dulu.`);
+	const b = { id: Date.now().toString(36), nama: String(nama || '').trim().slice(0, 60) || 'Blok saya', isi: rapikan(halaman([isi])).bagian[0] };
+	await redis.hset(kunciBlok(unitId), { [b.id]: JSON.stringify({ nama: b.nama, isi: b.isi }) });
+	return b;
+}
+/** @param {number} unitId @param {unknown} id */
+export const hapusBlok = async (unitId, id) => { await redis?.hdel(kunciBlok(unitId), String(id)); };
 
 const syaratProduk = (/** @type {number} */ unitId) => and(eq(products.unitId, unitId), eq(products.status, 'active'), eq(products.jenis, 'BARANG_JADI'), isNull(products.deletedAt));
 const kolomProduk = { id: products.id, nama: products.nama, hargaJual: products.hargaJual, foto: products.foto, stok: products.stok };
@@ -175,7 +229,7 @@ export async function terimaFormulir(db, baris, data) {
 	const lead = { firstName: '', email: '', phone: '' };
 	const catatan = [];
 	for (const [i, f] of el.data.kolom.entries()) {
-		const v = String(data.get(`f${i}`) ?? '').trim().slice(0, 2000);
+		const v = data.getAll(`f${i}`).map(String).join(', ').trim().slice(0, 2000);
 		if (f.wajib && !v) throw new LandingError(`${f.label || 'Isian'} wajib diisi`);
 		if (!v) continue;
 		if (f.jenis === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) throw new LandingError('Alamat email belum benar');
