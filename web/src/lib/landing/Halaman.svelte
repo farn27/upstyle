@@ -15,6 +15,12 @@
 	// Pembatas berbentuk memakai warna section di sebelahnya, jadi selalu menyambung walau warnanya diganti
 	const biasa = $derived(dok.bagian.filter((/** @type {any} */ b) => !b.peran));
 	const warnaSebelah = (/** @type {any} */ b, /** @type {number} */ arah) => cssWarna(biasa[biasa.indexOf(b) + arah]?.gaya?.latar) || 'var(--lp-latar)';
+	/** Video atau deret logo yang belum diisi: di halaman publik judulnya jangan tampil sendirian. */
+	const hampa = (/** @type {any} */ b) => {
+		if (k.edit || k.contoh) return false;
+		const isi = b.kolom.flatMap((/** @type {any} */ x) => x.isi).filter((/** @type {any} */ e) => !['judul', 'teks', 'lencana'].includes(e.jenis));
+		return isi.length > 0 && isi.every((/** @type {any} */ e) => (e.jenis === 'video' && !e.data.url) || (e.jenis === 'logo' && !e.data.gambar?.some((/** @type {any} */ g) => g.src)));
+	};
 	const wa = $derived(dok.wa?.mengambang ? urlWa(dok.wa.nomor, dok.wa.pesan) : '');
 </script>
 
@@ -53,7 +59,7 @@
 	{#each dok.bagian as b, i (b.id)}
 		{#if b.peran === 'popup' && !k.edit && !k.contoh}
 			<div class="lp-tirai" id={b.jangkar || `popup-${b.id}`} data-pemicu={b.popup?.pemicu} data-tunda={b.popup?.tunda} role="dialog" aria-modal="true" aria-label={b.nama || 'Penawaran'}>{@render isiBagian(b, i + 9)}</div>
-		{:else}{@render isiBagian(b, i)}{/if}
+		{:else if !hampa(b)}{@render isiBagian(b, i)}{/if}
 		{@render sisipan?.(b, i)}
 	{/each}
 </div>

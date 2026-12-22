@@ -18,6 +18,7 @@
 .lp-kecil { max-width: 560px; } .lp-sempit { max-width: 760px; } .lp-sedang { max-width: 1160px; } .lp-lebar { max-width: 1360px; } .lp-penuh, .lp-tepi { max-width: none; } .lp .lp-b:has(> .lp-tepi) { padding-inline: 0; }
 /* Isi section selebar layar tetap sejajar dengan section lain */
 .lp-tepi > .lp-k:first-child:not([style*='padding-inline']) { padding-left: max(40px, calc((100cqw - 1160px) / 2)); padding-right: 56px; } .lp-tepi > .lp-k:only-child:not([style*='padding-inline']) { padding-inline: 0; }
+.lp-tepi > .lp-k[data-l='12']:first-child + .lp-k:not([style*='padding-inline']) { padding-left: max(40px, calc((100cqw - 1160px) / 2)); }
 .lp-layar > .lp-tepi { flex: 1; }
 .lp-k { position: relative; isolation: isolate; grid-column: span var(--l, 12); min-width: 0; display: flex; flex-direction: column; gap: 16px; text-align: var(--r, start); }
 .lp-k.lp-baris { flex-flow: row wrap; align-items: center; gap: 12px 24px; }
@@ -29,7 +30,7 @@
 .lp-gradasi > * { background: var(--gt); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .lp-r-center { margin-inline: auto; } .lp-r-right { margin-left: auto; }
 .lp .lp-judul { font-family: var(--lp-font-judul); }
-.lp-judul { font-weight: 700; line-height: 1.16; letter-spacing: -.018em; text-wrap: balance; }
+.lp-judul { font-weight: 700; line-height: var(--lp-rapat, 1.16); letter-spacing: -.018em; text-wrap: balance; }
 .lp-judul :is(h1, h2, h3, h4, p) { font: inherit; letter-spacing: inherit; margin: 0; }
 .lp-teks { text-wrap: pretty; }
 .lp :is(.lp-judul, .lp-teks) a { text-decoration: underline; text-underline-offset: .18em; }
@@ -151,9 +152,13 @@
 	.lp-gs { --n: 1.12 !important; } .lp-gs-r { gap: 14px; } .lp-slider .lp-gs { --n: 1 !important; }
 	.lp-tab-ada { grid-template-columns: 1fr; gap: 22px; } .lp-tab-ada img { order: -1; } .lp-tab-k { flex-wrap: nowrap; overflow-x: auto; justify-content: start; } .lp-tab-k > * { flex: none; }
 	.lp-tepi > .lp-k:first-child:not([style*='padding-inline']) { padding-inline: 20px; } .lp-tepi > .lp-k:only-child { padding-inline: 0 !important; }
-	.lp-lini li { grid-template-columns: 58px minmax(0, 1fr); gap: 30px; } .lp-lini li::before { left: 72px; } .lp-lini li::after { left: 67px; }
+	.lp-tepi > .lp-k[data-l='12']:first-child + .lp-k:not([style*='padding-inline']) { padding-inline: 20px; margin-bottom: 18px; }
+	.lp-k:not(.lp-baris):has(> .lp-r-center > .lp-ham) { flex-direction: row; align-items: center; justify-content: space-between; } .lp-k:not(.lp-baris):has(> .lp-r-center > .lp-ham) > .lp-e { width: auto; margin: 0; text-align: left; }
+	.lp-dua:not(.lp-kaki-b) > .lp-g:has(.lp-ham) { display: flex; justify-content: space-between; gap: 10px; } .lp-dua > .lp-g:has(.lp-ham) > .lp-k:last-child { flex: none; }
+	.lp-lini li { grid-template-columns: 72px minmax(0, 1fr); gap: 30px; } .lp-lini li::before { left: 86px; } .lp-lini li::after { left: 81px; } .lp-lini-w { font-size: 14px; }
+	.lp-dh strong { white-space: normal; text-align: right; max-width: 62%; }
 	.lp-tabel-g table { font-size: 14px; } .lp-tabel-g :is(td, th) { padding: 13px 10px; }
-	.lp-baris:has(> .lp-menu > .lp-ham) { flex-wrap: nowrap; gap: 6px; } .lp-baris > .lp-menu:has(> .lp-ham) { order: 2; }
+	.lp-baris:has(> .lp-menu > .lp-ham) { flex-wrap: nowrap; gap: 6px; } .lp-baris > .lp-menu:has(> .lp-ham) { order: 2; } .lp-baris:has(> .lp-menu > .lp-ham) .lp-t { white-space: nowrap; padding-inline: 12px; font-size: 13.5px; }
 	.lp-gelap[style*='to right'], .lp-gelap[style*='to left'] { background: linear-gradient(to top, var(--lw) 30%, color-mix(in srgb, var(--lw) 45%, transparent)) !important; }
 	.lp-kisi-kisi > img:last-child:nth-child(odd) { grid-column: span 2; aspect-ratio: 2/1 !important; }
 	nav.lp-menu { display: none; } .lp-ham { display: block; } .lp-kaki-b nav.lp-menu { display: inline-flex; } .lp-kaki-b .lp-ham { display: none; }

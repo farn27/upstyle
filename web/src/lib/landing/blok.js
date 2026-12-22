@@ -31,6 +31,9 @@ const kepala = (o, judul, sub = '') => {
 /** Dua tombol berdampingan butuh kolom baris sendiri. */
 const lebarBagi = (/** @type {number} */ n) => (n === 2 ? 6 : n === 4 ? 3 : n === 1 ? 12 : 4);
 
+/** Judul dan teks satu kartu, dirapatkan di bawah. @param {string} judul @param {string} teks */
+const kolomTeks = (judul, teks) => [J(judul, 27, { marAtas: 70, marAtasHp: 20 }, 'h3'), T(teks, { ukuran: 16 })];
+
 const isi = {
 	// ── Kepala halaman ────────────────────────────────────────────────────
 	pengumuman: (/** @type {O} */ o = {}) => bagian([kolom([T(o.teks || 'Gratis ongkir untuk pembelian minimal Rp 150.000', { ukuran: 14, tebal: 700, ...TENGAH })])], { padAtas: 11, padBawah: 11, latar: 'utama', teks: 'latar', ...o.gaya }, { nama: 'Pengumuman' }),
@@ -43,8 +46,8 @@ const isi = {
 	// ── Pembuka ───────────────────────────────────────────────────────────
 	pembuka: (/** @type {O} */ o = {}) => bagian([
 		kolom([
-			...(o.label === '' ? [] : [L(o.label || 'Baru datang')]),
-			J(o.judul || 'Kopi segar, disangrai setiap pagi', o.ukuran || 56, {}, 'h1'),
+			...(o.label || !o.judul ? [L(o.label || 'Baru datang')] : []),
+			J(o.judul || 'Kopi segar, disangrai setiap pagi', o.ukuran || 56, o.font ? { font: o.font } : {}, 'h1'),
 			T(o.teks || 'Biji pilihan dari petani lokal, digiling saat dipesan, lalu dikirim di hari yang sama.', { ukuran: 18, lebar: 520 }),
 			TB(o.tombol || 'Pesan sekarang', o.aksi || wa(), { ukuran: 'l', ikon: o.ikon || '' }),
 			...(o.poin ? [el('daftar', poin(o.poin), { ukuran: 15 })] : [])
@@ -54,7 +57,7 @@ const isi = {
 
 	pembukaTengah: (/** @type {O} */ o = {}) => bagian([kolom([
 		...(o.label ? [L(o.label, { ...TENGAH, ...(o.labelGaya || {}) })] : []),
-		J(o.judul || 'Diskon akhir pekan untuk semua koleksi', o.ukuran || 64, TENGAH, 'h1'),
+		J(o.judul || 'Diskon akhir pekan untuk semua koleksi', o.ukuran || 64, { ...TENGAH, ...(o.font ? { font: o.font } : {}) }, 'h1'),
 		T(o.teks || 'Berlaku untuk pesanan lewat halaman ini sampai hitungan habis.', { ukuran: 19, lebar: 600, ...TENGAH }),
 		...(o.sebelumTombol || []),
 		TB(o.tombol || 'Lihat penawaran', o.aksi || ke('produk'), { ukuran: 'l', varian: o.varian || 'aksen' }, TENGAH)
@@ -69,11 +72,11 @@ const isi = {
 
 	pembukaBelah: (/** @type {O} */ o = {}) => {
 		const teks = kolom([
-			...(o.label ? [T(o.label, { ukuran: 15, tebal: 700, warna: o.warnaLabel || 'aksen' })] : []),
+			...(o.label ? [T(o.label, { ukuran: 15, tebal: 700, warna: o.warnaLabel || 'utama' })] : []),
 			J(o.judul || 'Pakaian harian dari linen yang adem', o.ukuran || 60, {}, 'h1'),
 			T(o.teks || 'Potongan longgar, warna tenang, dan jahitan yang tahan dipakai bertahun-tahun.', { ukuran: 18, lebar: 460 }),
-			TB(o.tombol || 'Lihat koleksi', o.aksi || ke('produk'), { ukuran: 'l' })
-		], 6, { padY: 80, padYHp: 48, tegak: 'center', jarak: 22 });
+			TB(o.tombol || 'Lihat koleksi', o.aksi || ke('produk'), { ukuran: 'l', varian: o.varian || 'isi' })
+		], 6, { padY: 80, padYHp: 48, tegak: 'center', jarak: 22, ...(o.balik ? { padX: 72, padXHp: 20 } : {}) });
 		const f = kolom([], 6, { gambar: foto(o.gambar || 'gaun'), tinggi: o.tinggi || 640, tinggiHp: 340 });
 		return bagian(o.balik ? [f, teks] : [teks, f], { lebar: 'tepi', padAtas: 0, padBawah: 0, padAtasHp: 0, padBawahHp: 0, jarak: 0, tegak: 'stretch', latar: 'lembut', ...o.gaya }, { nama: 'Pembuka' });
 	},
@@ -104,7 +107,7 @@ const isi = {
 	], { padAtas: 100, padBawah: 100, tegak: 'center', jarak: 72, gambar: foto(o.gambar || 'bersih-jendela'), latar: '#14181a', ...GELAP, gelap: 74, gelapWarna: 'utama', ...o.gaya }, { nama: 'Pembuka', jangkar: 'form' }),
 
 	pembukaProduk: (/** @type {O} */ o = {}) => bagian([
-		kolom([J(o.judul || 'Suara jernih seharian', o.ukuran || 76, { huruf: -2, spasi: 1.02 }, 'h1'), T(o.teks || 'Baterai awet, bantalan empuk, dan mikrofon yang tetap jelas di jalan.', { ukuran: 18, lebar: 420 }), el('statistik', { angka: o.harga || 'Rp 349.000', label: o.ketHarga || 'Sudah termasuk pajak', naik: false }, { ukuran: 15 }), TB(o.tombol || 'Beli sekarang', o.aksi || wa('Halo, saya mau pesan'), { ukuran: 'l', varian: 'aksen' })], 5, { jarak: 24, tegak: 'center' }),
+		kolom([J(o.judul || 'Suara jernih seharian', o.ukuran || 76, { huruf: -2, spasi: 1.02 }, 'h1'), T(o.teks || 'Baterai awet, bantalan empuk, dan mikrofon yang tetap jelas di jalan.', { ukuran: 18, lebar: 420 }), el('statistik', { angka: o.harga || 'Rp 349.000', label: o.ketHarga || 'Sudah termasuk pajak', naik: false }, { ukuran: 15 }), TB(o.tombol || 'Beli sekarang', o.aksi || wa('Halo, saya mau pesan'), { ukuran: 'l', varian: o.varian || 'aksen' })], 5, { jarak: 24, tegak: 'center' }),
 		kolom([], 7, { gambar: foto(o.gambar || 'headphone'), tinggi: 620, tinggiHp: 320, sudut: o.sudut ?? 28 })
 	], { padAtas: 28, padBawah: 28, tegak: 'stretch', jarak: 48, ...o.gaya }, { nama: 'Pembuka' }),
 
@@ -237,7 +240,7 @@ const isi = {
 	ajakanFoto: (/** @type {O} */ o = {}) => bagian([kolom([J(o.judul || 'Kursi terbatas, meja favorit cepat penuh', 54), T(o.teks || 'Pesan tempat sekarang dan datang tanpa antre.', { ukuran: 18 }), TB(o.tombol || 'Pesan tempat', o.aksi || wa(), { ukuran: 'l' }, { marAtas: 8 })], 7)], { gambar: foto(o.gambar || 'meja-makan'), latar: '#14181a', ...GELAP, gelap: 86, gelapArah: 'kiri', padAtas: 130, padBawah: 130, ...o.gaya }, { nama: 'Ajakan' }),
 
 	ajakanKartu: (/** @type {O} */ o = {}) => bagian([
-		kolom([J(o.judul || 'Mulai dari satu pertanyaan', 44), T(o.teks || 'Ceritakan rencanamu, kami bantu hitung kebutuhannya.', { ukuran: 17 }), TB(o.tombol || 'Mulai chat', o.aksi || wa(), { varian: 'aksen', ikon: 'whatsapp', ukuran: 'l' }, { marAtas: 6 })], 6, { latar: 'utama', warna: 'latar', padX: 56, padY: 64, padXHp: 26, padYHp: 38, sudut: 24, tegak: 'center' }),
+		kolom([J(o.judul || 'Mulai dari satu pertanyaan', 44), T(o.teks || 'Ceritakan rencanamu, kami bantu hitung kebutuhannya.', { ukuran: 17 }), TB(o.tombol || 'Mulai chat', o.aksi || wa(), { varian: 'aksen', ikon: o.ikon ?? 'whatsapp', ukuran: 'l' }, { marAtas: 6 })], 6, { latar: 'utama', warna: 'latar', padX: 56, padY: 64, padXHp: 26, padYHp: 38, sudut: 24, tegak: 'center' }),
 		kolom([], 6, { gambar: foto(o.gambar || 'rapat'), tinggi: 380, tinggiHp: 220, sudut: 24 })
 	], { tegak: 'stretch', jarak: 18, ...o.gaya }, { nama: 'Ajakan' }),
 
@@ -245,8 +248,165 @@ const isi = {
 
 	bilah: (/** @type {O} */ o = {}) => bagian([kolom([J(o.judul || 'Paket lengkap Rp 249.000', 18, {}, 'p')], 7), kolom([TB(o.tombol || 'Pesan', o.aksi || wa('Halo, saya mau pesan'), { ukuran: 's' }, { rata: 'right' })], 5)], { padAtas: 12, padBawah: 12, padAtasHp: 10, padBawahHp: 10, tegak: 'center', duaHp: true, latar: 'latar', jarak: 12, ...o.gaya }, { nama: 'Bilah pesan', peran: 'bilah' }),
 
+
+	// ── Bentuk tambahan ───────────────────────────────────────────────────
+	/** Logo di tengah, menu di bawahnya. */
+	navigasiTengah: (/** @type {O} */ o = {}) => bagian([kolom([
+		umum(J(o.nama || 'Nama Usaha', o.ukuran || 30, { ...TENGAH, ukuranHp: 22 }, 'p')),
+		umum(el('menu', { butir: (o.menu || [['Keunggulan', 'keunggulan'], ['Tanya jawab', 'faq']]).map((/** @type {string[]} */ m) => ({ teks: m[0], tautan: `#${m[1]}` })) }, TENGAH))
+	], 12, { jarak: 10 })], { padAtas: 26, padBawah: 18, padAtasHp: 16, padBawahHp: 14, latar: 'latar', ...o.gaya }, { nama: 'Menu tengah' }),
+
+	/** Foto dalam bingkai membulat, tulisan di kiri bawah. */
+	pembukaBingkai: (/** @type {O} */ o = {}) => bagian([kolom([
+		...(o.label ? [L(o.label, { latar: '#ffffff', warna: '#15181a' })] : []),
+		J(o.judul || 'Pagi yang tenang dimulai dari sini', o.ukuran || 76, { lebar: 820, spasi: 1.04 }, 'h1'),
+		T(o.teks || 'Tulis satu kalimat yang membuat orang ingin membaca lebih jauh.', { ukuran: 19, lebar: 520 }),
+		TB(o.tombol || 'Lihat pilihan', o.aksi || ke('layanan'), { ukuran: 'l', varian: o.varian || 'aksen' }, { marAtas: 6 })
+	], 12, { gambar: foto(o.gambar || 'ruang-putih'), warna: '#ffffff', gelap: o.gelap ?? 80, gelapArah: 'bawah', gelapWarna: o.gelapWarna || '#0d1110', tinggi: 680, tinggiHp: 560, padX: 60, padY: 56, padXHp: 22, padYHp: 28, sudut: o.sudut ?? 28, tegak: 'end', jarak: 18, latar: '#1b2022' })], { lebar: 'lebar', padAtas: 20, padBawah: 20, padAtasHp: 12, padBawahHp: 12, ...o.gaya }, { nama: 'Pembuka' }),
+
+	/** Judul di tengah, empat foto tinggi berjenjang di bawahnya. */
+	pembukaPilar: (/** @type {O} */ o = {}) => bagian([
+		kolom([...(o.label ? [L(o.label, TENGAH)] : []), J(o.judul || 'Empat cara menikmati akhir pekan', o.ukuran || 68, { ...TENGAH, lebar: 900 }, 'h1'), T(o.teks || 'Pilih suasana yang kamu cari, sisanya kami siapkan.', { ukuran: 19, lebar: 560, ...TENGAH }), TB(o.tombol || 'Lihat semua', o.aksi || ke('layanan'), { ukuran: 'l' }, { ...TENGAH, marAtas: 6 })], 12, { jarak: 20, marBawah: 32 }),
+		...(o.gambar || ['pantai', 'kamar-hijau', 'meja-makan', 'yoga']).map((/** @type {string} */ g, /** @type {number} */ i) => ({ ...kolom([], 3, { gambar: foto(g), tinggi: 420, tinggiHp: i % 3 ? 210 : 260, sudut: o.sudut ?? 20, marAtas: i % 2 ? 56 : 0, marAtasHp: 0 }), lebarHp: 6 }))
+	], { padAtas: 88, padBawah: 88, jarak: 20, tegak: 'start', ...o.gaya }, { nama: 'Pembuka' }),
+
+	/** Judul raksasa selebar halaman, foto besar, dan kolom cerita di sampingnya. */
+	pembukaMajalah: (/** @type {O} */ o = {}) => bagian([
+		kolom([J(o.judul || 'Dibuat pelan, dipakai lama', o.ukuran || 124, { huruf: -4, spasi: 0.98, ukuranHp: o.ukuranHp || 52 }, 'h1')], 12, { marBawah: 20 }),
+		kolom([G((o.gambar || [])[0] || 'keramik', '4/3', { sudut: o.sudut ?? 0 })], 8),
+		kolom([G((o.gambar || [])[1] || 'tembikar', '1/1', { sudut: o.sudut ?? 0 }), T(o.teks || 'Ceritakan siapa yang membuatnya, dari bahan apa, dan kenapa hasilnya berbeda.', { ukuran: 18 }), TB(o.tombol || 'Lihat koleksi', o.aksi || ke('produk'), { varian: o.varian || 'isi' })], 4, { jarak: 22, tegak: 'space-between' })
+	], { padAtas: 72, padBawah: 72, jarak: 28, tegak: 'stretch', ...o.gaya }, { nama: 'Pembuka' }),
+
+	/** Foto lebar dengan kartu judul yang menumpang di tepinya. */
+	pembukaKartu: (/** @type {O} */ o = {}) => bagian([
+		kolom([], 12, { gambar: foto(o.gambar || 'vila'), tinggi: 540, tinggiHp: 300, padX: 0 }),
+		kolom([], 1),
+		kolom([...(o.label ? [T(o.label, { ukuran: 15, tebal: 700, warna: 'utama' })] : []), J(o.judul || 'Rumah singgah di antara sawah', o.ukuran || 56, {}, 'h1'), T(o.teks || 'Enam kamar, satu kolam, dan sarapan yang dimasak saat kamu bangun.', { ukuran: 18, lebar: 560 }), TB(o.tombol || 'Cek tanggal', o.aksi || ke('form'), { ukuran: 'l' }, { marAtas: 4 })], 8, { latar: 'latar', warna: 'teks', marAtas: -170, marAtasHp: -70, padX: 56, padY: 52, padXHp: 24, padYHp: 30, sudut: o.sudut ?? 0, jarak: 18, lapis: 2 })
+	], { lebar: 'tepi', padAtas: 0, padBawah: 64, padAtasHp: 0, jarak: 0, ...o.gaya }, { nama: 'Pembuka' }),
+
+	/** Teks di kiri, kisi empat foto di kanan. */
+	pembukaKisi: (/** @type {O} */ o = {}) => bagian([
+		kolom([...(o.label ? [L(o.label)] : []), J(o.judul || 'Satu dapur, empat rasa', o.ukuran || 62, {}, 'h1'), T(o.teks || 'Tulis apa yang kamu jual dan untuk siapa, dalam dua baris.', { ukuran: 18, lebar: 440 }), TB(o.tombol || 'Pesan sekarang', o.aksi || wa('Halo, saya mau pesan'), { ukuran: 'l', ikon: o.ikon || '' }, { marAtas: 4 }), ...(o.poin ? [el('daftar', poin(o.poin), { ukuran: 15, marAtas: 6 })] : [])], 5, { jarak: 20, tegak: 'center' }),
+		...[[0, 4, 300], [1, 3, 300]].map(([i, l, t]) => ({ ...kolom([], l, { gambar: foto((o.gambar || ['nasi-goreng', 'laksa', 'es-teh', 'kue-keping'])[i]), tinggi: t * 2 - 40, tinggiHp: 200, sudut: o.sudut ?? 22 }), lebarHp: 6 }))
+	], { padAtas: 56, padBawah: 56, tegak: 'stretch', jarak: 20, latar: 'lembut', ...o.gaya }, { nama: 'Pembuka' }),
+
+	/** Formulir di layar pertama tanpa foto latar. */
+	pembukaFormTerang: (/** @type {O} */ o = {}) => bagian([
+		kolom([...(o.label ? [L(o.label)] : []), J(o.judul || 'Hitung biayanya dulu, putuskan kemudian', o.ukuran || 60, {}, 'h1'), T(o.teks || 'Isi tiga pertanyaan, rinciannya kami kirim lewat WhatsApp.', { ukuran: 19, lebar: 500 }), el('daftar', poin(o.poin || ['Gratis dan tanpa ikatan', 'Dibalas di jam kerja', 'Rincian tertulis']), { ukuran: 17, marAtas: 6 })], 7, { jarak: 22, tegak: 'center' }),
+		kolom([J(o.judulForm || 'Minta rincian', 25, {}, 'p'), umum(el('formulir', o.form || { kolom: [isian('Nama', 'nama', true), isian('Nomor WhatsApp', 'telepon', true, { isian: '08…' }), isian('Kebutuhan', 'panjang')], tombol: 'Kirim', catatan: 'Data hanya dipakai untuk menghubungi kamu.' }))], 5, { latar: 'latar', warna: 'teks', padX: 34, padY: 36, padXHp: 22, padYHp: 26, sudut: o.sudut ?? 18, garis: 1, bayang: 2, tegak: 'center' })
+	], { padAtas: 88, padBawah: 88, jarak: 72, latar: 'lembut', tegak: 'stretch', ...o.gaya }, { nama: 'Pembuka', jangkar: 'form' }),
+
+	/** Foto selebar layar, lalu judul dan ajakan berdampingan di bawahnya. */
+	pembukaTepi: (/** @type {O} */ o = {}) => bagian([
+		kolom([], 12, { gambar: foto(o.gambar || 'kolam-laut'), tinggi: o.tinggi || 520, tinggiHp: 280, padX: 0, marBawah: 56, marBawahHp: 28 }),
+		kolom([J(o.judul || 'Ruang yang memberi jeda', o.ukuran || 72, { spasi: 1.03, huruf: -2 }, 'h1')], 7),
+		kolom([T(o.teks || 'Satu paragraf pendek yang menjelaskan apa yang kamu tawarkan.', { ukuran: 18, lebar: 420 }), TB(o.tombol || 'Mulai dari sini', o.aksi || ke('layanan'), { varian: o.varian || 'isi' })], 5, { jarak: 20, padX: 40, padXHp: 20, tegak: 'end' })
+	], { lebar: 'tepi', padAtas: 0, padBawah: 64, padAtasHp: 0, jarak: 0, tegak: 'end', ...o.gaya }, { nama: 'Pembuka' }),
+
+	/** Dua pilihan besar berdampingan, masing-masing dengan tombolnya. */
+	pembukaDua: (/** @type {O} */ o = {}) => bagian([
+		kolom([J(o.judul || 'Mau dimakan di sini atau dibawa pulang?', o.ukuran || 54, TENGAH, 'h1'), ...(o.teks ? [T(o.teks, { ukuran: 18, lebar: 600, ...TENGAH })] : [])], 12, { jarak: 14, marBawah: 20 }),
+		...(o.butir || [['meja-makan', 'Makan di tempat', 'Pesan meja'], ['nasi-goreng', 'Bawa pulang', 'Lihat menu']]).map((/** @type {any} */ [g, judul, tombol, teks, aksi]) => kolom([J(judul, 40, {}, 'h2'), ...(teks ? [T(teks, { ukuran: 17 })] : []), TB(tombol, aksi || o.aksi || wa(`Halo, saya tertarik dengan ${judul}`), { varian: 'garis' }, { marAtas: 8 })], 6, { gambar: foto(g), warna: '#ffffff', latar: '#1b2022', gelap: 78, gelapArah: 'bawah', gelapWarna: o.gelapWarna || '#0d1110', tinggi: 520, tinggiHp: 340, padX: 40, padY: 40, padXHp: 22, padYHp: 24, sudut: o.sudut ?? 22, tegak: 'end', jarak: 8, sorot: 'naik' }))
+	], { lebar: 'lebar', padAtas: 64, padBawah: 64, jarak: 20, tegak: 'stretch', ...o.gaya }, { nama: 'Pembuka' }),
+
+	/** Huruf raksasa yang bertumpuk dengan foto produk di tengah. */
+	pembukaPoster: (/** @type {O} */ o = {}) => bagian([
+		kolom([J(o.judul || 'Ringan', o.ukuran || 190, { ...TENGAH, huruf: -6, spasi: 0.9, ukuranHp: o.ukuranHp || 76 }, 'h1')], 12, { marBawah: o.tumpuk ?? -6, marBawahHp: o.tumpukHp ?? 14 }),
+		kolom([G(o.gambar || 'sepeda', o.rasio || '16/9', { sudut: o.sudut ?? 24, lebar: o.lebar || 820, ...TENGAH })], 12, { lapis: 2 }),
+		kolom([T(o.teks || 'Satu kalimat tentang produknya.', { ukuran: 20, lebar: 560, ...TENGAH }), TB(o.tombol || 'Lihat detail', o.aksi || ke('harga'), { ukuran: 'l', varian: o.varian || 'isi' }, TENGAH)], 12, { jarak: 20, marAtas: 30 })
+	], { padAtas: 72, padBawah: 88, jarak: 0, latar: 'lembut', ...o.gaya }, { nama: 'Pembuka' }),
+
+	/** Teks dan foto tinggi, dengan deretan angka atau fakta di bawah judul. */
+	pembukaFakta: (/** @type {O} */ o = {}) => bagian([
+		kolom([...(o.label ? [L(o.label)] : []), J(o.judul || 'Kos tenang dekat kampus', o.ukuran || 64, {}, 'h1'), T(o.teks || 'Tulis hal terpenting yang membedakan tempatmu.', { ukuran: 18, lebar: 480 }), TB(o.tombol || 'Tanya kamar', o.aksi || wa('Halo, saya mau tanya kamar'), { ukuran: 'l' }), el('pemisah', {}, { marAtas: 18 }), umum(el('daftarHarga', { butir: (o.fakta || [['Luas kamar', '3 × 4 m'], ['Mulai', 'Rp 900.000/bulan'], ['Ke kampus', '5 menit jalan kaki']]).map((/** @type {string[]} */ [nama, harga]) => ({ nama, harga, ket: '' })) }, { ukuran: 17 }))], 6, { jarak: 20, tegak: 'center' }),
+		kolom([], 6, { gambar: foto(o.gambar || 'kamar'), tinggi: 640, tinggiHp: 320, sudut: o.sudut ?? 24 })
+	], { padAtas: 48, padBawah: 48, jarak: 64, tegak: 'stretch', ...o.gaya }, { nama: 'Pembuka' }),
+
+	/** Undangan: foto lengkung di tengah dan nama dengan huruf tulisan tangan. */
+	pembukaUndangan: (/** @type {O} */ o = {}) => bagian([kolom([
+		T(o.atas || 'Kami mengundang kamu ke pernikahan', { ukuran: 17, ...TENGAH }),
+		J(o.judul || 'Nama & Nama', o.ukuran || 84, { ...TENGAH, font: o.font || 'Dancing Script', spasi: 1.1, ukuranHp: 52 }, 'h1'),
+		G(o.gambar || 'pengantin', '3/4', { lebar: 380, lebarHp: 260, bentuk: o.bentuk || 'kubah', ...TENGAH }),
+		J(o.tanggal || 'Sabtu, tulis tanggalnya', 26, { ...TENGAH, marAtas: 10 }, 'p'), T(o.tempat || 'Tulis nama gedung dan kotanya', { ukuran: 17, ...TENGAH }),
+		TB(o.tombol || 'Konfirmasi kehadiran', o.aksi || ke('form'), { varian: o.varian || 'isi' }, { ...TENGAH, marAtas: 8 })
+	], 12, { jarak: 16 })], { lebar: 'sempit', padAtas: 72, padBawah: 88, latar: 'lembut', ...o.gaya }, { nama: 'Pembuka' }),
+
+	/** Foto tinggi di satu sisi, daftar harga panjang di sisi lain. */
+	menuFoto: (/** @type {O} */ o = {}) => {
+		const f = kolom([], 5, { gambar: foto(o.gambar || 'hidangan'), tinggi: 560, tinggiHp: 280, sudut: o.sudut ?? 20 });
+		const t = kolom([J(o.judul || 'Menu hari ini', 42), ...(o.teks ? [T(o.teks)] : []), el('daftarHarga', { butir: (o.butir || [['Nasi goreng kampung', 'Rp 28.000', 'Telur, ayam suwir, acar'], ['Laksa udang', 'Rp 34.000', 'Santan encer, taoge, bihun'], ['Sate ayam', 'Rp 30.000', 'Tujuh tusuk dan lontong'], ['Es teh serai', 'Rp 12.000', 'Bisa tanpa gula'], ['Kue keping cokelat', 'Rp 15.000', 'Isi tiga']]).map((/** @type {string[]} */ [nama, harga, ket]) => ({ nama, harga, ket: ket || '' })) }, { ukuran: 18, marAtas: 8 }), ...(o.tombol ? [TB(o.tombol, o.aksi || wa('Halo, saya mau pesan'), { varian: 'garis' }, { marAtas: 8 })] : [])], 7, { jarak: 18, tegak: 'center' });
+		return bagian(o.balik ? [t, f] : [f, t], { jarak: 64, tegak: 'stretch', ...o.gaya }, { nama: 'Daftar harga', jangkar: o.jangkar || 'menu' });
+	},
+
+	/** Dua baris foto dan cerita yang berselang-seling. */
+	selang: (/** @type {O} */ o = {}) => {
+		const d = o.butir || [['bahan-masak', 'Belanja tiap subuh', 'Sayur dan ikan dipilih langsung di pasar, tidak menginap di kulkas.'], ['koki', 'Dimasak setelah dipesan', 'Kamu menunggu sedikit lebih lama, tapi piringnya datang panas.']];
+		const F = (/** @type {number} */ i) => kolom([G(d[i][0], o.rasio || '4/3', { sudut: o.sudut ?? 18 })], 6);
+		const K = (/** @type {number} */ i) => kolom([J(d[i][1], 38, {}, 'h3'), T(d[i][2], { ukuran: 17, lebar: 460 })], 6, { tegak: 'center', jarak: 14 });
+		return bagian([...(o.judul ? [kepala(o, '')] : []), F(0), K(0), K(1), F(1)], { jarak: 56, tegak: 'stretch', ...o.gaya }, { nama: 'Cerita berselang' });
+	},
+
+	/** Tiga kartu berwarna dengan judul besar. */
+	kartuWarna: (/** @type {O} */ o = {}) => bagian([
+		...(o.judul ? [kepala({ kiri: true, ...o }, '')] : []),
+		...(o.butir || [['truk', 'Diantar sore ini', 'Pesan sebelum jam dua siang.'], ['dompet', 'Bayar saat barang sampai', 'Berlaku untuk dalam kota.'], ['perisai', 'Tukar dalam tujuh hari', 'Selama label belum dilepas.']]).map((/** @type {string[]} */ [ikon, judul, teks], /** @type {number} */ i, /** @type {any[]} */ d) => {
+			const [latar, warna] = [['utama', 'latar'], ['aksen', o.diAksen || 'latar'], ['lembut', 'teks']][i % 3];
+			return kolom([umum(el('ikon', { ikon, bentuk: 'polos', besar: 40 }, { warna })), kolomTeks(judul, teks)].flat(), lebarBagi(d.length), { latar, warna, tinggi: 300, tinggiHp: 200, padX: 32, padY: 32, padXHp: 24, padYHp: 26, sudut: o.sudut ?? 22, tegak: 'space-between', jarak: 12 });
+		})
+	], { jarak: 18, tegak: 'stretch', ...o.gaya }, { nama: 'Kartu warna', jangkar: 'keunggulan' }),
+
+	/** Satu penawaran saja: isi paket di kiri, harga dan tombol di kanan. */
+	satuHarga: (/** @type {O} */ o = {}) => bagian([
+		kolom([J(o.judul || 'Satu harga, semua sudah termasuk', 40), T(o.teks || 'Tidak ada pilihan yang membingungkan.'), el('daftar', poin(o.poin || ['Tulis isi pertama', 'Tulis isi kedua', 'Tulis isi ketiga', 'Tulis isi keempat']), { ukuran: 17, marAtas: 8 })], 7, { padX: 56, padY: 56, padXHp: 24, padYHp: 32, latar: 'lembut', warna: 'teks', sudut: o.sudut ?? 24, jarak: 16 }),
+		kolom([T(o.ket || 'Sekali bayar', { ukuran: 16, ...TENGAH }), J(o.harga || 'Rp 499.000', 56, { ...TENGAH, ukuranHp: 42 }, 'p'), ...(o.catatan ? [T(o.catatan, { ukuran: 15, ...TENGAH })] : []), TB(o.tombol || 'Ambil sekarang', o.aksi || wa('Halo, saya mau ambil paketnya'), { ukuran: 'l', varian: o.varian || 'aksen', penuh: true }, { marAtas: 12 })], 5, { latar: 'utama', warna: 'latar', padX: 44, padY: 56, padXHp: 24, padYHp: 36, sudut: o.sudut ?? 24, tegak: 'center', jarak: 8 })
+	], { jarak: 14, tegak: 'stretch', ...o.gaya }, { nama: 'Satu harga', jangkar: 'harga' }),
+
+	/** Empat foto menyambung selebar layar. */
+	pitaFoto: (/** @type {O} */ o = {}) => bagian((o.gambar || ['kopi', 'croissant', 'kafe', 'kue-keping']).map((/** @type {string} */ g, /** @type {number} */ _, /** @type {any[]} */ d) => ({ ...kolom([], lebarBagi(d.length), { gambar: foto(g), tinggi: o.tinggi || 360, tinggiHp: d.length > 1 ? 190 : 260, padX: 0 }), lebarHp: d.length > 1 ? 6 : 12 })), { lebar: 'tepi', padAtas: 0, padBawah: 0, padAtasHp: 0, padBawahHp: 0, jarak: 0, tegak: 'stretch', ...o.gaya }, { nama: 'Pita foto' }),
+
+	/** Foto setengah layar dan kutipan besar di bidang warna. */
+	kutipanFoto: (/** @type {O} */ o = {}) => {
+		const f = kolom([], 6, { gambar: foto(o.gambar || 'juru-masak'), tinggi: 540, tinggiHp: 320, padX: 0 });
+		const t = kolom([el('kutipan', { teks: o.teks || 'Kami tidak punya resep rahasia. Yang ada, bahan bagus dan api yang sabar.', sumber: o.sumber || 'Nama dan jabatan' }, { ukuran: 34 })], 6, { padX: 72, padY: 72, padXHp: 24, padYHp: 44, tegak: 'center' });
+		return bagian(o.balik ? [t, f] : [f, t], { lebar: 'tepi', padAtas: 0, padBawah: 0, padAtasHp: 0, padBawahHp: 0, jarak: 0, tegak: 'stretch', latar: 'utama', teks: 'latar', ...o.gaya }, { nama: 'Kutipan berfoto' });
+	},
+
+	/** Orang di balik usaha: foto, nama, keahlian. */
+	profil: (/** @type {O} */ o = {}) => {
+		const f = kolom([G(o.gambar || 'wanita-bisnis', '4/5', { sudut: o.sudut ?? 20, bentuk: o.bentuk || '' })], 5);
+		const t = kolom([J(o.judul || 'Kenalan dulu', 44), T(o.teks || 'Tulis nama, latar belakang, dan alasan kamu mengerjakan ini.', { ukuran: 18, lebar: 540 }), el('linimasa', { butir: (o.butir || [['Tahun', 'Pendidikan atau pelatihan', 'Nama sekolah atau lembaga'], ['Tahun', 'Pengalaman', 'Tempat dan peranmu'], ['Kini', 'Yang kamu kerjakan', 'Bidang utama']]).map((/** @type {string[]} */ [waktu, judul, teks]) => ({ waktu, judul, teks })) }, { marAtas: 12 }), ...(o.tombol ? [TB(o.tombol, o.aksi || wa(), { varian: 'garis' })] : [])], 7, { jarak: 18, tegak: 'center' });
+		return bagian(o.balik ? [t, f] : [f, t], { jarak: 72, tegak: 'stretch', ...o.gaya }, { nama: 'Profil', jangkar: 'profil' });
+	},
+
+	/** Rincian barang dalam bentuk daftar dua kolom. */
+	rincian: (/** @type {O} */ o = {}) => bagian([
+		kolom([J(o.judul || 'Rincian', 40), ...(o.teks ? [T(o.teks)] : [])], 4, { jarak: 14 }),
+		kolom([el('daftarHarga', { butir: (o.butir || [['Bahan', 'Tulis bahannya'], ['Ukuran', '30 × 20 × 10 cm'], ['Berat', '650 gram'], ['Garansi', '12 bulan']]).map((/** @type {string[]} */ [nama, harga, ket]) => ({ nama, harga, ket: ket || '' })) }, { ukuran: 18 })], 8)
+	], { jarak: 56, ...o.gaya }, { nama: 'Rincian', jangkar: 'rincian' }),
+
+	/** Tiga jadwal dalam kartu, untuk kelas, keberangkatan, atau pentas. */
+	kartuJadwal: (/** @type {O} */ o = {}) => bagian([
+		kepala({ kiri: true, ...o }, 'Jadwal terdekat'),
+		...(o.butir || [['Tulis tanggal', 'Kelas dasar', 'Sabtu, 09.00 sampai 12.00'], ['Tulis tanggal', 'Kelas lanjutan', 'Minggu, 13.00 sampai 16.00'], ['Tulis tanggal', 'Kelas anak', 'Minggu, 09.00 sampai 11.00']]).map((/** @type {string[]} */ [waktu, judul, teks], /** @type {number} */ _, /** @type {any[]} */ d) => kolom([T(waktu, { ukuran: 15, tebal: 700, warna: 'utama' }), J(judul, 26, {}, 'h3'), T(teks, { ukuran: 16 }), TB(o.tombol || 'Daftar', o.aksi || ke('form'), { varian: 'garis', ukuran: 's' }, { marAtas: 14 })], lebarBagi(d.length), { ...KARTU, jarak: 8 }))
+	], { latar: 'lembut', jarak: 22, tegak: 'stretch', ...o.gaya }, { nama: 'Kartu jadwal', jangkar: 'jadwal' }),
+
+	/** Tanya jawab satu kolom di tengah. */
+	faqTengah: (/** @type {O} */ o = {}) => bagian([kepala(o, 'Pertanyaan yang sering masuk'), kolom([el('faq', { butir: (o.butir || [['Berapa lama pengerjaannya?', 'Tulis perkiraan waktumu.'], ['Bisa minta ubah setelah jadi?', 'Tulis aturan perbaikannya.'], ['Bagaimana cara bayarnya?', 'Transfer, QRIS, atau tunai.']]).map((/** @type {string[]} */ [tanya, jawab]) => ({ tanya, jawab })) }, { ukuran: 18 })])], { lebar: 'sempit', ...o.gaya }, { nama: 'Tanya jawab', jangkar: 'faq' }),
+
+	/** Ajakan dalam bingkai foto membulat. */
+	ajakanBingkai: (/** @type {O} */ o = {}) => bagian([kolom([J(o.judul || 'Mau lihat langsung dulu?', 50, TENGAH), T(o.teks || 'Buat janji, kami siapkan tempat dan tehnya.', { ukuran: 18, lebar: 520, ...TENGAH }), TB(o.tombol || 'Buat janji', o.aksi || wa(), { ukuran: 'l', varian: o.varian || 'aksen' }, { ...TENGAH, marAtas: 8 })], 12, { gambar: foto(o.gambar || 'ruang-boho'), latar: '#1b2022', warna: '#ffffff', gelap: o.gelap ?? 62, gelapWarna: o.gelapWarna || '#0d1110', tinggi: 440, tinggiHp: 360, padX: 48, padY: 64, padXHp: 22, padYHp: 40, sudut: o.sudut ?? 28, tegak: 'center', jarak: 14 })], { padAtas: 40, padBawah: 64, ...o.gaya }, { nama: 'Ajakan' }),
+
+	/** Alamat, jam, dan kontak dalam tiga kolom teks besar tanpa kartu. */
+	infoTiga: (/** @type {O} */ o = {}) => bagian((o.butir || [['Alamat', 'Tulis alamat lengkap<br>dan patokan terdekat'], ['Jam buka', 'Senin sampai Sabtu<br>09.00–21.00'], ['Pesan', 'Tulis nomor WhatsApp<br>dan akun Instagram']]).map((/** @type {string[]} */ [judul, teks]) => kolom([umum(T(judul, { ukuran: 15, tebal: 700, warna: o.warnaJudul || 'utama' })), T(teks, { ukuran: 22 })], 4, { jarak: 8 })), { jarak: 48, padAtas: 72, padBawah: 72, ...o.gaya }, { nama: 'Info singkat', jangkar: 'kontak' }),
+
+	/** Penutup dengan nama usaha sebesar halaman. */
+	kakiBesar: (/** @type {O} */ o = {}) => bagian([
+		kolom([T(o.teks || 'Alamat usaha dan jam buka', { ukuran: 16 })], 7), kolom([umum(el('sosial', {}, { rata: 'right', rataHp: 'left' }))], 5),
+		kolom([umum(J(o.nama || 'Nama Usaha', o.ukuran || 120, { huruf: -4, spasi: 1, ukuranHp: 46 }, 'p'))], 12, { marAtas: 40 })
+	], { latar: 'teks', teks: 'latar', padAtas: 64, padBawah: 40, jarak: 20, ...o.gaya }, { nama: 'Kaki halaman' }),
+
 	// ── Penutup ───────────────────────────────────────────────────────────
-	lokasi: (/** @type {O} */ o = {}) => bagian([kolom([o.judul ? J(o.judul, 42) : umum(J('Kunjungi kami', 42)), el('daftar', { ikon: 'jam', ...poin(o.jam || ['Senin sampai Jumat, 09.00–20.00', 'Sabtu dan Minggu, 10.00–22.00']) }), el('daftar', { ikon: 'lokasi', ...poin(['Tulis alamat lengkap usahamu']) }), TB('Tanya lewat WhatsApp', wa(), { varian: 'garis', ikon: 'whatsapp' })], 5, { jarak: 20 }), kolom([umum(el('peta', { tinggi: 400 }))], 7)], { tegak: 'center', jarak: 56, ...o.gaya }, { nama: 'Lokasi', jangkar: 'lokasi' }),
+	lokasi: (/** @type {O} */ o = {}) => bagian([kolom([o.judul ? J(o.judul, 42) : umum(J('Kunjungi kami', 42)), el('daftar', { ikon: 'jam', ...poin(o.jam || ['Senin sampai Jumat, 09.00–20.00', 'Sabtu dan Minggu, 10.00–22.00']) }), el('daftar', { ikon: 'lokasi', ...poin([o.alamat || 'Tulis alamat lengkap usahamu']) }), ...(o.tanpaWa ? [] : [TB('Tanya lewat WhatsApp', wa(), { varian: 'garis', ikon: 'whatsapp' })])], 5, { jarak: 20 }), kolom([umum(el('peta', { tinggi: 400 }))], 7)], { tegak: 'center', jarak: 56, ...o.gaya }, { nama: 'Lokasi', jangkar: 'lokasi' }),
 
 	kontakKartu: (/** @type {O} */ o = {}) => bagian([kepala(o, 'Hubungi kami'), ...[['telepon', 'Telepon', 'Tulis nomor telepon dan jam layanannya.'], ['surat', 'Email', 'Tulis alamat email usahamu.'], ['lokasi', 'Datang langsung', 'Tulis alamat dan patokan terdekat.']].map(([ikon, judul, teks]) => kolom([el('kotak', { ikon, judul, teks }, TENGAH)], 4, KARTU))], { tegak: 'stretch', jarak: 24, latar: 'lembut', ...o.gaya }, { nama: 'Kontak', jangkar: 'kontak' }),
 
@@ -258,15 +418,16 @@ const isi = {
 		kolom([umum(J('Kontak', 16, {}, 'p')), T('Alamat lengkap<br>Nomor telepon', { ukuran: 15 })], 3, { jarak: 10 })
 	], { latar: 'teks', teks: 'latar', padAtas: 72, padBawah: 64, jarak: 48, ...o.gaya }, { nama: 'Kaki halaman' })
 };
-export const B = isi;
+/** Semua blok; jangkar bisa diganti lewat o.jangkar supaya menu dan tombol punya tujuan. */
+export const B = /** @type {typeof isi} */ (Object.fromEntries(Object.entries(isi).map(([k, f]) => [k, (/** @type {O} */ o = {}) => Object.assign(f(o), o.jangkar ? { jangkar: o.jangkar } : {})])));
 
 const kel = (/** @type {string} */ grup, /** @type {[keyof typeof isi, string][]} */ d) => d.map(([kunci, nama]) => ({ kunci, nama, grup }));
 /** @type {{ kunci: keyof typeof isi, nama: string, grup: string }[]} */
 export const BLOK = [
-	...kel('Pembuka', [['pembukaFoto', 'Foto satu layar'], ['pembukaBelah', 'Belah dua'], ['pembuka', 'Teks dan foto'], ['pembukaKolase', 'Kolase foto'], ['pembukaMinimal', 'Judul besar'], ['pembukaForm', 'Dengan formulir'], ['pembukaProduk', 'Satu produk'], ['pembukaTengah', 'Teks di tengah'], ['pembukaVideo', 'Dengan video'], ['navigasi', 'Menu atas'], ['pengumuman', 'Bilah pengumuman']]),
-	...kel('Isi', [['kartuLayanan', 'Kartu layanan'], ['bento', 'Kotak foto'], ['keunggulan', 'Keunggulan, kartu'], ['keunggulanSamping', 'Keunggulan, dua kolom'], ['keunggulanFoto', 'Keunggulan, foto tengah'], ['fotoTeks', 'Foto dan teks'], ['fotoTumpuk', 'Foto bertumpuk'], ['fotoPenuh', 'Foto lebar dan kartu'], ['tab', 'Tab berfoto'], ['langkah', 'Langkah'], ['langkahFoto', 'Tahapan dengan foto'], ['jadwal', 'Susunan acara'], ['kutipan', 'Kutipan'], ['angka', 'Angka penting'], ['kemajuan', 'Kuota'], ['berjalan', 'Teks berjalan'], ['tim', 'Tim'], ['faq', 'Tanya jawab']]),
-	...kel('Foto', [['galeri', 'Galeri kisi'], ['galeriMozaik', 'Galeri mozaik'], ['galeriGeser', 'Galeri geser'], ['banding', 'Sebelum dan sesudah'], ['video', 'Video'], ['logo', 'Deret logo']]),
-	...kel('Jualan', [['produk', 'Produk toko'], ['produkGeser', 'Produk geser'], ['produkDaftar', 'Produk daftar'], ['harga', 'Paket harga'], ['daftarHarga', 'Daftar menu dan harga'], ['tabel', 'Tabel banding'], ['promo', 'Hitung mundur'], ['kupon', 'Kode kupon'], ['garansi', 'Garansi'], ['testimoni', 'Testimoni'], ['ulasanGeser', 'Ulasan geser']]),
-	...kel('Ajakan', [['ajakan', 'Ajakan polos'], ['ajakanFoto', 'Ajakan dengan foto'], ['ajakanKartu', 'Ajakan dua kartu'], ['formulir', 'Formulir'], ['formulirFoto', 'Formulir dengan foto'], ['daftarTunggu', 'Daftar kabar'], ['popup', 'Popup penawaran'], ['bilah', 'Bilah pesan di bawah']]),
-	...kel('Penutup', [['lokasi', 'Lokasi dan jam'], ['kontakKartu', 'Kartu kontak'], ['kakiLengkap', 'Kaki lengkap'], ['kaki', 'Kaki ringkas']])
+	...kel('Pembuka', [['pembukaFoto', 'Foto satu layar'], ['pembukaBelah', 'Belah dua'], ['pembuka', 'Teks dan foto'], ['pembukaKolase', 'Kolase foto'], ['pembukaMinimal', 'Judul besar'], ['pembukaForm', 'Dengan formulir'], ['pembukaProduk', 'Satu produk'], ['pembukaTengah', 'Teks di tengah'], ['pembukaVideo', 'Dengan video'], ['pembukaBingkai', 'Foto berbingkai'], ['pembukaPilar', 'Empat foto tinggi'], ['pembukaMajalah', 'Gaya majalah'], ['pembukaKartu', 'Kartu di atas foto'], ['pembukaKisi', 'Teks dan dua foto'], ['pembukaFormTerang', 'Formulir terang'], ['pembukaTepi', 'Foto lebar lalu judul'], ['pembukaDua', 'Dua pilihan'], ['pembukaPoster', 'Poster'], ['pembukaFakta', 'Dengan rincian'], ['pembukaUndangan', 'Undangan'], ['navigasi', 'Menu atas'], ['navigasiTengah', 'Menu tengah'], ['pengumuman', 'Bilah pengumuman']]),
+	...kel('Isi', [['kartuLayanan', 'Kartu layanan'], ['bento', 'Kotak foto'], ['keunggulan', 'Keunggulan, kartu'], ['keunggulanSamping', 'Keunggulan, dua kolom'], ['keunggulanFoto', 'Keunggulan, foto tengah'], ['fotoTeks', 'Foto dan teks'], ['fotoTumpuk', 'Foto bertumpuk'], ['fotoPenuh', 'Foto lebar dan kartu'], ['tab', 'Tab berfoto'], ['langkah', 'Langkah'], ['langkahFoto', 'Tahapan dengan foto'], ['jadwal', 'Susunan acara'], ['kutipan', 'Kutipan'], ['angka', 'Angka penting'], ['kemajuan', 'Kuota'], ['berjalan', 'Teks berjalan'], ['selang', 'Cerita berselang'], ['kartuWarna', 'Kartu warna'], ['kutipanFoto', 'Kutipan berfoto'], ['profil', 'Profil'], ['rincian', 'Rincian barang'], ['kartuJadwal', 'Kartu jadwal'], ['tim', 'Tim'], ['faq', 'Tanya jawab'], ['faqTengah', 'Tanya jawab, tengah']]),
+	...kel('Foto', [['galeri', 'Galeri kisi'], ['galeriMozaik', 'Galeri mozaik'], ['galeriGeser', 'Galeri geser'], ['pitaFoto', 'Pita foto'], ['banding', 'Sebelum dan sesudah'], ['video', 'Video'], ['logo', 'Deret logo']]),
+	...kel('Jualan', [['produk', 'Produk toko'], ['produkGeser', 'Produk geser'], ['produkDaftar', 'Produk daftar'], ['harga', 'Paket harga'], ['daftarHarga', 'Daftar menu dan harga'], ['menuFoto', 'Menu dengan foto'], ['satuHarga', 'Satu harga'], ['tabel', 'Tabel banding'], ['promo', 'Hitung mundur'], ['kupon', 'Kode kupon'], ['garansi', 'Garansi'], ['testimoni', 'Testimoni'], ['ulasanGeser', 'Ulasan geser']]),
+	...kel('Ajakan', [['ajakan', 'Ajakan polos'], ['ajakanFoto', 'Ajakan dengan foto'], ['ajakanKartu', 'Ajakan dua kartu'], ['ajakanBingkai', 'Ajakan berbingkai'], ['formulir', 'Formulir'], ['formulirFoto', 'Formulir dengan foto'], ['daftarTunggu', 'Daftar kabar'], ['popup', 'Popup penawaran'], ['bilah', 'Bilah pesan di bawah']]),
+	...kel('Penutup', [['lokasi', 'Lokasi dan jam'], ['kontakKartu', 'Kartu kontak'], ['infoTiga', 'Info tiga kolom'], ['kakiLengkap', 'Kaki lengkap'], ['kakiBesar', 'Kaki nama besar'], ['kaki', 'Kaki ringkas']])
 ];

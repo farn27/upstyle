@@ -139,7 +139,9 @@ export function cssTema(tema) {
 	return [
 		`--lp-utama:${utama}`, `--lp-di-utama:${warnaKontras(utama)}`, `--lp-aksen:${aksen}`, `--lp-di-aksen:${warnaKontras(aksen)}`,
 		`--lp-teks:${w(t.teks, '#1b1f1d')}`, `--lp-latar:${w(t.latar, '#ffffff')}`, `--lp-lembut:${w(t.lembut, '#f4f5f2')}`,
-		`--lp-font:${cssFont(t.font)}`, `--lp-font-judul:${cssFont(t.fontJudul || t.font)}`, `--lp-sudut:${angka(t.sudut, 0, 40, 10)}px`
+		`--lp-font:${cssFont(t.font)}`, `--lp-font-judul:${cssFont(t.fontJudul || t.font)}`, `--lp-sudut:${angka(t.sudut, 0, 40, 10)}px`,
+		// Huruf yang hanya punya kapital terlihat renggang dengan jarak baris biasa
+		...((t.fontJudul || t.font) === 'Bebas Neue' ? ['--lp-rapat:.96'] : [])
 	].join(';');
 }
 
@@ -201,7 +203,8 @@ export function cssGaya(gaya) {
 	if (Number(g.garis) > 0) c.push(`border:${angka(g.garis, 1, 12, 1)}px solid ${cssWarna(g.warnaGaris) || 'rgb(0 0 0/.12)'}`);
 	if (Number(g.bayang) > 0) c.push(`box-shadow:${BAYANG[angka(Math.round(g.bayang), 0, 3, 0)]}`);
 	if (g.spasi) c.push(`line-height:${angka(g.spasi, 0.8, 3, 1.5)}`);
-	if (ada(g.huruf)) c.push(`letter-spacing:${angka(g.huruf, -8, 24, 0)}px`);
+	// Sebanding dengan ukurannya, supaya judul besar yang dirapatkan tidak menumpuk saat mengecil di HP
+	if (ada(g.huruf)) c.push(`letter-spacing:${g.ukuran ? `${(angka(g.huruf, -8, 24, 0) / angka(g.ukuran, 8, 200, 16)).toFixed(3)}em` : `${angka(g.huruf, -8, 24, 0)}px`}`);
 	if (Number(g.tunda) > 0) c.push(`transition-delay:${angka(g.tunda, 0, 2000, 0)}ms`);
 	return c.join(';');
 }
