@@ -19,6 +19,13 @@ kotlin {
             implementation(libs.koin.android)
             implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.4")
         }
+        androidUnitTest.dependencies {
+            implementation("junit:junit:4.13.2")
+            implementation("org.robolectric:robolectric:4.14.1")
+            implementation("androidx.test:core:1.6.1")
+            implementation(libs.multiplatform.settings)
+            implementation("com.russhwolf:multiplatform-settings-test:1.2.0")
+        }
     }
 }
 
@@ -56,9 +63,22 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            // HP Android memakai prosesor ARM; pustaka x86 hanya untuk emulator dan menggandakan ukuran unduhan
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("rilis")
             manifestPlaceholders["usesCleartextTraffic"] = "false"
+        }
+    }
+    // Pemeriksaan LiveData bawaan androidx.lifecycle macet di Kotlin 2.1 dan menggagalkan build rilis; aplikasi ini tidak memakai LiveData
+    lint { disable += "NullSafeMutableLiveData" }
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all {
+                it.maxHeapSize = "2g"
+                System.getenv("ROBOLECTRIC_REPO")?.let { url -> it.systemProperty("robolectric.dependency.repo.url", url) }
+            }
         }
     }
     compileOptions {

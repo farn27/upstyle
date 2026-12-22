@@ -43,13 +43,12 @@ describe.skipIf(!TEST_DB)('API untuk aplikasi Android', () => {
 		s = await import('../lib/server/schema.js');
 		({ db } = await import('../lib/server/drizzle.js'));
 		o = await import('drizzle-orm');
-		const { pastikanCoaStandar } = await import('../lib/server/catatTransaksi.js');
 		const t = Date.now();
 		const [u] = await db.insert(s.users).values({ username: `hp${t}`, email: `hp${t}@x.id`, role: 'enterprise' });
 		id.user = palsu.userId = u.insertId;
 		const [n] = await db.insert(s.unitBisnis).values({ userId: id.user, namaUnit: 'HP Uji', slug: `hp-${t}`, kategori: 'RETAIL_TOKO', modalAwal: '0' });
 		id.unit = n.insertId; id.produk = `HP-${t}`;
-		await db.transaction((/** @type {any} */ tx) => pastikanCoaStandar(tx, id.unit));
+		// sengaja tanpa daftar akun: unit baru yang langsung berjualan tetap harus berjurnal
 		await db.insert(s.products).values({ id: id.produk, slug: `hp-${t}`, nama: 'Kopi', userId: id.user, unitId: id.unit, hargaBeli: '3000', hargaJual: '10000', stok: 1 });
 	});
 	afterAll(async () => {

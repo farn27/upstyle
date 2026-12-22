@@ -30,7 +30,7 @@ import { nowWIB } from '$lib/server/dateUtils';
 import { periodeTerkunci } from '$lib/server/periodeTutup';
 import { bisaDijual } from '$lib/jenisProduk';
 import { getActivePosFeatures } from '$lib/posFeatures';
-import { pilihAkunDefault } from '$lib/server/catatTransaksi';
+import { pastikanCoaStandar, pilihAkunDefault } from '$lib/server/catatTransaksi';
 import { hitungPpn, tarifPpnAktif, pastikanAkunPpnKeluaran, pastikanAkunServis, pastikanAkunPajakResto } from '$lib/server/pajak';
 import { jurnalHpp } from '$lib/server/jurnalOtomatis';
 import { hitungBiayaTambahan } from '$lib/posProfil';
@@ -474,6 +474,8 @@ export async function prosesCheckoutPos(db, ctx, input) {
 
 		// 9. Jurnal: Debit kas/bank sesuai metode bayar, Kredit pendapatan (+ PPN keluaran)
 		if (total > 0) {
+			// Unit baru yang langsung berjualan belum punya daftar akun; tanpa ini penjualannya tidak berjurnal
+			await pastikanCoaStandar(tx, unitId);
 			const akun = await pilihAkunDefault(tx, unitId, 'MASUK', metodeUtama);
 			if (akun.kasCoaId && akun.coaId) {
 				const [jurnal] = await tx.insert(journalEntries).values({

@@ -177,7 +177,7 @@ fun ProdukFormSheet(
             if (!punyaVarian) Box(Modifier.weight(1f)) { AngkaField(hargaJual, { hargaJual = it }, if (bedaJenis || adaVarianLama) "Harga jual" else "Harga jual *", desimal = false) }
         }
         if (beli > 0 && jual > 0 && !punyaVarian) {
-            val margin = ((jual - beli) / beli * 100).toInt()
+            val margin = kotlin.math.round((jual - beli) / jual * 100).toInt()
             val warna = if (margin >= 0) BizgrowColors.Success else BizgrowColors.Danger
             Text("Margin $margin%  •  laba ${(jual - beli).rupiah()} per unit", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = warna)
         }
@@ -185,7 +185,7 @@ fun ProdukFormSheet(
         if (!punyaVarian) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (awal == null) Box(Modifier.weight(1f)) { AngkaField(stok, { stok = it }, "Stok awal", desimal = false) }
-                Box(Modifier.weight(1f)) { AngkaField(minStok, { minStok = it }, "Peringatan stok minimum", desimal = false) }
+                Box(Modifier.weight(1f)) { AngkaField(minStok, { minStok = it }, "Stok minimum", desimal = false) }
             }
             if (awal != null) Text("Stok saat ini ${awal.stok}. Ubah jumlah lewat 'Koreksi stok' agar tercatat di log.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {

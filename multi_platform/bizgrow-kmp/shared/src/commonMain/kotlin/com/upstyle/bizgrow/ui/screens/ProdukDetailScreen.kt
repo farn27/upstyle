@@ -131,7 +131,7 @@ fun ProductInfoTab(product: Product, viewModel: AppViewModel, onAdjust: () -> Un
     val isLowStock = product.stok in 1..product.minStok
     val isHabis = product.stok == 0
     val stockColor = when { isHabis -> Color(0xFFEF4444); isLowStock -> Color(0xFFF59E0B); else -> Color(0xFF22C55E) }
-    val margin = if (product.hargaBeli > 0) ((product.hargaJual - product.hargaBeli) / product.hargaBeli * 100).toInt() else 0
+    val margin = if (product.hargaJual > 0) kotlin.math.round((product.hargaJual - product.hargaBeli) / product.hargaJual * 100).toInt() else 0
 
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // Stock hero
@@ -172,7 +172,7 @@ fun ProductInfoTab(product: Product, viewModel: AppViewModel, onAdjust: () -> Un
                     }
                     val potensialOmzet = product.hargaJual * product.stok
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Nilai Stok", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Nilai Stok (harga jual)", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(formatCurrency(potensialOmzet.toDouble()), fontWeight = FontWeight.SemiBold)
                     }
                 }

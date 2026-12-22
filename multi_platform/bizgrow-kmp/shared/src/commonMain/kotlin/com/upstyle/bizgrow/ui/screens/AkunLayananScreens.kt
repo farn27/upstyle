@@ -226,7 +226,7 @@ fun SyncStatusScreen(viewModel: AppViewModel) {
                     BizSurface(Modifier.fillMaxWidth().enterAnimation(i), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)) {
                         ListRow(
                             title = labelEntitas(it.entityType),
-                            subtitle = "Dicatat ${it.enqueuedAt.tanggalJam()}",
+                            subtitle = "Dicatat ${(it.enqueuedAt.toLongOrNull()?.let { ms -> kotlinx.datetime.Instant.fromEpochMilliseconds(ms).toString() } ?: it.enqueuedAt).tanggalJam()}",
                             icon = Icons.Rounded.Schedule,
                             tint = BizgrowColors.Warning
                         )

@@ -95,7 +95,7 @@ fun ProductsScreen(viewModel: AppViewModel) {
                 product.sku.contains(searchQuery, ignoreCase = true) ||
                 (product.barcode?.contains(searchQuery, ignoreCase = true) ?: false)
         val matchesQuickFilter = when (filterType) {
-            "Low Stock" -> product.stok in 1..product.minStok
+            "Menipis" -> product.stok in 1..product.minStok
             "Habis" -> product.stok <= 0
             else -> true
         }
@@ -407,7 +407,7 @@ fun ProductsScreen(viewModel: AppViewModel) {
                 listOf(
                     Triple("Semua", products.size, BizgrowColors.Primary),
                     // Jumlah dihitung dengan aturan yang sama dengan filter & label LOW di kartu (dulu dari API lain → "Low Stock (0)")
-                    Triple("Low Stock", products.count { it.stok in 1..it.minStok }, BizgrowColors.Warning),
+                    Triple("Menipis", products.count { it.stok in 1..it.minStok }, BizgrowColors.Warning),
                     Triple("Habis", products.count { it.stok <= 0 }, BizgrowColors.Danger)
                 ).forEach { (label, count, color) ->
                     val isSelected = filterType == label
@@ -451,7 +451,7 @@ fun ProductsScreen(viewModel: AppViewModel) {
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp),
+                    contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 96.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(filteredProducts, key = { it.id }) { product ->
