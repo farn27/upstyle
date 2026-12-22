@@ -4,6 +4,7 @@ import { ecommerceOrders, ecommerceOrderItems, products, ecommerceSettings } fro
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { log } from '$lib/server/logger';
 import { JENIS_DIJUAL } from '$lib/jenisProduk';
+import { kaitkanPesanan } from '$lib/server/analisisLanding';
 
 export const load = async ({ parent }) => {
     // Parent loader di layout sudah mengecek ketersediaan toko
@@ -81,6 +82,7 @@ export const actions = {
 
         const orderNumber = 'ECO-' + Date.now().toString().slice(-6) + '-' + Math.floor(Math.random() * 1000);
 
+        let orderId = 0;
         try {
             await db.transaction(async (/** @type {any} */ tx) => {
                 const [insertResult] = await tx.insert(ecommerceOrders).values({
@@ -96,6 +98,7 @@ export const actions = {
                     shippingStatus: 'PENDING'
                 });
                 const newOrderId = insertResult.insertId;
+                orderId = Number(newOrderId);
                 await tx.insert(ecommerceOrderItems).values(items.map((it) => ({
                     ecommerceOrderId: newOrderId,
                     productId: it.productId,
@@ -108,6 +111,9 @@ export const actions = {
             log.api.error({ err }, 'Error placing order');
             return { success: false, message: 'Gagal membuat pesanan' };
         }
+
+        // Pesanannya sudah tersimpan; mencatat iklan asalnya dibatasi waktu dan tidak pernah menggagalkan pembeli
+        await Promise.race([kaitkanPesanan(unitId, orderId, formData.get('lacak')), new Promise((r) => setTimeout(r, 2500))]);
 
         throw redirect(303, `/store/${params.domainSlug}/checkout/success?order=${orderNumber}`);
     }

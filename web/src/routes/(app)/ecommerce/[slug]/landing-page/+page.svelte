@@ -9,6 +9,7 @@
 	import Eye from 'lucide-svelte/icons/eye';
 	import Copy from 'lucide-svelte/icons/copy';
 	import Link from 'lucide-svelte/icons/link';
+	import Grafik from 'lucide-svelte/icons/chart-column';
 	import Trash from 'lucide-svelte/icons/trash-2';
 
 	let { data, form } = $props();
@@ -31,7 +32,7 @@
 <svelte:head>{#if font}<link rel="stylesheet" href={font} />{/if}</svelte:head>
 
 <PageLayout title="Landing Page" subtitle="Halaman promosi untuk iklan, katalog, acara, dan lainnya" badge="Ecommerce" slug={unit.slug} {unit}>
-	<div slot="actions"><button type="button" class="utama" onclick={() => (buat = true)}><Plus size={16} />Buat halaman</button></div>
+	<div slot="actions" class="atas-aksi"><a class="biasa" href="/ecommerce/{unit.slug}/analisis"><Grafik size={16} />Analisis</a><button type="button" class="utama" onclick={() => (buat = true)}><Plus size={16} />Buat halaman</button></div>
 
 	{#if form?.error && !buat}<p class="galat" role="alert">{form.error}</p>{/if}
 
@@ -47,6 +48,7 @@
 						<div class="aksi">
 							<a class="utama" href="/ecommerce/{unit.slug}/landing-page/{p.id}/edit"><Pencil size={14} />Edit</a>
 							<a class="biasa" href="/w/lp/{p.pageSlug}{p.isActive ? '' : '?pratinjau=1'}" target="_blank" rel="noopener"><Eye size={15} />Lihat</a>
+							<a class="ik" href="/ecommerce/{unit.slug}/analisis?halaman={p.id}" aria-label="Analisis {p.title}" title="Analisis"><Grafik size={15} /></a>
 							<form method="POST" action="?/toggle" use:enhance={tunggu}><input type="hidden" name="page_id" value={p.id} /><button class="biasa" disabled={sibuk}>{p.isActive ? 'Sembunyikan' : 'Terbitkan'}</button></form>
 							<form method="POST" action="?/gandakan" use:enhance={tunggu}><input type="hidden" name="page_id" value={p.id} /><button class="ik" disabled={sibuk} aria-label="Gandakan {p.title}" title="Gandakan"><Copy size={15} /></button></form>
 							<button type="button" class="ik" aria-label="Hapus {p.title}" title="Hapus" onclick={() => (hapus = p)}><Trash size={15} /></button>
@@ -78,6 +80,7 @@
 {/if}
 
 <style>
+	.atas-aksi { display: flex; gap: 8px; flex-wrap: wrap; }
 	.kisi { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 20px; margin-top: 18px; } article { background: #fff; border: 1px solid #e0e3de; border-radius: 14px; overflow: hidden; }
 	.gbr { display: block; height: 190px; overflow: hidden; position: relative; background: #f3f4f1; border-bottom: 1px solid #e6e8e4; } .gbr > span { display: block; position: absolute; top: 0; left: 0; width: 1200px; transform-origin: 0 0; transform: scale(var(--skala, .28)); pointer-events: none; }
 	.lapis { position: absolute; inset: 0; }

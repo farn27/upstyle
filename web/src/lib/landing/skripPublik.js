@@ -2,7 +2,7 @@ import { pasangGerak } from './gerak.js';
 
 /**
  * Satu-satunya JavaScript di halaman publik (ditanam di HTML, tanpa berkas tambahan): hitung mundur, putar video,
- * animasi, asal iklan (UTM), hitung kunjungan, dan pixel iklan. Tanpa JavaScript pun isi, tautan, dan formulir tetap jalan.
+ * animasi, asal iklan (UTM), analisis kunjungan, dan pixel iklan. Tanpa JavaScript pun isi, tautan, dan formulir tetap jalan.
  */
 /** @param {(r: HTMLElement) => void} pasangGerak */
 function jalankan(pasangGerak) {
@@ -110,6 +110,59 @@ function jalankan(pasangGerak) {
 	semua('input[name=asal]').forEach((el) => { /** @type {HTMLInputElement} */ (el).value = asal; });
 	if (c.pratinjau) return;
 
+	// ── Analisis: kunci acak per kunjungan. Tidak ada nama, IP, atau alamat perujuk lengkap yang dikirim ──
+	const HURUF = '23456789ABCDEFGHJKMNPQRSTUVWXYZ', namaK = `lp_k_${c.id}`;
+	const p = (/** @type {string} */ n) => (q.get(n) || '').slice(0, 100);
+	let rujuk = '';
+	try { rujuk = document.referrer ? new URL(document.referrer).host : ''; } catch { /* perujuk aneh */ }
+	const dari = { s: p('utm_source'), m: p('utm_medium'), k: p('utm_campaign'), n: p('utm_content'), i: q.get('gclid') || q.get('wbraid') || q.get('gbraid') ? 'gg' : q.get('ttclid') ? 'tt' : q.get('fbclid') ? 'fb' : '', r: rujuk };
+	const tanda = [dari.s, dari.m, dari.k, dari.n, dari.i].join('|'), adaTanda = tanda !== '||||';
+	let kunci = '', baruBuka = true, pertama = 1;
+	try { const [k, t] = (sessionStorage.getItem(namaK) || '').split(' ~ '); if (/^[2-9A-Z]{20}$/.test(k) && (!adaTanda || t === tanda)) { kunci = k; baruBuka = false; } } catch { /* penyimpanan browser dimatikan */ }
+	if (!kunci) {
+		kunci = [...crypto.getRandomValues(new Uint8Array(20))].map((b) => HURUF[b % 31]).join('');
+		try { sessionStorage.setItem(namaK, `${kunci} ~ ${tanda}`); pertama = localStorage.getItem(`lp_baru_${c.id}`) ? 0 : 1; localStorage.setItem(`lp_baru_${c.id}`, '1'); } catch { /* dihitung sebagai pengunjung baru */ }
+	}
+	semua('input[name=kunci]').forEach((el) => { /** @type {HTMLInputElement} */ (el).value = kunci; });
+	// Pesanan di toko dalam 30 hari dihitung milik iklan terakhir; kunjungan langsung tidak menimpa asal iklan
+	try {
+		new Set(semua('a[href^="/store/"]').map((a) => (a.getAttribute('href') || '').split(/[/?#]/)[2])).forEach((t) => {
+			const n = `lp_toko_${t}`, ada = JSON.parse(localStorage.getItem(n) || 'null');
+			if (baruBuka && (adaTanda || (rujuk && rujuk !== location.host) || !ada || Date.now() - ada.t > 2592e6)) localStorage.setItem(n, JSON.stringify({ v: `${c.id}.${kunci}`, t: Date.now() }));
+		});
+	} catch { /* tidak terkait */ }
+	const denganKode = (/** @type {string} */ h) => {
+		if (!c.kode || !/^https:\/\/wa\.me\//.test(h)) return h;
+		const u = new URL(h);
+		return `${u.origin}${u.pathname}?text=${encodeURIComponent(`${u.searchParams.get('text') || 'Halo, saya mau bertanya.'}\n\nKode: ${kunci.slice(0, 6)}`)}`;
+	};
+	semua('a[href^="https://wa.me/"]').forEach((a) => a.setAttribute('href', denganKode(a.getAttribute('href') || '')));
+
+	let gulir = 0, detik = 0, kirimKe = 0, terakhir = '';
+	const ukur = () => { const t = document.documentElement.scrollHeight; gulir = Math.max(gulir, Math.min(100, Math.round(((scrollY + innerHeight) / Math.max(1, t)) * 100))); };
+	/** @param {{ e: string, r: string, j: string }[]} [klik] @param {boolean} [masuk] */
+	const kabar = (klik, masuk) => {
+		const isi = `${gulir}/${Math.floor(detik / 5)}`;
+		if (!klik && !masuk && (isi === terakhir || kirimKe > 20)) return;
+		terakhir = isi; kirimKe++;
+		try { navigator.sendBeacon(`${location.pathname}/lihat`, JSON.stringify({ k: kunci, m: masuk ? 1 : 0, b: pertama, g: gulir, d: Math.round(detik), a: masuk ? dari : undefined, c: klik })); } catch { /* tidak dihitung */ }
+	};
+	const jenis = (/** @type {string} */ h) => (/^https:\/\/(wa\.me|api\.whatsapp\.com)\//.test(h) ? 'wa' : h.startsWith('/store/') ? 'toko' : 'lain');
+	const mulai = () => {
+		if (baruBuka) kabar(undefined, true);
+		setTimeout(ukur, 1200);
+		addEventListener('scroll', ukur, { passive: true });
+		setInterval(() => { if (!document.hidden && detik < 3600) detik++; }, 1000);
+		document.addEventListener('visibilitychange', () => { if (document.hidden) kabar(); });
+		addEventListener('pagehide', () => kabar());
+	};
+	document.addEventListener('click', (ev) => {
+		const a = /** @type {HTMLElement} */ (ev.target).closest('a[href]'), h = a?.getAttribute('href') || '';
+		const e = a?.closest('.lp-e')?.id.replace(/^e-/, '') || (a?.closest('.lp-wa') ? 'wa-mengambang' : '');
+		if (e && !h.startsWith('#')) kabar([{ e, r: /** @type {HTMLElement} */ (a).dataset.produk || '', j: jenis(h) }]);
+	});
+	if (/** @type {any} */ (document).prerendering) document.addEventListener('prerenderingchange', mulai, { once: true }); else mulai();
+
 	const muat = (/** @type {string} */ src) => { const s = document.createElement('script'); s.async = true; s.src = src; document.head.append(s); };
 	const l = c.lacak || {};
 	if (l.meta) {
@@ -152,12 +205,9 @@ function jalankan(pasangGerak) {
 		kejadian('Lead');
 		// alamat dibersihkan supaya muat ulang tidak dihitung sebagai data baru
 		q.delete('terkirim'); history.replaceState(null, '', location.pathname + (q.size ? `?${q}` : '') + location.hash);
-		const h = /** @type {HTMLElement} */ (lead).dataset.lead;
-		if (h) setTimeout(() => { location.href = h; }, 1500);
+		const h = denganKode(/** @type {HTMLElement} */ (lead).dataset.lead || '');
+		if (h) setTimeout(() => { const e = lead.closest('.lp-e')?.id.replace(/^e-/, ''); if (e && jenis(h) === 'wa') kabar([{ e, r: '', j: 'wa' }]); location.href = h; }, 1500);
 	}
-	try {
-		if (!sessionStorage.getItem(`lp_lihat_${c.id}`)) { sessionStorage.setItem(`lp_lihat_${c.id}`, '1'); navigator.sendBeacon(`${location.pathname}/lihat`); }
-	} catch { /* tidak dihitung */ }
 }
 
 export const SKRIP_PUBLIK = `(${jalankan.toString()})(${pasangGerak.toString()})`;

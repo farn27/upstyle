@@ -84,7 +84,7 @@ export const halaman = (bag = [], tema = {}) => ({
 	tema: { ...TEMA_AWAL, ...tema },
 	seo: { judul: '', deskripsi: '', gambar: '' },
 	lacak: { meta: '', google: '', tiktok: '' },
-	wa: { nomor: '', pesan: '', mengambang: false },
+	wa: { nomor: '', pesan: '', mengambang: false, kode: true },
 	bagian: bag
 });
 
@@ -247,7 +247,7 @@ export function rapikan(h) {
 		tema,
 		seo: { judul: teks(h?.seo?.judul, 120), deskripsi: teks(h?.seo?.deskripsi, 300), gambar: gambarAman(h?.seo?.gambar) },
 		lacak: lacakAman(h?.lacak),
-		wa: { nomor: nomorWa(h?.wa?.nomor), pesan: teks(h?.wa?.pesan, 500), mengambang: h?.wa?.mengambang === true },
+		wa: { nomor: nomorWa(h?.wa?.nomor), pesan: teks(h?.wa?.pesan, 500), mengambang: h?.wa?.mengambang === true, kode: h?.wa?.kode !== false },
 		...(h?.gerak?.progres === true ? { gerak: { progres: true } } : {}),
 		bagian: (Array.isArray(h?.bagian) ? h.bagian : []).slice(0, 60).map((/** @type {any} */ b) => {
 			const g = b?.gaya || {};

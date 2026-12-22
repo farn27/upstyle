@@ -6,6 +6,7 @@ import { getCurrentUserId } from '$lib/server/getUser';
 import { checkRateLimit, getClientIP } from '$lib/server/rateLimit';
 import { log } from '$lib/server/logger';
 import { saringJadwal } from '$lib/landing/model.js';
+import { tandaiKontak } from '$lib/server/analisisLanding';
 import { LandingError, dataPublik, dokEditor, dokTerbit, terimaFormulir } from '$lib/server/landingPage';
 
 /** @param {string} pageSlug */
@@ -42,7 +43,8 @@ export const actions = {
         try {
             const baris = await cari(params.pageSlug);
             if (!baris || !baris.isActive) return fail(404, { id, isian, pesan: 'Halaman ini belum diterbitkan, jadi formulirnya belum menerima data.' });
-            await terimaFormulir(db, baris, data);
+            const hasil = await terimaFormulir(db, baris, data);
+            if (!hasil.robot) await tandaiKontak(baris.id, data.get('kunci'));
         } catch (err) {
             if (err instanceof LandingError) return fail(err.status, { id, isian, pesan: err.message });
             log.api.error({ err }, '[Landing] Gagal menyimpan formulir');

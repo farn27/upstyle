@@ -15,7 +15,7 @@
 	});
 	const font = $derived(urlFont(fontDipakai(dok)));
 	// "<" diloloskan supaya isi JSON tidak bisa menutup elemen <script>
-	const isian = $derived(JSON.stringify({ id: data.id, lacak: dok.lacak, pratinjau: data.pratinjau }).replace(/</g, '\\u003c'));
+	const isian = $derived(JSON.stringify({ id: data.id, lacak: dok.lacak, kode: dok.wa.kode, pratinjau: data.pratinjau }).replace(/</g, '\\u003c'));
 </script>
 
 <svelte:head>

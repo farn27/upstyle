@@ -186,7 +186,8 @@ export function buildNavItems(slug = '') {
 				{ name: 'Pesanan Online', path: unit(`/ecommerce/{slug}/orders`) },
 				{ name: 'Katalog Publik', path: unit(`/ecommerce/{slug}/katalog`) },
 				{ name: 'Integrasi Marketplace', path: unit(`/ecommerce/{slug}/integrasi`) },
-				{ name: 'Landing Page', path: unit(`/ecommerce/{slug}/landing-page`) }
+				{ name: 'Landing Page', path: unit(`/ecommerce/{slug}/landing-page`) },
+				{ name: 'Analisis Iklan', path: unit(`/ecommerce/{slug}/analisis`) }
 			]
 		},
 		{

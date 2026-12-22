@@ -150,7 +150,7 @@
 					<div class="lp-prod">
 						{#if p.foto}<img class="lp-prod-f" src={p.foto} alt={p.nama} loading="lazy" decoding="async" />{:else}<div class="lp-prod-f">{@render ikon('kotak')}</div>{/if}
 						<div class="lp-prod-t"><b>{p.nama}</b><strong>{rupiah(p.hargaJual)}</strong>{#if d.tampilStok}<small>{habis ? 'Stok habis' : `Stok ${Number(p.stok)}`}</small>{/if}
-							{#if d.tombol && (h || k.edit)}<svelte:element this={A} class="lp-t lp-t-s lp-v-isi" href={habis || !h ? undefined : h} aria-disabled={habis || undefined} data-lacak={lacak(h)}>{habis ? 'Habis' : d.tombol}</svelte:element>{/if}</div>
+							{#if d.tombol && (h || k.edit)}<svelte:element this={A} class="lp-t lp-t-s lp-v-isi" href={habis || !h ? undefined : h} aria-disabled={habis || undefined} data-produk={k.contoh ? undefined : p.id} data-lacak={lacak(h)}>{habis ? 'Habis' : d.tombol}</svelte:element>{/if}</div>
 					</div>
 				{/each}
 			</div>
@@ -164,7 +164,7 @@
 		{:else}
 			<svelte:element this={k.contoh ? 'div' : 'form'} class="lp-form" method="POST" action="?/kirim#e-{e.id}">
 				{#if k.galat?.id === e.id}<div class="lp-pesan lp-galat" role="alert">{k.galat.pesan}</div>{/if}
-				{#if !k.contoh}<input type="hidden" name="elemen" value={e.id} /><input type="hidden" name="asal" />
+				{#if !k.contoh}<input type="hidden" name="elemen" value={e.id} /><input type="hidden" name="asal" /><input type="hidden" name="kunci" />
 				<label class="lp-jebak" aria-hidden="true">Kosongkan<input name="situs" tabindex="-1" autocomplete="off" /></label>{/if}
 				{#each d.kolom as f, i (i)}
 					{@const nilai = k.galat?.id === e.id ? k.galat.isian?.[`f${i}`] : undefined}
