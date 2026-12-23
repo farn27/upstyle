@@ -1,9 +1,9 @@
 import { error, fail } from '@sveltejs/kit';
 import { db } from '$lib/server/drizzle';
 import * as schema from '$lib/server/schema';
-import { eq, and, desc, sql, isNull, asc } from 'drizzle-orm';
+import { eq, and, desc, isNull, asc } from 'drizzle-orm';
 import { getCurrentUserId } from '$lib/server/getUser';
-import { todayStrWIB } from '$lib/server/dateUtils';
+import { todayStrWIB, nowSqlWIB } from '$lib/server/dateUtils';
 
 export async function load({ params, cookies }) {
 	const userId = await getCurrentUserId(cookies);
@@ -60,11 +60,11 @@ export const actions = {
 			.limit(1);
 
 		if (open.length) {
-			await db.update(schema.attendance).set({ checkOut: sql`NOW()`, status: 'present' }).where(eq(schema.attendance.id, open[0].id));
+			await db.update(schema.attendance).set({ checkOut: nowSqlWIB(), status: 'present' }).where(eq(schema.attendance.id, open[0].id));
 			return { success: true, message: 'Check-out berhasil dicatat.' };
 		}
 
-		await db.insert(schema.attendance).values({ employeeId, checkIn: sql`NOW()`, status: 'present' });
+		await db.insert(schema.attendance).values({ employeeId, checkIn: nowSqlWIB(), status: 'present' });
 		return { success: true, message: 'Check-in berhasil dicatat.' };
 	}
 };

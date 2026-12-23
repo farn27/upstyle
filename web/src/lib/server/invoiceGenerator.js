@@ -209,11 +209,14 @@ export function generateInvoiceHTML(opts) {
  * Generate nomor invoice otomatis
  * @param {string} prefix - misal 'INV', 'POS'
  * @param {number} sequence
+ * @param {string} [tanggal] tanggal transaksi (YYYY-MM-DD…)
  */
-export function generateInvoiceNumber(prefix = 'INV', sequence) {
-	const now = new Date();
-	const year = now.getFullYear();
-	const month = String(now.getMonth() + 1).padStart(2, '0');
+export function generateInvoiceNumber(prefix = 'INV', sequence, tanggal = '') {
+	// Tahun & bulan ikut tanggal transaksinya; dulu ikut bulan saat dicetak, jadi nomor berubah kalau dicetak ulang
+	const cocok = /^(\d{4})-(\d{2})/.exec(String(tanggal || ''));
+	const wib = new Date(Date.now() + 7 * 3600_000);
+	const year = cocok ? cocok[1] : wib.getUTCFullYear();
+	const month = cocok ? cocok[2] : String(wib.getUTCMonth() + 1).padStart(2, '0');
 	const seq = String(sequence).padStart(4, '0');
 	return `${prefix}-${year}${month}-${seq}`;
 }

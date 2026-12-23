@@ -38,7 +38,7 @@ export async function GET({ url, cookies, request }) {
 		if (!unitId) return apiError('unitId wajib', 400);
 
 		if (mode === 'detail' || url.searchParams.get('id')) {
-			const id = Number(url.searchParams.get('id'));
+			const id = Number(url.searchParams.get('id')) || 0;
 			const page = await db.query.landingPages.findFirst({
 				where: and(eq(landingPages.unitId, Number(unitId)), eq(landingPages.id, id))
 			});
@@ -135,6 +135,8 @@ export async function POST({ request, cookies }) {
 
 		return apiSuccess({ id: result.insertId, pageSlug, title }, 'Landing page berhasil dibuat');
 	} catch (err) {
+		// dua permintaan bersamaan dengan alamat yang sama
+		if (/** @type {any} */ (err)?.cause?.code === 'ER_DUP_ENTRY') return apiError('Alamat halaman sudah dipakai, coba lagi', 409);
 		log.api.error({ err }, 'POST /api/app/landing-page');
 		return apiError('Gagal membuat landing page', 500);
 	}
@@ -147,7 +149,7 @@ export async function PUT({ request, cookies }) {
 
 	try {
 		const body = await request.json();
-		const id = Number(body?.id);
+		const id = Number(body?.id) || 0;
 		const unitId = Number(body?.unitId);
 
 		if (!id || !unitId) return apiError('id dan unitId wajib', 422);
@@ -202,7 +204,7 @@ export async function DELETE({ url, cookies, request }) {
 	if (!userId) return apiUnauthorized();
 
 	try {
-		const id = Number(url.searchParams.get('id'));
+		const id = Number(url.searchParams.get('id')) || 0;
 		const unitId = Number(url.searchParams.get('unitId'));
 
 		if (!id || !unitId) return apiError('id dan unitId wajib', 400);

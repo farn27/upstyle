@@ -120,3 +120,24 @@ export function formatMonthID(year, month) {
 	               'Juli','Agustus','September','Oktober','November','Desember'];
 	return `${names[month]} ${year}`;
 }
+
+/**
+ * Rentang tanggal laporan dan rentang pembandingnya: [mulai, sebelum) dalam format YYYY-MM-DD.
+ * Minggu dimulai Senin.
+ * @param {'hari_ini' | 'kemarin' | 'minggu_ini' | 'bulan_ini'} periode
+ * @param {string} hariIni YYYY-MM-DD (WIB)
+ */
+export function rentangPeriodeWA(periode, hariIni) {
+	const dasar = new Date(`${hariIni}T00:00:00Z`);
+	/** @param {number} n */
+	const geser = (n) => new Date(dasar.getTime() + n * 86400000).toISOString().slice(0, 10);
+	if (periode === 'hari_ini') return { kini: { mulai: hariIni, sebelum: geser(1) }, lalu: { mulai: geser(-1), sebelum: hariIni } };
+	if (periode === 'kemarin') return { kini: { mulai: geser(-1), sebelum: hariIni }, lalu: { mulai: geser(-2), sebelum: geser(-1) } };
+	if (periode === 'minggu_ini') {
+		const senin = -((dasar.getUTCDay() + 6) % 7);
+		return { kini: { mulai: geser(senin), sebelum: geser(senin + 7) }, lalu: { mulai: geser(senin - 7), sebelum: geser(senin) } };
+	}
+	/** @param {number} n */
+	const awalBulan = (n) => new Date(Date.UTC(dasar.getUTCFullYear(), dasar.getUTCMonth() + n, 1)).toISOString().slice(0, 10);
+	return { kini: { mulai: awalBulan(0), sebelum: awalBulan(1) }, lalu: { mulai: awalBulan(-1), sebelum: awalBulan(0) } };
+}

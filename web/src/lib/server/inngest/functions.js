@@ -2,6 +2,7 @@ import { inngest } from "$lib/server/inngest";
 import { db } from "$lib/server/drizzle";
 import { products } from "$lib/server/schema";
 import { sql } from "drizzle-orm";
+import { todayStrWIB } from "$lib/server/dateUtils";
 
 // Lazy import Redis dan Socket trigger agar tidak memblokir SSR
 const getRedis = () => import("$lib/server/redis").then(m => m.redis).catch(() => null);
@@ -238,7 +239,7 @@ export const expireOldVouchers = inngest.createFunction(
         const expired = await step.run("deactivate-expired-vouchers", async () => {
             const [result] = await db.execute(
                 sql`UPDATE vouchers SET is_active = 0
-                    WHERE is_active = 1 AND valid_until < CURDATE()`
+                    WHERE is_active = 1 AND valid_until < ${todayStrWIB()}`
             );
             return result?.affectedRows || 0;
         });

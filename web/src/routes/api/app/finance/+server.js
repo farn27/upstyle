@@ -45,7 +45,7 @@ export async function GET({ url, cookies, request }) {
         const unit = await db.query.unitBisnis.findFirst({
             where: eq(unitBisnis.id, Number(unitId))
         });
-        const modalAwal = Number(unit?.modalAwal || 10000000.0);
+        const modalAwal = Number(unit?.modalAwal || 0);
 
         // Rentang tanggal opsional (YYYY-MM-DD) — sama seperti filter periode di dashboard web
         const mulai = url.searchParams.get('start');
@@ -66,8 +66,8 @@ export async function GET({ url, cookies, request }) {
         if (abcId > 0) filterTrx = and(filterTrx, eq(transaksi.abcCategoryId, abcId));
 
         // Halaman transaksi: default 100 terbaru, bisa dimuat bertahap (limit maks 300 + offset)
-        const batas = Math.min(Math.max(Number(url.searchParams.get('limit') || 100), 1), 300);
-        const geser = Math.max(Number(url.searchParams.get('offset') || 0), 0);
+        const batas = Math.min(Math.max(Math.trunc(Number(url.searchParams.get('limit'))) || 100, 1), 300);
+        const geser = Math.min(Math.max(Math.trunc(Number(url.searchParams.get('offset'))) || 0, 0), 10_000_000);
         const urut = url.searchParams.get('urut') || 'terbaru';
         const urutan = urut === 'terlama' ? [asc(transaksi.tanggal), asc(transaksi.id)]
             : urut === 'nominal_desc' ? [desc(transaksi.nominal), desc(transaksi.id)]

@@ -1,5 +1,6 @@
 import { db } from '$lib/server/drizzle';
 import { posOrders, posCustomers, posOrderItems } from '$lib/server/schema';
+import { tanggalWIBPlusHari } from '$lib/server/dateUtils';
 import { eq, and, sql, inArray, desc, asc } from 'drizzle-orm';
 import { error } from '@sveltejs/kit';
 import { resolvePosUnitAccess } from '$lib/server/posAuth';
@@ -89,7 +90,7 @@ export async function load({ params, cookies, locals }) {
             jumlah: sql`COUNT(*)`
         })
         .from(posOrders)
-        .where(and(eq(posOrders.unitId, unitId), eq(posOrders.status, 'PAID'), sql`${posOrders.createdAt} >= DATE_SUB(CURDATE(), INTERVAL 13 DAY)`))
+        .where(and(eq(posOrders.unitId, unitId), eq(posOrders.status, 'PAID'), sql`${posOrders.createdAt} >= ${tanggalWIBPlusHari(-13)}`))
         .groupBy(sql`DATE(${posOrders.createdAt})`);
 
         const peta = new Map(harianRows.map((r) => [String(r.hari).slice(0, 10), { total: Number(r.total) || 0, jumlah: Number(r.jumlah) || 0 }]));

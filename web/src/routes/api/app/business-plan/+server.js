@@ -23,7 +23,7 @@ export async function GET({ url, cookies, request }) {
   try {
     if (id) {
       const [plan] = await db.select().from(businessPlans)
-        .where(and(eq(businessPlans.id, Number(id)), eq(businessPlans.userId, userId)))
+        .where(and(eq(businessPlans.id, Number(id) || 0), eq(businessPlans.userId, userId)))
         .limit(1);
       if (!plan) return apiError('Plan tidak ditemukan', 404);
       return apiSuccess(plan);
@@ -81,11 +81,11 @@ export async function POST({ request, cookies }) {
       // Update existing plan
       const [existing] = await db.select({ id: businessPlans.id })
         .from(businessPlans)
-        .where(and(eq(businessPlans.id, Number(id)), eq(businessPlans.userId, userId)))
+        .where(and(eq(businessPlans.id, Number(id) || 0), eq(businessPlans.userId, userId)))
         .limit(1);
       if (!existing) return apiError('Plan tidak ditemukan', 404);
 
-      await db.update(businessPlans).set(cleanData).where(eq(businessPlans.id, Number(id)));
+      await db.update(businessPlans).set(cleanData).where(eq(businessPlans.id, Number(id) || 0));
       return apiSuccess({ id: Number(id) }, 'Plan berhasil diperbarui');
     } else {
       // Create new plan
@@ -110,7 +110,7 @@ export async function DELETE({ url, cookies, request }) {
 
   try {
     const [hasil] = await db.delete(businessPlans)
-      .where(and(eq(businessPlans.id, Number(id)), eq(businessPlans.userId, userId)));
+      .where(and(eq(businessPlans.id, Number(id) || 0), eq(businessPlans.userId, userId)));
     if (!hasil?.affectedRows) return apiError('Plan tidak ditemukan', 404);
     return apiSuccess(null, 'Plan berhasil dihapus');
   } catch (err) {

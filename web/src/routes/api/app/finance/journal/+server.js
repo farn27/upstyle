@@ -16,18 +16,19 @@ export async function GET({ url, cookies, request }) {
     if (!unitId) return json({ success: false, message: 'unitId wajib diisi', data: null }, { status: 400 });
 
     try {
-        const tahun = url.searchParams.get('tahun');
-        const bulan = url.searchParams.get('bulan');
+        // bukan angka (mis. "all") = tanpa saringan
+        const tahun = Number(url.searchParams.get('tahun')) || null;
+        const bulan = Number(url.searchParams.get('bulan')) || null;
 
         const conditions = [eq(journalEntries.unitId, Number(unitId))];
 
         if (tahun && bulan) {
-            conditions.push(sql`YEAR(${journalEntries.tanggal}) = ${Number(tahun)}`);
-            conditions.push(sql`MONTH(${journalEntries.tanggal}) = ${Number(bulan)}`);
+            conditions.push(sql`YEAR(${journalEntries.tanggal}) = ${tahun}`);
+            conditions.push(sql`MONTH(${journalEntries.tanggal}) = ${bulan}`);
         } else if (tahun) {
-            conditions.push(sql`YEAR(${journalEntries.tanggal}) = ${Number(tahun)}`);
+            conditions.push(sql`YEAR(${journalEntries.tanggal}) = ${tahun}`);
         } else if (bulan) {
-            conditions.push(sql`MONTH(${journalEntries.tanggal}) = ${Number(bulan)}`);
+            conditions.push(sql`MONTH(${journalEntries.tanggal}) = ${bulan}`);
         }
 
         const entries = await db.select().from(journalEntries)
