@@ -49,6 +49,7 @@
             { label: 'Integrasi', path: `/ecommerce/${slug}/integrasi` },
             { label: 'Landing Page', path: `/ecommerce/${slug}/landing-page` },
             { label: 'Analisis', path: `/ecommerce/${slug}/analisis` },
+            { label: 'Pusat Iklan', path: `/ecommerce/${slug}/iklan` },
         ],
     };
 

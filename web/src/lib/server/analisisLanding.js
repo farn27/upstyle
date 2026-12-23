@@ -225,9 +225,9 @@ export function bacaRentang(q, hariIni = todayStrWIB()) {
 }
 
 /** Pesanan yang terkait, dengan nilai dan status TERKINI dari pesanan aslinya: refund atau batal langsung ikut berubah. */
-const PESANAN = `FROM lp_pesanan p LEFT JOIN ecommerce_orders o ON o.id = p.order_id LEFT JOIN pos_orders s ON s.id = p.pos_order_id WHERE p.unit_id = ? AND p.tanggal BETWEEN ? AND ? AND (p.order_id IS NULL OR o.id IS NOT NULL) AND (p.pos_order_id IS NULL OR s.id IS NOT NULL)`;
-const LUNAS = `(CASE WHEN p.order_id IS NOT NULL THEN o.payment_status = 'PAID' WHEN p.pos_order_id IS NOT NULL THEN s.status = 'PAID' ELSE 1 END)`;
-const NILAI = `(CASE WHEN p.order_id IS NOT NULL THEN o.total_amount WHEN p.pos_order_id IS NOT NULL THEN s.total ELSE p.nominal END)`;
+export const PESANAN = `FROM lp_pesanan p LEFT JOIN ecommerce_orders o ON o.id = p.order_id LEFT JOIN pos_orders s ON s.id = p.pos_order_id WHERE p.unit_id = ? AND p.tanggal BETWEEN ? AND ? AND (p.order_id IS NULL OR o.id IS NOT NULL) AND (p.pos_order_id IS NULL OR s.id IS NOT NULL)`;
+export const LUNAS = `(CASE WHEN p.order_id IS NOT NULL THEN o.payment_status = 'PAID' WHEN p.pos_order_id IS NOT NULL THEN s.status = 'PAID' ELSE 1 END)`;
+export const NILAI = `(CASE WHEN p.order_id IS NOT NULL THEN o.total_amount WHEN p.pos_order_id IS NOT NULL THEN s.total ELSE p.nominal END)`;
 
 /** Bagian biaya yang jatuh di dalam rentang; biaya dibagi rata per hari. @param {any} b @param {string} dari @param {string} sampai */
 export function biayaDalam(b, dari, sampai) {

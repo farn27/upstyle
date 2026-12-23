@@ -7,9 +7,10 @@ export const bagi = (a, b) => (b > 0 ? a / b : null);
 export const perubahan = (kini, lalu) => (lalu > 0 ? Math.round(((kini - lalu) / lalu) * 100) : null);
 
 export const angka = (/** @type {number | null | undefined} */ n, d = 0) => (n == null ? '–' : n.toLocaleString('id-ID', { maximumFractionDigits: d }));
-export const rupiah = (/** @type {number | null | undefined} */ n) => (n == null ? '–' : `Rp\u00a0${Math.round(n).toLocaleString('id-ID')}`);
+export const rupiah = (/** @type {number | null | undefined} */ n) => (n == null ? '–' : `${Math.round(n) < 0 ? '-' : ''}Rp\u00a0${Math.abs(Math.round(n)).toLocaleString('id-ID')}`);
 /** "Rp 1,25 jt" untuk kotak ringkasan dan sumbu. @param {number} n @param {boolean} [rp] */
 export function ringkasAngka(n, rp = false) {
+	if (n < 0) return `-${ringkasAngka(-n, rp)}`;
 	const s = n >= 1e9 ? `${angka(n / 1e9, 2)} M` : n >= 1e6 ? `${angka(n / 1e6, 2)} jt` : n >= 1e4 ? `${angka(n / 1e3, 1)} rb` : angka(Math.round(n));
 	return rp ? `Rp ${s}` : s;
 }

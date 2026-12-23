@@ -25,6 +25,16 @@ export function batasAsistenHalaman(role) {
 }
 
 /**
+ * Jatah foto dan video AI di Studio Iklan per bulan. Tiap pembuatan dibayar ke penyedia AI, jadi angkanya sengaja kecil.
+ * @param {string | null | undefined} role
+ */
+export function batasMediaAI(role) {
+	const r = String(role || 'free').toLowerCase();
+	if (r === 'enterprise') return { foto: 100, video: 10 };
+	return r === 'pro' ? { foto: 30, video: 3 } : { foto: 3, video: 0 };
+}
+
+/**
  * Estimasi storage dari jumlah record (GB).
  * @param {{ products?: number, employees?: number, transactions?: number }} counts
  */
