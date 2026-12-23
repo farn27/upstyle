@@ -35,7 +35,7 @@ class AlurTest(private val nama: String) {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
         fun data(): List<Array<Any>> {
-            val semua = listOf("pos-keranjang", "pos-bayar", "pos-varian", "pos-offline", "produk-tambah", "shift-tutup", "entri-transaksi", "pengaturan-tema")
+            val semua = listOf("pos-keranjang", "pos-bayar", "pos-varian", "pos-offline", "produk-tambah", "shift-tutup", "entri-transaksi", "pengaturan-tema", "bantuan-faq")
             val pilih = System.getenv("HP_ALUR")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.takeIf { it.isNotEmpty() }
             return semua.filter { pilih == null || it in pilih }.map { arrayOf<Any>(it) }
         }
@@ -76,6 +76,13 @@ class AlurTest(private val nama: String) {
         tunggu(1500)
 
         when (nama) {
+            "bantuan-faq" -> {
+                vm.navigate(Screen.HelpCenter); tunggu(3000)
+                ketuk("FAQ"); foto()
+                rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("retur penjualan"); tunggu(1000)
+                ketuk("Bagaimana melakukan retur penjualan?"); foto("-cari")
+                rule.onAllNodesWithText("Retur Transaksi", substring = true).onFirst().assertExists()
+            }
             "pos-keranjang" -> {
                 vm.navigate(Screen.Pos); tunggu(4000)
                 ketuk("Roti Bakar Keju"); ketuk("Roti Bakar Keju"); ketuk("Mie Goreng Spesial")

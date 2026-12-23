@@ -93,7 +93,14 @@ private fun TabPanduan(daftar: List<BantuanPanduan>) {
 private fun TabFaq(k: BantuanKonten) {
     var cari by remember { mutableStateOf("") }
     var kat by remember { mutableStateOf("") }
-    val tampil = k.items.filter { (kat.isBlank() || it.category == kat) && (cari.isBlank() || it.q.contains(cari, true) || it.a.contains(cari, true)) }
+    // sama dengan web: semua kata harus ada, yang cocok di pertanyaan tampil lebih dulu
+    val tampil = remember(k, cari, kat) {
+        val kata = cari.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        k.items.filter { f ->
+            val isi = "${f.q} ${f.a} ${k.kategori.firstOrNull { it.id == f.category }?.label.orEmpty()}"
+            (kat.isBlank() || f.category == kat) && kata.all { isi.contains(it, ignoreCase = true) }
+        }.sortedByDescending { f -> kata.count { f.q.contains(it, ignoreCase = true) } }
+    }
     Column(Modifier.fillMaxSize()) {
         BizSearchField(cari, { cari = it }, "Cari pertanyaan…", Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
