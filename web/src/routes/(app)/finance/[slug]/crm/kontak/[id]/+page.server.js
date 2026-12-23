@@ -1,6 +1,6 @@
 import { db } from '$lib/server/drizzle';
 import { crmContacts, crmActivities, unitBisnis } from '$lib/server/schema';
-import { eq, and } from 'drizzle-orm';
+import { eq, and, desc } from 'drizzle-orm';
 import { getCurrentUserId } from '$lib/server/getUser';
 
 export async function load({ cookies, params }) {
@@ -24,7 +24,7 @@ export async function load({ cookies, params }) {
 
   const aktivitas = await db.query.crmActivities.findMany({
     where: (table) => and(eq(table.kontakId, id), eq(table.unitId, unit.id)),
-    orderBy: [{ column: crmActivities.tanggal, order: 'desc' }],
+    orderBy: [desc(crmActivities.tanggal)],
     limit: 50,
   });
 

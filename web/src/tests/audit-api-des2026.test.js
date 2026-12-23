@@ -81,6 +81,18 @@ describe.skipIf(!TEST_DB)('audit API — database sungguhan', () => {
 		expect((await crm.DELETE(/** @type {any} */ ({ url: url('dealId=999999999'), cookies, request: new Request('http://x/') }))).status).toBe(404);
 	});
 
+	it('halaman detail kontak CRM terbuka dan aktivitas terbaru di atas (dulu selalu galat)', async () => {
+		const [k] = await db.insert(s.crmContacts).values({ ownerId: ids.user, unitId: ids.unit, nama: 'Kontak Audit' });
+		for (const [isi, tanggal] of [['lama', '2026-01-01 08:00:00'], ['baru', '2026-02-01 08:00:00']]) {
+			await db.insert(s.crmActivities).values({ unitId: ids.unit, kontakId: k.insertId, ownerId: ids.user, tipe: 'WA', catatan: isi, tanggal });
+		}
+		const [unit] = await db.select({ slug: s.unitBisnis.slug }).from(s.unitBisnis).where(eq(s.unitBisnis.id, ids.unit));
+		const { load } = await import('../routes/(app)/finance/[slug]/crm/kontak/[id]/+page.server.js');
+		const d = /** @type {any} */ (await load(/** @type {any} */ ({ cookies, params: { slug: unit.slug, id: String(k.insertId) } })));
+		expect(d.kontak.nama).toBe('Kontak Audit');
+		expect(d.aktivitas.map((/** @type {any} */ a) => String(a.tanggal).slice(0, 10))).toEqual(['2026-02-01', '2026-01-01']);
+	});
+
 	it('webhook bayar: paket aktif & cache peran dihapus; galat database → 500 supaya dikirim ulang', async () => {
 		const { POST } = await import('../routes/api/payment/webhook/+server.js');
 		const kirim = () => {

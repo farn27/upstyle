@@ -26,6 +26,23 @@
     import { onMount } from 'svelte';
     import { FAQS as faqs, PANDUAN as guides, TROUBLESHOOT as wizardDiagnostics } from '$lib/bantuanKonten.js';
 
+    // Tiket dukungan ke tim Bizgrow (dulu tombolnya menuju halaman yang tidak ada)
+    let tiket = { title: '', description: '' };
+    let kirimJalan = false;
+    async function kirimTiket() {
+        kirimJalan = true;
+        let pesan = 'Tiket belum terkirim, coba lagi';
+        try {
+            const r = await fetch('/api/app/help', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'ticket', ...tiket, screenContext: 'web/help' }) });
+            const j = await r.json();
+            pesan = j.message || pesan;
+            if (j.success) tiket = { title: '', description: '' };
+        } catch { /* pesan bawaan */ }
+        kirimJalan = false;
+        toastPesan.set(pesan);
+        setTimeout(() => toastPesan.set(''), 4000);
+    }
+
     let searchVal = '';
     let selectedTab = 'guide'; // guide, faq, shortcut, wizard, status, rating
 
@@ -597,15 +614,19 @@
                         <LifeBuoy class="w-6 h-6 text-indigo-200" />
                     </div>
                     <h3 class="text-base font-black uppercase tracking-tight leading-none">Hubungi Dukungan CS</h3>
-                    <p class="text-xs text-indigo-150 leading-relaxed font-medium">Jika Anda menemukan kendala kritis atau bug sistem, silakan buat tiket dukungan langsung melalui modul Layanan Pelanggan.</p>
+                    <p class="text-xs text-indigo-150 leading-relaxed font-medium">Jika Anda menemukan kendala kritis atau bug sistem, kirim tiket ke tim Bizgrow lewat form ini.</p>
                     
-                    <a 
-                        href="/customer-service"
-                        class="flex items-center justify-between px-4 py-3 bg-white hover:bg-slate-50 text-indigo-700 rounded-2xl text-xs font-black uppercase tracking-wider shadow-sm transition-all"
-                    >
-                        Buat Tiket Baru
-                        <ArrowRight class="w-4 h-4" />
-                    </a>
+                    <form on:submit|preventDefault={kirimTiket} class="space-y-2">
+                        <input bind:value={tiket.title} maxlength="150" required placeholder="Judul kendala" aria-label="Judul kendala"
+                            class="w-full px-3 py-2.5 rounded-xl bg-white text-slate-800 text-xs font-medium border-0" />
+                        <textarea bind:value={tiket.description} maxlength="4000" required rows="3" placeholder="Ceritakan kendalanya" aria-label="Isi kendala"
+                            class="w-full px-3 py-2.5 rounded-xl bg-white text-slate-800 text-xs font-medium border-0"></textarea>
+                        <button disabled={kirimJalan}
+                            class="w-full flex items-center justify-between px-4 py-3 bg-white hover:bg-slate-50 text-indigo-700 rounded-2xl text-xs font-black uppercase tracking-wider shadow-sm transition-all disabled:opacity-60">
+                            {kirimJalan ? 'Mengirim…' : 'Kirim Tiket'}
+                            <ArrowRight class="w-4 h-4" />
+                        </button>
+                    </form>
                 </div>
             </div>
 

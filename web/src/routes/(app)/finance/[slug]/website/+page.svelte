@@ -8,16 +8,20 @@
     $: settings = data.settings ?? {};
     $: unit = data.unit;
 
-    let selectedTheme = settings?.theme || 'modern';
-    let selectedColor = settings.colorPrimary || '#6366F1';
-    let domainSlug = settings.domainSlug || '';
-    let heroTitle = settings.heroTitle || '';
-    let heroSubtitle = settings.heroSubtitle || '';
-    let aboutUs = settings.aboutUs || '';
-    let contactPhone = settings.contactPhone || '';
-    let contactEmail = settings.contactEmail || '';
-    let contactAddress = settings.contactAddress || '';
-    let isPublished = settings.isPublished ?? true;
+    // Nilai awal form dibaca langsung dari data: `$:` baru jalan setelah skrip ini, jadi `settings` masih kosong di sini
+    // (dulu halaman ini selalu galat 500)
+    /** @type {any} */
+    const awal = data.settings ?? {};
+    let selectedTheme = awal.theme || 'modern';
+    let selectedColor = awal.colorPrimary || '#6366F1';
+    let domainSlug = awal.domainSlug || '';
+    let heroTitle = awal.heroTitle || '';
+    let heroSubtitle = awal.heroSubtitle || '';
+    let aboutUs = awal.aboutUs || '';
+    let contactPhone = awal.contactPhone || '';
+    let contactEmail = awal.contactEmail || '';
+    let contactAddress = awal.contactAddress || '';
+    let isPublished = awal.isPublished ?? true;
 
     const colorPresets = [
         { name: 'Indigo', hex: '#6366F1' },

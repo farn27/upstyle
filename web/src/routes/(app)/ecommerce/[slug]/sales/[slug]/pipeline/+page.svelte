@@ -6,10 +6,13 @@
     export let form;
     // reaktif: ikut diperbarui setelah simpan/hapus (dulu salinan sekali → data basi)
     $: ({ unit, contacts, stages } = data);
+    $: slug = unit?.slug || '';
 
     const fmt = v => new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',minimumFractionDigits:0}).format(Number(v)||0);
 
+    // ikut data terbaru setelah deal disimpan (geser kartu tetap langsung terlihat karena grouped diganti di drop())
     let grouped = { ...data.grouped };
+    $: grouped = { ...data.grouped };
     let showModal = false;
     let dragDealId = null;
     let dragFromStage = null;
