@@ -23,7 +23,9 @@ describe.skipIf(!TEST_DB)('laporan WA', () => {
 		ids.user = u.insertId;
 		const [unit] = await db.insert(s.unitBisnis).values({ userId: ids.user, namaUnit: 'WA', slug: `wa-${t}`, modalAwal: '0' });
 		ids.unit = unit.insertId;
-		await db.insert(s.posOrders).values({ unitId: ids.unit, orderNumber: `WA-${t}`, createdBy: ids.user, subtotal: '10000', total: '10000', status: 'PAID' });
+		// Waktu ditulis WIB seperti posCheckout.js; bawaan database bisa UTC sehingga tes gagal pukul 00.00–07.00 WIB
+		const { nowSqlWIB } = await import('../lib/server/dateUtils.js');
+		await db.insert(s.posOrders).values({ unitId: ids.unit, orderNumber: `WA-${t}`, createdBy: ids.user, subtotal: '10000', total: '10000', status: 'PAID', createdAt: nowSqlWIB() });
 	});
 	afterAll(async () => {
 		if (ids.unit) await db.delete(s.unitBisnis).where(eq(s.unitBisnis.id, ids.unit));
