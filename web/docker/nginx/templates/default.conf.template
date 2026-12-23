@@ -1,0 +1,70 @@
+# ${DOMAIN} diisi dari .env saat container menyala
+
+server {
+    listen 80 default_server;
+    server_name _;
+
+    location /.well-known/acme-challenge/ { root /var/www/certbot; }
+    location = /nginx-sehat { access_log off; return 200 "ok\n"; }
+    location / { return 301 https://${DOMAIN}$request_uri; }
+}
+
+# Alamat lain (IP langsung, domain orang yang diarahkan ke sini): tolak
+server {
+    listen 443 ssl default_server;
+    server_name _;
+    ssl_reject_handshake on;
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name ${DOMAIN};
+
+    ssl_certificate     /etc/nginx/ssl/fullchain.pem;
+    ssl_certificate_key /etc/nginx/ssl/privkey.pem;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+    ssl_ciphers         ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305;
+    ssl_prefer_server_ciphers off;
+    ssl_session_cache   shared:SSL:10m;
+    ssl_session_timeout 1d;
+    ssl_session_tickets off;
+
+    # Header keamanan dipasang aplikasi (src/hooks.server.js). Jangan ditambah di sini: header ganda digabung browser
+    # dan yang paling ketat menang, misalnya mikrofon untuk perintah suara jadi mati.
+
+    include /etc/nginx/proxy_params.conf;
+
+    location /socket.io/ {
+        proxy_pass http://socket_io;
+        proxy_read_timeout 1d;
+        proxy_send_timeout 1d;
+        proxy_buffering off;
+    }
+
+    location ~ ^/(auth|api/auth)/(login|register|forgot-password) {
+        limit_req zone=login burst=40 nodelay;
+        proxy_pass http://app;
+    }
+
+    location /api/webhook-wa {
+        limit_req zone=webhook burst=50 nodelay;
+        proxy_pass http://app;
+    }
+
+    location /api/ {
+        limit_req zone=api burst=300 nodelay;
+        proxy_pass http://app;
+    }
+
+    # Foto yang disimpan di VPS (kalau R2/Supabase tidak diatur). Yang tidak ada di sini diteruskan ke aplikasi.
+    location /uploads/ {
+        root /srv;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Cache-Control "public, max-age=2592000";
+        try_files $uri @app;
+    }
+
+    location / { proxy_pass http://app; }
+    location @app { proxy_pass http://app; }
+}

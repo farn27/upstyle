@@ -4,8 +4,8 @@ character-set-server    = utf8mb4
 collation-server        = utf8mb4_unicode_ci
 
 # ─── InnoDB Performance ───────────────────────────────────────────────────────
-innodb_buffer_pool_size     = 512M   # Set 50-70% of available RAM
-innodb_buffer_pool_instances = 2
+innodb_buffer_pool_size     = 256M   # server khusus database: naikkan sampai 50-70% RAM
+innodb_buffer_pool_instances = 1
 innodb_log_file_size        = 128M
 innodb_log_buffer_size      = 16M
 innodb_flush_log_at_trx_commit = 1   # ACID compliance

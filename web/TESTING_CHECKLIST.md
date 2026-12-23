@@ -18,7 +18,7 @@
 
 ### **3. Realtime Layer (Socket.io)**
 - ✅ Socket.io server running (port 13337)
-- ✅ HTTP API for server-to-client (port 13338)
+- ✅ HTTP API for server-to-client (port 13337)
 - ✅ Hybrid approach (Socket.io + polling)
 - ⚠️ **Need to test**: Connection stability, event delivery, fallback mechanism
 
@@ -253,7 +253,7 @@ CREATE INDEX idx_employees_unit ON employees(unit_id);
 ### **3. Test Socket.io Connection**
 Open browser console and run:
 ```javascript
-fetch('http://localhost:13338/health').then(r => r.json()).then(console.log);
+fetch('http://localhost:13337/health').then(r => r.json()).then(console.log);
 ```
 
 ### **4. Monitor Redis Usage**

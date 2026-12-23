@@ -14,6 +14,10 @@ import { slugUnitDariPath, pemilikUnitDariSlug, putuskanAksesUnit } from '$lib/s
 import { tandaiBerubah } from '$lib/server/cacheVersi';
 import { konteksPermintaan, catatLog } from '$lib/server/telemetri';
 
+// Server Node (Docker): setelah semua permintaan selesai dilayani, langsung keluar. Tanpa ini sambungan database
+// menahan proses, dan setiap pembaruan versi membuat web mati ±10 detik. Di Vercel event ini tidak pernah ada.
+process.once('sveltekit:shutdown', () => process.exit(0));
+
 const PROTECTED_PATHS = [
 	'/finance',
 	'/sales',

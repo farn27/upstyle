@@ -65,6 +65,8 @@ docker/
 ../multi_platform/
 ../desktop/
 
+socket-server/node_modules/
+
 # Docs
 *.md
 !README.md
