@@ -1,4 +1,4 @@
-import { domainSlugUnik } from '$lib/server/unitBaru';
+import { domainSlugUnik, slugDasar } from '$lib/server/unitBaru';
 import { error, fail } from '@sveltejs/kit';
 import { db } from '$lib/server/drizzle';
 import { websiteSettings, unitBisnis } from '$lib/server/schema';
@@ -60,7 +60,8 @@ export const actions = {
         if (!unit) return fail(404, { message: 'Unit tidak ditemukan' });
 
         const formData = await request.formData();
-        const domainSlug = formData.get('domainSlug')?.toString().trim();
+        // alamat /w/<slug> harus rapi (huruf kecil, tanpa spasi), sama dengan API aplikasi
+        const domainSlug = slugDasar(formData.get('domainSlug')?.toString() || '').slice(0, 100);
         const theme = formData.get('theme')?.toString();
         const colorPrimary = formData.get('colorPrimary')?.toString();
         const heroTitle = formData.get('heroTitle')?.toString();

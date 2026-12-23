@@ -1,5 +1,6 @@
 <script>
     import { enhance } from '$app/forms';
+    import { page } from '$app/stores';
     import { toastPesan } from '$lib/notifStore';
 
     export let data;
@@ -36,7 +37,7 @@
     // Toast alert on action results
     $: if (form) {
         if (form.success) {
-            toastPesan.set(form.message || 'Berhasil menyimpan setelan lurd!');
+            toastPesan.set(form.message || 'Pengaturan tersimpan');
             setTimeout(() => toastPesan.set(''), 3000);
         } else if (form.message) {
             toastPesan.set('⚠️ ' + form.message);
@@ -66,46 +67,6 @@
         </div>
     </div>
 
-    <!-- Analytics Dashboard Cards -->
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-8">
-        <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm flex items-center justify-between">
-            <div>
-                <span class="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest">Kunjungan Unik</span>
-                <p class="text-2xl font-black text-slate-900 dark:text-white mt-1">1,240 <span class="text-xs text-emerald-500 font-bold">+12%</span></p>
-            </div>
-            <div class="p-3 bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 rounded-xl">
-                <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                </svg>
-            </div>
-        </div>
-
-        <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm flex items-center justify-between">
-            <div>
-                <span class="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest">Produk Dilihat</span>
-                <p class="text-2xl font-black text-slate-900 dark:text-white mt-1">4,580 <span class="text-xs text-emerald-500 font-bold">+8%</span></p>
-            </div>
-            <div class="p-3 bg-rose-50 dark:bg-rose-950 text-rose-600 dark:text-rose-400 rounded-xl">
-                <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
-                </svg>
-            </div>
-        </div>
-
-        <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm flex items-center justify-between">
-            <div>
-                <span class="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest">Klik WhatsApp</span>
-                <p class="text-2xl font-black text-slate-900 dark:text-white mt-1">342 <span class="text-xs text-emerald-500 font-bold">+24%</span></p>
-            </div>
-            <div class="p-3 bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 rounded-xl">
-                <svg class="w-6 h-6 fill-current" viewBox="0 0 24 24">
-                    <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946C.06 5.348 5.397.01 12.008.01c3.202.001 6.212 1.246 8.477 3.514 2.266 2.268 3.507 5.28 3.505 8.484-.004 6.657-5.34 11.997-11.953 11.997-2.005-.001-3.973-.502-5.724-1.455L0 24zm6.59-4.846c1.6.95 3.188 1.449 4.825 1.451 5.436 0 9.86-4.37 9.864-9.799.002-2.63-1.023-5.101-2.885-6.968C16.64 1.97 14.168 1.94 11.535 1.94c-5.442 0-9.868 4.374-9.872 9.803-.001 1.73.46 3.418 1.336 4.908l-.997 3.639 3.755-.984zm13.125-6.732c-.328-.164-1.945-.96-2.245-1.07-.3-.109-.519-.164-.737.164-.219.329-.848 1.07-.1.329 1.15.547 2.062.902 2.825.164.763.164 1.63-.437 1.849-.765.219-.327.219-.607.109-.771-.109-.164-.437-.328-.765-.492zm-7.625-3.238c-.219-.328-.437-.656-.656-.984a.42.42 0 00-.317-.184c-.164 0-.328.164-.328.328 0 .164 1.64 2.625 2.187 3.44.11.164.219.273.328.328.219.109.437 0 .656-.219.656-.656 1.968-2.625 2.515-3.44.11-.164.11-.328 0-.492-.109-.164-.328-.328-.547-.328a.42.42 0 00-.317.184c-.219.328-.437.656-.656.984z"/>
-                </svg>
-            </div>
-        </div>
-    </div>
-
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         <!-- LEFT: Settings Form -->
         <div class="lg:col-span-7 bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm">
@@ -125,7 +86,7 @@
             >
                 <!-- Domain Slug -->
                 <div>
-                    <label for="domainSlug" class="block font-bold text-slate-600 dark:text-slate-300 mb-1.5">Subdomain Toko lurd</label>
+                    <label for="domainSlug" class="block font-bold text-slate-600 dark:text-slate-300 mb-1.5">Alamat Toko</label>
                     <div class="flex">
                         <span class="inline-flex items-center px-3 rounded-l-xl border border-r-0 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs text-slate-400 font-mono">/w/</span>
                         <input 
@@ -138,7 +99,7 @@
                             required
                         />
                     </div>
-                    <p class="text-[10px] text-slate-400 dark:text-slate-500 mt-1">Akan diakses publik melalui: <code>http://localhost:5173/w/{domainSlug || '[slug]'}</code></p>
+                    <p class="text-[10px] text-slate-400 dark:text-slate-500 mt-1">Akan diakses publik melalui: <code>{$page.url.origin}/w/{domainSlug || '[slug]'}</code></p>
                 </div>
 
                 <!-- Theme & Color Primary -->
@@ -169,7 +130,6 @@
                                     style="background-color: {preset.hex}; border-color: {selectedColor === preset.hex ? '#1e293b' : 'transparent'}"
                                     title={preset.name}
                                 ></button>
-                            {img => img}
                             {/each}
                             <!-- Custom Color Picker Circle -->
                             <input 
@@ -191,7 +151,7 @@
                             name="heroTitle" 
                             bind:value={heroTitle}
                             class="w-full px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 dark:bg-slate-900 dark:text-white transition-all"
-                            placeholder="Selamat Datang lurd!"
+                            placeholder="Selamat datang di toko kami"
                             required
                         />
                     </div>
