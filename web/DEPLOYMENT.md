@@ -1,317 +1,96 @@
-# Bizgrow — Deployment Guide
+# Menjalankan Bizgrow di VPS
 
-Panduan lengkap deploy Bizgrow ke production menggunakan Docker.
+Web, API, dan realtime berjalan di Docker. **Database tidak ikut dibuat**: aplikasi memakai MySQL yang sudah ada.
 
----
+```
+Internet ──► Nginx :80/:443 ──┬──► app :3000      web + API (juga untuk aplikasi HP)
+                              └──► socket :13337  realtime
+             sertifikat                           HTTPS, dibuat dan diperpanjang sendiri
 
-## Prasyarat
-
-- VPS Linux (Ubuntu 22.04 / Debian 12 recommended) — min 2 vCPU, 4 GB RAM
-- Docker + Docker Compose v2
-- Domain + SSL certificate (Let's Encrypt)
-- MySQL 8+ atau layanan cloud (PlanetScale / TiDB Cloud / Railway)
-- Upstash Redis account (free tier cukup)
-
----
-
-## Quick Start (VPS)
-
-### 1. Install Docker di VPS
-
-```bash
-# Update system
-sudo apt update && sudo apt upgrade -y
-
-# Install Docker
-curl -fsSL https://get.docker.com | sh
-sudo usermod -aG docker $USER
-newgrp docker
-
-# Verify
-docker --version
-docker compose version
+app ──► MySQL yang sudah ada (di VPS yang sama)
+    ──► Redis Upstash
 ```
 
-### 2. Clone project ke VPS
+## Sebelum mulai
+
+- Backup database sudah terpasang dan salinannya ada di luar VPS: [scripts/backup/README.md](scripts/backup/README.md).
+- Domain (atau subdomain) yang DNS-nya mengarah ke IP VPS.
+- Port 80 dan 443 kosong. Periksa dengan `sudo ss -ltnp '( sport = :80 or sport = :443 )'`. Kalau sudah dipakai web lain, bereskan dulu.
+- RAM 4 GB. Saat jalan hanya butuh beberapa ratus MB, tetapi proses build perlu banyak. Kalau RAM-nya 2 GB, tambahkan swap 4 GB.
+- Docker Compose versi 2.23 ke atas (`docker compose version`). Pasang dengan `curl -fsSL https://get.docker.com | sh`.
+
+## Pasang
 
 ```bash
-sudo mkdir -p /opt/bizgrow
-sudo chown $USER:$USER /opt/bizgrow
-cd /opt/bizgrow
-git clone https://github.com/YOUR_ORG/bizgrow.git .
-cd web
-```
+sudo mkdir -p /opt/bizgrow && sudo chown $USER /opt/bizgrow
+git clone https://github.com/farn27/upstyle.git /opt/bizgrow
+cd /opt/bizgrow/web
 
-### 3. Setup environment
+cp docker/env.contoh .env && chmod 600 .env
+nano .env        # isi; ambil nilainya dari Vercel → Settings → Environment Variables
 
-```bash
-cp .env.example .env
-nano .env   # Isi semua variabel yang wajib
-```
-
-Variabel **wajib** di production:
-```env
-ORIGIN=https://app.bizgrow.id
-DATABASE_URL=mysql://user:pass@mysql:3306/finance_engine_db
-AUTH_SECRET=<random 32 char>
-UPSTASH_REDIS_REST_URL=https://...
-UPSTASH_REDIS_REST_TOKEN=...
-GROQ_API_KEY=gsk_...
-CSRF_SECRET=<random 32 char>
-ENCRYPTION_KEY=<random 64 char hex>
-SOCKET_API_KEY=<random 32 char>
-```
-
-### 4. Setup SSL certificate
-
-```bash
-# Install certbot
-sudo apt install certbot -y
-
-# Generate certificate (ganti dengan domain kamu)
-sudo certbot certonly --standalone -d app.bizgrow.id
-
-# Copy ke docker/nginx/ssl/
-sudo cp /etc/letsencrypt/live/app.bizgrow.id/fullchain.pem docker/nginx/ssl/
-sudo cp /etc/letsencrypt/live/app.bizgrow.id/privkey.pem docker/nginx/ssl/
-
-# Auto-renew (cron)
-echo "0 12 * * * certbot renew --quiet && docker exec bizgrow_nginx nginx -s reload" | sudo crontab -
-```
-
-### 5. Update nginx domain
-
-```bash
-# Edit docker/nginx/nginx.conf
-# Ganti: server_name bizgrow.id app.bizgrow.id;
-# Dengan domain kamu
-```
-
-### 6. Start semua services
-
-```bash
-# Build dan start
 make prod
-
-# Atau manual:
-docker compose up -d --build
-
-# Check status
-make health
 ```
 
-### 7. Jalankan database migration
+`make prod` membangun image, memeriksa `.env`, database, dan Redis, lalu menyalakan semuanya. Kalau pemeriksaannya gagal, tidak ada yang dinyalakan. Untuk memeriksa saja: `make cek`.
+
+Yang paling penting di `.env`:
+
+- **`ENCRYPTION_KEY` dan `AUTH_SECRET` harus sama persis dengan Vercel.** Kalau berbeda, data yang sudah dienkripsi tidak bisa dibaca.
+- **`DATABASE_URL` memakai `host.docker.internal`**, bukan `localhost`, untuk MySQL di VPS yang sama.
+- `EMAIL_SERTIFIKAT` diisi supaya HTTPS resmi terbit otomatis, biasanya dalam satu-dua menit. Prosesnya terlihat di `make logs-sertifikat`.
+
+## Pindah dari Vercel tanpa mati
+
+Vercel dan VPS boleh jalan bersamaan, karena keduanya memakai database yang sama.
+
+1. Jalankan di VPS memakai domain baru. Vercel dibiarkan.
+2. Coba di domain baru: login, tambah transaksi, unggah foto, pesanan kasir.
+3. Tambahkan domain baru di layanan luar:
+
+   | Layanan | Yang diisi |
+   | --- | --- |
+   | Google Cloud Console (login Google) | Redirect URI `https://DOMAIN/auth/callback/google` |
+   | Midtrans | Notification URL `https://DOMAIN/api/payment/webhook` |
+   | Inngest | App URL `https://DOMAIN/api/inngest` |
+   | Webhook WhatsApp | `https://DOMAIN/api/webhook-wa` |
+
+4. Ganti alamat server di aplikasi Android dan desktop, lalu rilis versi baru.
+5. Matikan Vercel hanya setelah tidak ada lagi aplikasi lama yang memanggil alamat lamanya.
+
+## Sehari-hari
+
+| Perintah | Guna |
+| --- | --- |
+| `make update` | Ambil versi terbaru dan nyalakan |
+| `make mundur` | Kembali ke versi sebelumnya kalau yang baru bermasalah |
+| `make health` | Status |
+| `make logs-app` | Catatan aplikasi (juga `logs-nginx`, `logs-socket`, `logs-sertifikat`) |
+| `make stop` | Matikan. Data tidak hilang |
+
+`make mundur` hanya mengembalikan aplikasi, bukan database. Perubahan tabel tidak dijalankan otomatis; backup dulu sebelum mengubahnya (`make db-backup`). Image lama menumpuk pelan-pelan; `docker image ls` menampilkannya.
+
+## VPS baru dengan database kosong
+
+Isi `MYSQL_ROOT_PASSWORD` dan `MYSQL_PASSWORD` di `.env`, pakai `DATABASE_URL=mysql://bizgrow:PASSWORD@mysql:3306/finance_engine_db`, lalu:
 
 ```bash
-# Pertama kali — push schema ke MySQL
-make migrate
-
-# Jika butuh migration business_plans
-make migrate-bp
+docker compose --profile mysql up -d mysql
 ```
 
----
+Setelah itu pulihkan backup ke dalamnya, baru `make prod`. Database kosong tidak bisa dipakai langsung karena belum ada tabelnya.
 
-## Arsitektur Deployment
+## Kalau bermasalah
 
-```
-Internet
-    │
-    ▼
-[Nginx :80/:443]  ← SSL termination, rate limiting
-    │
-    ├──► [SvelteKit App :3000]  ← Web + API
-    │
-    └──► [Socket.io Server :13337/:13338]  ← Realtime events
-         
-[MySQL :3306]  ← Database (internal network only)
-[Upstash Redis]  ← Session, cache, rate limit (external)
-```
+- **"MySQL tidak menerima sambungan"**: MySQL hanya mendengar `127.0.0.1`. Di `/etc/mysql/mysql.conf.d/mysqld.cnf`, `bind-address` harus mencakup alamat Docker.
+- **"tidak dijawab. Kemungkinan tertahan firewall"**: izinkan jaringan Docker: `sudo ufw allow from 172.20.0.0/16 to any port 3306 proto tcp`
+- **"user itu tidak boleh masuk dari container"**: user MySQL dibatasi ke `localhost`. Buat user untuk `'172.20.%'`.
+- **Browser memperingatkan sertifikat**: lihat `make logs-sertifikat`. Biasanya DNS belum mengarah ke VPS atau port 80 tertutup.
+- **502**: app sedang dinyalakan ulang atau mati. Lihat `make logs-app`.
+- **Memakai Cloudflare (awan oranye)**: semua pengunjung terlihat dari alamat Cloudflare, sehingga batas permintaan terbagi bersama. Pakai mode "DNS only".
 
----
+## Keamanan
 
-## Commands
-
-```bash
-# Start production
-make prod
-
-# Start development (dengan hot reload)
-make dev
-
-# Stop semua
-make stop
-
-# Lihat logs
-make logs
-make logs-app
-make logs-socket
-
-# Masuk ke container
-make shell
-
-# Database
-make migrate
-make db-backup
-
-# Health check
-make health
-
-# Cleanup (hati-hati! menghapus semua data)
-make clean
-```
-
----
-
-## Auto Deploy (CI/CD)
-
-Setiap push ke branch `main` akan otomatis:
-1. Run lint + type check
-2. Build Docker images
-3. Push ke GitHub Container Registry
-4. SSH ke VPS dan rolling update
-
-### Setup GitHub Secrets
-
-Di GitHub repo → Settings → Secrets and variables → Actions:
-
-| Secret | Value |
-|---|---|
-| `SSH_HOST` | IP VPS kamu |
-| `SSH_USER` | User SSH (misal: `ubuntu`) |
-| `SSH_PRIVATE_KEY` | Private key SSH |
-| `SSH_PORT` | Port SSH (default: `22`) |
-
-### Setup VPS untuk CI/CD
-
-```bash
-# Di VPS, pastikan direktori ada
-sudo mkdir -p /opt/bizgrow/web
-sudo chown $USER:$USER /opt/bizgrow
-
-# Login ke GitHub Container Registry
-echo $GITHUB_TOKEN | docker login ghcr.io -u USERNAME --password-stdin
-
-# Buat docker-compose.yml di VPS (atau git pull)
-# File .env sudah ada di VPS (tidak di git)
-```
-
----
-
-## Scaling
-
-### Scale app horizontally
-
-```bash
-# Jalankan 3 instance app
-docker compose up -d --scale app=3
-```
-
-Pastikan Nginx sudah dikonfigurasi dengan `upstream` multiple servers.
-
-### Scale socket horizontally
-
-Socket.io butuh **sticky sessions** (ip_hash di nginx sudah dikonfigurasi).
-Untuk multi-server Socket.io, perlu Redis adapter (sudah disiapkan di kode).
-
----
-
-## Backup
-
-### Database backup otomatis
-
-```bash
-# Buat cron backup harian (di VPS)
-echo "0 2 * * * cd /opt/bizgrow/web && make db-backup" | crontab -
-
-# Backup disimpan di direktori project dengan nama backup_YYYYMMDD_HHMMSS.sql
-```
-
-### Restore backup
-
-```bash
-docker exec -i bizgrow_mysql mysql -u root -p finance_engine_db < backup_20260801_020000.sql
-```
-
----
-
-## Monitoring
-
-### Check logs real-time
-
-```bash
-# Semua service
-docker compose logs -f
-
-# Per service
-docker compose logs -f app
-docker compose logs -f socket
-docker compose logs -f mysql
-docker compose logs -f nginx
-```
-
-### Health endpoints
-
-```bash
-# App health
-curl http://localhost:3000/health
-
-# Socket health
-curl http://localhost:13338/health
-```
-
----
-
-## Troubleshooting
-
-### Container tidak bisa start
-
-```bash
-docker compose logs app       # Lihat error
-docker inspect bizgrow_app    # Detail container
-```
-
-### Database connection error
-
-```bash
-# Cek MySQL running
-docker compose ps mysql
-
-# Cek connection dari app container
-docker exec bizgrow_app sh -c "wget -qO- http://mysql:3306 2>&1"
-```
-
-### Socket.io tidak konek
-
-```bash
-# Cek port terbuka
-docker compose ps socket
-
-# Test health API
-curl http://localhost:13338/health
-```
-
-### Permission denied di uploads
-
-```bash
-docker exec bizgrow_app sh -c "chmod 755 /app/build/uploads"
-```
-
----
-
-## Production Checklist
-
-Sebelum go-live:
-
-- [ ] `NODE_ENV=production` di .env
-- [ ] `ORIGIN` diset ke domain HTTPS
-- [ ] SSL certificate terpasang
-- [ ] `AUTH_SECRET` dan `CSRF_SECRET` sudah random string kuat
-- [ ] `ENCRYPTION_KEY` sudah di-set dan di-backup dengan aman
-- [ ] MySQL password sudah diganti dari default
-- [ ] `DB_LOGGER=false`
-- [ ] Rate limiting sudah dikonfigurasi di nginx
-- [ ] Backup database sudah berjalan
-- [ ] Health check endpoint merespons
-- [ ] Domain DNS sudah pointing ke VPS
-- [ ] Firewall: hanya port 80, 443, 22 yang terbuka ke publik
+- Firewall: buka hanya 22, 80, 443. **Port 3306 jangan terbuka untuk umum.** Selama Vercel masih dipakai, port itu terpaksa terbuka; tutup setelah pindah selesai.
+- `.env` hanya bisa dibaca pemiliknya (`chmod 600`) dan tidak pernah masuk git.
+- Kalau R2 dan Supabase tidak diatur, foto disimpan di volume `app_uploads` dan **tidak** ikut backup database.

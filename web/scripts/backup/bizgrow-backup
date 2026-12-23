@@ -1,0 +1,241 @@
+#!/usr/bin/env bash
+#
+# bizgrow-backup — backup database Bizgrow di VPS.
+#
+#   bizgrow-backup jalankan          buat backup sekarang (dipanggil otomatis tiap malam)
+#   bizgrow-backup daftar            lihat backup yang tersimpan
+#   bizgrow-backup uji [berkas]      pulihkan ke database sementara, periksa isinya, lalu hapus lagi
+#   bizgrow-backup pulihkan <berkas> pulihkan ke database BARU (tidak pernah menimpa database yang dipakai)
+#
+# Pengaturan: /etc/bizgrow-backup.conf · Kunci enkripsi: /etc/bizgrow-backup.kunci
+# Dipasang oleh pasang.sh. Panduan: README.md di folder yang sama.
+
+set -Eeuo pipefail
+umask 077
+
+CONF="${BIZGROW_BACKUP_CONF:-/etc/bizgrow-backup.conf}"
+[[ -r "$CONF" ]] || { echo "Pengaturan $CONF tidak bisa dibaca. Jalankan pasang.sh dulu, dan pakai sudo." >&2; exit 1; }
+# shellcheck source=/dev/null
+source "$CONF"
+
+: "${DB_NAME:?}" "${DB_USER:?}" "${DB_PASS:?}" "${DIR:?}" "${KUNCI:?}"
+DB_HOST="${DB_HOST:-127.0.0.1}"
+DB_PORT="${DB_PORT:-3306}"
+DB_CONTAINER="${DB_CONTAINER:-}"
+TUJUAN_LUAR="${TUJUAN_LUAR:-}"
+PING_URL="${PING_URL:-}"
+SIMPAN_HARIAN="${SIMPAN_HARIAN:-7}"
+SIMPAN_MINGGUAN="${SIMPAN_MINGGUAN:-5}"
+SIMPAN_BULANAN="${SIMPAN_BULANAN:-6}"
+
+DB_UJI="${DB_NAME}_uji_pulih"
+POLA='^bizgrow-[0-9]{8}-[0-9]{6}\.sql\.gz\.gpg$'
+TMP=""
+
+catat() { printf '%s  %s\n' "$(date '+%F %T')" "$*"; }
+gagal() { catat "GAGAL: $*" >&2; exit 1; }
+
+# Pemantau luar (mis. healthchecks.io). Hanya "berhasil"/"gagal" yang dikirim, tidak ada data.
+ping_pantau() {
+	[[ -n "$PING_URL" ]] || return 0
+	curl -fsS -m 10 --retry 3 -o /dev/null "${PING_URL}${1:-}" || catat "Peringatan: pemantau tidak bisa dihubungi"
+}
+
+LAPOR=0
+UJI_ADA=0
+bersihkan() {
+	local kode=$?
+	trap - EXIT
+	# database uji berisi salinan data asli: jangan pernah ditinggal, walau ujinya gagal
+	if (( UJI_ADA )); then sql "DROP DATABASE IF EXISTS \`$DB_UJI\`" || true; fi
+	if [[ -n "$TMP" && -d "$TMP" ]]; then
+		gpgconf --homedir "$TMP/gpg" --kill gpg-agent 2>/dev/null || true
+		rm -rf -- "${TMP:?}"
+	fi
+	if (( kode != 0 && LAPOR )); then ping_pantau /fail; fi
+	exit "$kode"
+}
+trap bersihkan EXIT
+
+siapkan_tmp() {
+	[[ -n "$TMP" ]] && return 0
+	TMP="$(mktemp -d "$DIR/.kerja.XXXXXX")"
+	mkdir -m 700 "$TMP/gpg"
+}
+
+# mysql / mysqldump di VPS langsung atau di dalam container Docker.
+# Password lewat environment, supaya tidak terlihat di daftar proses.
+klien() {
+	local prog=$1; shift
+	if [[ -n "$DB_CONTAINER" ]]; then
+		MYSQL_PWD="$DB_PASS" docker exec -i -e MYSQL_PWD "$DB_CONTAINER" "$prog" -h"$DB_HOST" -P"$DB_PORT" -u"$DB_USER" "$@"
+	else
+		MYSQL_PWD="$DB_PASS" "$prog" -h"$DB_HOST" -P"$DB_PORT" -u"$DB_USER" "$@"
+	fi
+}
+sql() { klien mysql -N -B --default-character-set=utf8mb4 -e "$1" </dev/null; }
+
+gpg_() { gpg --homedir "$TMP/gpg" --batch --quiet --no-tty --pinentry-mode loopback --passphrase-file "$KUNCI" "$@"; }
+
+# Isi SQL sebuah backup. Baris "sandbox mode" dari mysqldump MariaDB tidak dikenali klien MySQL, jadi dibuang.
+buka() { gpg_ --decrypt "$1" | gunzip -c | sed '1{/999999.*sandbox/d;}'; }
+
+# Nama berkas backup di stdin → yang BOLEH dihapus di stdout.
+# Disimpan: terbaru dari N hari, N minggu, dan N bulan terakhir YANG ADA. Dihitung dari backup yang ada, bukan dari
+# tanggal hari ini, jadi kalau backup sempat berhenti, yang lama tidak ikut habis.
+yang_lama() {
+	local f t hari minggu bulan simpan
+	local -A H=() M=() B=()
+	while IFS= read -r f; do
+		[[ "$f" =~ $POLA ]] || continue
+		t="${f:8:8}"
+		hari="$t"; bulan="${t:0:6}"; minggu="$(date -d "$t" +%G%V)"
+		simpan=0
+		if [[ -z "${H[$hari]:-}" ]] && (( ${#H[@]} < SIMPAN_HARIAN )); then H[$hari]=1; simpan=1; fi
+		if [[ -z "${M[$minggu]:-}" ]] && (( ${#M[@]} < SIMPAN_MINGGUAN )); then M[$minggu]=1; simpan=1; fi
+		if [[ -z "${B[$bulan]:-}" ]] && (( ${#B[@]} < SIMPAN_BULANAN )); then B[$bulan]=1; simpan=1; fi
+		(( simpan )) || printf '%s\n' "$f"
+	done < <(sort -r)
+}
+
+daftar_lokal() { find "$DIR" -maxdepth 1 -type f -name 'bizgrow-*.sql.gz.gpg' -printf '%f\n' | sort; }
+
+jalankan() {
+	LAPOR=1
+	mkdir -p "$DIR"
+	exec 9>"$DIR/.kunci-proses"
+	flock -n 9 || gagal "backup lain masih berjalan"
+	ping_pantau /start
+
+	local akhir ukuran_lalu=0 bebas nama hasil ukuran
+	akhir="$(daftar_lokal | tail -n 1)"
+	[[ -n "$akhir" ]] && ukuran_lalu="$(stat -c %s "$DIR/$akhir")"
+	bebas="$(( $(df --output=avail -k "$DIR" | tail -n 1) * 1024 ))"
+	(( bebas > ukuran_lalu * 3 + 209715200 )) || gagal "ruang disk hampir habis (sisa $(numfmt --to=iec "$bebas"))"
+
+	siapkan_tmp
+	nama="bizgrow-$(date +%Y%m%d-%H%M%S).sql.gz.gpg"
+	hasil="$TMP/$nama"
+
+	# --single-transaction: salinan konsisten tanpa mengunci tabel, jadi kasir tetap bisa berjualan
+	local opsi=(--single-transaction --quick --routines --triggers --events --hex-blob --no-tablespaces --default-character-set=utf8mb4)
+	if grep -q -- '--set-gtid-purged' <<<"$(klien mysqldump --help </dev/null 2>/dev/null)"; then opsi+=(--set-gtid-purged=OFF); fi
+
+	catat "Membuat backup $DB_NAME"
+	klien mysqldump "${opsi[@]}" "$DB_NAME" </dev/null | gzip -6 | gpg_ --symmetric --cipher-algo AES256 --compress-algo none --output "$hasil" \
+		|| gagal "mysqldump tidak selesai"
+
+	# Buka lagi hasil akhirnya. Baris penutup hanya ada kalau mysqldump benar-benar selesai.
+	local ekor
+	ekor="$(buka "$hasil" | tail -n 3)" || gagal "berkas backup rusak"
+	grep -q '^-- Dump completed' <<<"$ekor" || gagal "isi backup terpotong"
+
+	mv -- "$hasil" "$DIR/$nama"
+	ukuran="$(stat -c %s "$DIR/$nama")"
+	catat "Tersimpan: $DIR/$nama ($(numfmt --to=iec "$ukuran"))"
+
+	if [[ -n "$TUJUAN_LUAR" ]]; then
+		rclone copyto --retries 5 "$DIR/$nama" "$TUJUAN_LUAR/$nama" || gagal "salinan ke luar VPS tidak terkirim"
+		local jauh
+		jauh="$(rclone lsf --files-only --format s "$TUJUAN_LUAR/$nama")" || gagal "salinan di luar VPS tidak bisa diperiksa"
+		[[ "$jauh" == "$ukuran" ]] || gagal "ukuran salinan di luar VPS berbeda"
+		catat "Terkirim ke $TUJUAN_LUAR"
+	else
+		catat "Peringatan: TUJUAN_LUAR kosong. Backup hanya ada di VPS ini dan ikut hilang kalau VPS rusak."
+	fi
+
+	# Data mendadak menyusut drastis = mungkin ada yang terhapus. Jangan buang backup lama; minta diperiksa.
+	if (( ukuran * 2 < ukuran_lalu )); then
+		gagal "backup baru jauh lebih kecil dari sebelumnya ($(numfmt --to=iec "$ukuran") dari $(numfmt --to=iec "$ukuran_lalu")). Backup lama TIDAK dihapus. Periksa database."
+	fi
+
+	local f
+	while IFS= read -r f; do rm -f -- "${DIR:?}/$f"; catat "Dihapus (sudah lama): $f"; done < <(daftar_lokal | yang_lama)
+	if [[ -n "$TUJUAN_LUAR" ]]; then
+		local luar
+		luar="$(rclone lsf --files-only "$TUJUAN_LUAR")" || gagal "daftar di luar VPS tidak bisa dibaca"
+		while IFS= read -r f; do rclone deletefile "$TUJUAN_LUAR/$f"; catat "Dihapus di luar VPS (sudah lama): $f"; done < <(yang_lama <<<"$luar")
+	fi
+
+	# Setiap Minggu: buktikan backup-nya bisa dipulihkan
+	if [[ "$(date +%u)" == 7 || "${UJI_SETIAP_KALI:-0}" == 1 ]]; then uji "$nama"; fi
+
+	ping_pantau
+	catat "Selesai"
+}
+
+cari_berkas() {
+	local f="${1:-}"
+	[[ -n "$f" ]] || f="$(daftar_lokal | tail -n 1)"
+	[[ -n "$f" ]] || gagal "belum ada backup di $DIR"
+	[[ -f "$f" ]] || f="$DIR/$f"
+	[[ -f "$f" ]] || gagal "berkas tidak ditemukan: $1"
+	printf '%s' "$f"
+}
+
+jumlah_tabel() { sql "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$1' AND table_type='BASE TABLE'"; }
+
+uji() {
+	mkdir -p "$DIR"; siapkan_tmp
+	local berkas asli pulih t n total=0
+	berkas="$(cari_berkas "${1:-}")"
+	catat "Uji pulih: $(basename "$berkas") ke database sementara $DB_UJI"
+	# Uji pulih membuat salinan penuh sebentar. Jangan sampai memenuhi disk database yang sedang dipakai.
+	local besar bebas
+	besar="$(sql "SELECT COALESCE(SUM(data_length+index_length),0) FROM information_schema.tables WHERE table_schema='$DB_NAME'")"
+	bebas="$(( $(df --output=avail -k "$DIR" | tail -n 1) * 1024 ))"
+	(( bebas > besar * 2 + ${SISA_DISK_MIN:-524288000} )) || gagal "ruang disk tidak cukup untuk uji pulih (sisa $(numfmt --to=iec "$bebas"))"
+	UJI_ADA=1
+	sql "DROP DATABASE IF EXISTS \`$DB_UJI\`; CREATE DATABASE \`$DB_UJI\` CHARACTER SET utf8mb4"
+	buka "$berkas" | klien mysql --default-character-set=utf8mb4 "$DB_UJI" || gagal "backup tidak bisa dipulihkan"
+
+	asli="$(jumlah_tabel "$DB_NAME")"; pulih="$(jumlah_tabel "$DB_UJI")"
+	(( pulih > 0 && pulih == asli )) || gagal "jumlah tabel berbeda: asli $asli, hasil pulih $pulih"
+	while IFS= read -r t; do
+		n="$(sql "SELECT COUNT(*) FROM \`$DB_UJI\`.\`$t\`")"
+		total=$(( total + n ))
+		if [[ "$t" =~ ^(users|unit_bisnis|products|transaksi)$ ]] && (( n == 0 )) && (( $(sql "SELECT COUNT(*) FROM \`$DB_NAME\`.\`$t\`") > 0 )); then
+			gagal "tabel $t kosong di hasil pulih"
+		fi
+	done < <(sql "SELECT table_name FROM information_schema.tables WHERE table_schema='$DB_UJI' AND table_type='BASE TABLE'")
+	sql "DROP DATABASE \`$DB_UJI\`"
+	UJI_ADA=0
+	catat "Uji pulih berhasil: $pulih tabel, $total baris"
+}
+
+pulihkan() {
+	[[ -n "${1:-}" ]] || gagal "sebutkan berkasnya. Lihat: bizgrow-backup daftar"
+	mkdir -p "$DIR"; siapkan_tmp
+	local berkas baru
+	berkas="$(cari_berkas "$1")"
+	baru="${DB_NAME}_pulih_$(date +%Y%m%d_%H%M%S)"
+	# Akun backup sengaja tidak punya hak menulis, jadi butuh akun admin MySQL
+	DB_USER="${ADMIN_USER:-}"; DB_PASS="${ADMIN_PASS:-}"
+	[[ -n "$DB_USER" ]] || read -rp "User admin MySQL [root]: " DB_USER
+	DB_USER="${DB_USER:-root}"
+	[[ -n "$DB_PASS" ]] || { read -rsp "Password $DB_USER: " DB_PASS; echo; }
+	sql "CREATE DATABASE \`$baru\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+	buka "$berkas" | klien mysql --default-character-set=utf8mb4 "$baru" || gagal "pemulihan berhenti di tengah. Database $baru belum lengkap; jangan dipakai."
+	catat "Selesai: $(jumlah_tabel "$baru") tabel ada di database $baru"
+	cat <<-PESAN
+
+		Database yang dipakai Bizgrow ($DB_NAME) tidak disentuh.
+		Periksa isi $baru dulu. Kalau sudah benar:
+		  1. beri akun aplikasi hak ke $baru
+		  2. ganti nama database di DATABASE_URL (Vercel) menjadi $baru, lalu redeploy
+	PESAN
+}
+
+daftar() {
+	echo "Di VPS ($DIR):"
+	find "$DIR" -maxdepth 1 -type f -name 'bizgrow-*.sql.gz.gpg' -printf '  %f  %s byte\n' | sort
+	if [[ -n "$TUJUAN_LUAR" ]]; then echo "Di luar VPS ($TUJUAN_LUAR):"; rclone lsf --files-only "$TUJUAN_LUAR" | sort | sed 's/^/  /'; fi
+}
+
+case "${1:-}" in
+	jalankan) jalankan ;;
+	daftar) daftar ;;
+	uji) uji "${2:-}" ;;
+	pulihkan) pulihkan "${2:-}" ;;
+	*) sed -n '3,9p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac

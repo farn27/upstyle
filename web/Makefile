@@ -1,107 +1,72 @@
-# ─── Bizgrow Docker Commands ──────────────────────────────────────────────────
-# Usage: make <command>
-# Requires: Docker + Docker Compose
+# Bizgrow di VPS. Panduan lengkap: DEPLOYMENT.md
 
-.PHONY: help dev prod stop logs shell migrate health clean
+.DEFAULT_GOAL := help
+.PHONY: help dev build cek prod update mundur stop logs shell health db-backup
 
-# Default target
+DEV = docker compose -f docker-compose.yml -f docker-compose.dev.yml --profile mysql
+
 help:
 	@echo ""
-	@echo "  Bizgrow Docker Commands"
-	@echo "  ─────────────────────────────────────────"
-	@echo "  make dev       Start development environment"
-	@echo "  make prod      Start production environment"
-	@echo "  make stop      Stop all containers"
-	@echo "  make logs      Tail all logs"
-	@echo "  make logs-app  Tail app logs only"
-	@echo "  make shell     Open shell in app container"
-	@echo "  make migrate   Run database migrations"
-	@echo "  make health    Check services health"
-	@echo "  make clean     Remove containers + volumes"
+	@echo "  make cek        Periksa .env, database, dan Redis (tidak mengubah apa pun)"
+	@echo "  make prod       Bangun, periksa, lalu nyalakan"
+	@echo "  make update     Ambil versi terbaru dari GitHub, lalu make prod"
+	@echo "  make mundur     Kembali ke versi sebelum 'make prod' terakhir"
+	@echo "  make health     Status semua container"
+	@echo "  make logs       Catatan semua container (satu saja: make logs-app, logs-socket, logs-nginx, logs-sertifikat)"
+	@echo "  make stop       Matikan (data tidak hilang)"
+	@echo "  make db-backup  Backup database sekarang"
+	@echo "  make shell      Masuk ke container app"
+	@echo "  make dev        Mode pengembangan di komputer sendiri"
 	@echo ""
 
-# ─── Development ──────────────────────────────────────────────────────────────
-dev:
-	docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+.env:
+	@echo "Berkas .env belum ada. Buat dulu: cp docker/env.contoh .env && chmod 600 .env && nano .env"; exit 1
 
-dev-bg:
-	docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+build: .env
+	docker compose build
 
-# ─── Production ───────────────────────────────────────────────────────────────
-prod:
-	docker compose up -d --build
-	@echo "✅ Production started"
-	@make health
+cek: .env
+	@docker compose run --rm --no-deps -T app node scripts/cek-server.mjs
 
-prod-pull:
-	docker compose pull && docker compose up -d
-	@echo "✅ Updated and restarted"
+# Versi yang sedang jalan ditandai :sebelumnya dulu, supaya bisa 'make mundur'
+prod: .env
+	@for i in app socket; do \
+		id=$$(docker inspect -f '{{.Image}}' bizgrow_$$i 2>/dev/null) && docker tag $$id bizgrow-$$i:sebelumnya || true; \
+	done
+	docker compose build
+	@$(MAKE) --no-print-directory cek
+	docker compose up -d --wait --wait-timeout 180
+	@$(MAKE) --no-print-directory health
 
-# ─── Stop ─────────────────────────────────────────────────────────────────────
+update:
+	git pull --ff-only
+	@$(MAKE) --no-print-directory prod
+
+mundur:
+	docker tag bizgrow-app:sebelumnya bizgrow-app:latest
+	docker tag bizgrow-socket:sebelumnya bizgrow-socket:latest
+	docker compose up -d --no-build --wait --wait-timeout 180
+	@$(MAKE) --no-print-directory health
+
 stop:
 	docker compose down
 
-# ─── Logs ─────────────────────────────────────────────────────────────────────
 logs:
 	docker compose logs -f --tail=100
 
-logs-app:
-	docker compose logs -f --tail=100 app
+logs-%:
+	docker compose logs -f --tail=100 $*
 
-logs-socket:
-	docker compose logs -f --tail=100 socket
-
-logs-mysql:
-	docker compose logs -f --tail=100 mysql
-
-logs-nginx:
-	docker compose logs -f --tail=100 nginx
-
-# ─── Shell ────────────────────────────────────────────────────────────────────
 shell:
-	docker exec -it bizgrow_app sh
+	docker compose exec app sh
 
-shell-mysql:
-	docker exec -it bizgrow_mysql mysql -u bizgrow -p finance_engine_db
-
-# ─── Database ─────────────────────────────────────────────────────────────────
-migrate:
-	docker exec bizgrow_app npx drizzle-kit push
-	@echo "✅ Migration selesai"
-
-migrate-bp:
-	docker exec bizgrow_app node run-bp-migration.js
-	@echo "✅ Business plan migration selesai"
+health:
+	@docker compose ps --format 'table {{.Service}}\t{{.Status}}'
+	@docker compose exec -T app wget -qO- http://127.0.0.1:3000/health || echo "❌ app tidak menjawab"
+	@echo ""
 
 db-backup:
-	docker exec bizgrow_mysql mysqldump -u root -p finance_engine_db > backup_$(shell date +%Y%m%d_%H%M%S).sql
-	@echo "✅ Backup tersimpan"
+	sudo bizgrow-backup jalankan
 
-# ─── Health ───────────────────────────────────────────────────────────────────
-health:
-	@echo "🏥 Checking services..."
-	@docker compose ps
-	@echo ""
-	@curl -sf http://localhost:3000/health | jq '.' || echo "❌ App not responding"
-	@curl -sf http://localhost:13338/health | jq '.' || echo "❌ Socket not responding"
-
-# ─── Clean ────────────────────────────────────────────────────────────────────
-clean:
-	@echo "⚠️  This will remove all containers and volumes!"
-	@read -p "Are you sure? [y/N] " confirm; \
-	if [ "$$confirm" = "y" ]; then \
-		docker compose down -v --remove-orphans; \
-		echo "✅ Cleaned"; \
-	else \
-		echo "Cancelled"; \
-	fi
-
-# ─── Build only ───────────────────────────────────────────────────────────────
-build:
-	docker compose build --no-cache
-
-build-app:
-	docker build -t bizgrow-app .
-
-build-socket:
-	docker build -f Dockerfile.socket -t bizgrow-socket .
+dev: .env
+	$(DEV) up --build

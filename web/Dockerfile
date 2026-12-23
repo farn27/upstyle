@@ -1,53 +1,38 @@
-# ─── Stage 1: Build ───────────────────────────────────────────────────────────
-FROM node:24-alpine AS builder
-
+# ─── Tahap 1: semua paket, termasuk alat pengembangan (dipakai juga oleh make dev)
+FROM node:24-alpine AS dev
 WORKDIR /app
 
-# Install build dependencies for argon2 (native module)
-RUN apk add --no-cache python3 make g++ libc-dev
-
-# Copy package files first for layer caching
-COPY package*.json ./
-
-# Install ALL dependencies (including devDependencies for build)
+# .npmrc wajib ikut: tanpa legacy-peer-deps di dalamnya, npm ci berhenti karena versi vitest bentrok
+COPY package*.json .npmrc ./
 RUN npm ci
 
-# Copy source code
+# ─── Tahap 2: build ───────────────────────────────────────────────────────────
+FROM dev AS builder
 COPY . .
 
-# Build SvelteKit app (adapter-node → folder build/)
+# ADAPTER=node → hasil build berupa server Node di folder build/
 ENV ADAPTER=node
 RUN npm run build
 
-# Remove devDependencies
+# ─── Tahap 3: paket yang dipakai saat jalan saja ──────────────────────────────
+FROM node:24-alpine AS paket
+WORKDIR /app
+COPY package*.json .npmrc ./
 RUN npm ci --omit=dev
 
-# ─── Stage 2: Production ──────────────────────────────────────────────────────
+# ─── Tahap 4: image akhir ─────────────────────────────────────────────────────
 FROM node:24-alpine AS runner
-
 WORKDIR /app
 
-# Install runtime dependencies only for argon2
-RUN apk add --no-cache libc-dev
-
-# Copy only what's needed
+COPY --from=paket /app/node_modules ./node_modules
 COPY --from=builder /app/build ./build
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/package.json ./package.json
+COPY package.json ./
+COPY scripts/cek-server.mjs ./scripts/
 
-# Create non-root user
-RUN addgroup -g 1001 -S nodejs && \
-    adduser -S sveltekit -u 1001
+# Aplikasi hanya boleh menulis ke folder unggahan (dipakai kalau R2/Supabase tidak diatur)
+RUN mkdir -p static/uploads && chown -R node:node static
+USER node
 
-# Ensure uploads dir exists (for local dev fallback)
-RUN mkdir -p /app/build/uploads && chown -R sveltekit:nodejs /app
-
-USER sveltekit
-
+ENV NODE_ENV=production PORT=3000 HOST=0.0.0.0
 EXPOSE 3000
-
-ENV NODE_ENV=production
-ENV PORT=3000
-ENV HOST=0.0.0.0
-
 CMD ["node", "build"]

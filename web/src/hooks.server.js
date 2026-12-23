@@ -1,5 +1,6 @@
 import { redirect, error } from '@sveltejs/kit';
 import { env } from '$env/dynamic/private';
+import { dev } from '$app/environment';
 import { db } from '$lib/server/drizzle';
 import { users } from '$lib/server/schema';
 import { eq } from 'drizzle-orm';
@@ -13,6 +14,11 @@ import { peranDiizinkan } from '$lib/server/rbac';
 import { slugUnitDariPath, pemilikUnitDariSlug, putuskanAksesUnit } from '$lib/server/unitSlugGuard';
 import { tandaiBerubah } from '$lib/server/cacheVersi';
 import { konteksPermintaan, catatLog } from '$lib/server/telemetri';
+import { kirimanLintasSitus, tolakLintasSitus } from '$lib/server/cekAsal';
+
+// Server Node (Docker): setelah semua permintaan selesai dilayani, langsung keluar. Tanpa ini sambungan database
+// menahan proses, dan setiap pembaruan versi membuat web mati ±10 detik. Di Vercel event ini tidak pernah ada.
+process.once('sveltekit:shutdown', () => process.exit(0));
 
 const PROTECTED_PATHS = [
 	'/finance',
@@ -77,6 +83,13 @@ function resolveCorsOrigin(requestOrigin) {
 
 /** @type {import('@sveltejs/kit').Handle} */
 export async function handle({ event, resolve }) {
+	// CSRF: harus paling awal, sebelum sesi dibaca (lihat lib/server/cekAsal.js)
+	if (!dev && kirimanLintasSitus(event.request, event.url)) {
+		const ditolak = tolakLintasSitus(event.request);
+		Object.entries(SECURITY_HEADERS).forEach(([key, value]) => ditolak.headers.set(key, value));
+		return ditolak;
+	}
+
 	let sessionToken = event.cookies.get('session_id');
 	if (!sessionToken) {
 		const authHeader = event.request.headers.get('authorization');
@@ -151,8 +164,6 @@ export async function handle({ event, resolve }) {
 			log.auth.error({ err }, '[Hooks] Gagal load user');
 		}
 	}
-
-	// CSRF: ditangani bawaan SvelteKit (cek Origin pada form POST) — lihat svelte.config.js
 
 	// RBAC Check for authenticated users
 	if (isProtected && event.locals.user) {

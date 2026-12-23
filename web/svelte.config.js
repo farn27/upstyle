@@ -13,8 +13,10 @@ const config = {
   preprocess: vitePreprocess(),
 
   kit: {
-    adapter: useNodeAdapter ? adapterNode({ out: 'build', precompress: true }) : adapterAuto()
-    // CSRF: pakai default SvelteKit (cek Origin form POST). Jangan dimatikan.
+    adapter: useNodeAdapter ? adapterNode({ out: 'build', precompress: true }) : adapterAuto(),
+    // CSRF: pemeriksaan bawaan dimatikan di sini karena dikerjakan src/hooks.server.js dengan aturan yang sama
+    // (lib/server/cekAsal.js), supaya unggah foto dari aplikasi Android tidak ikut ditolak. Jangan hapus salah satunya.
+    csrf: { trustedOrigins: ['*'] }
   },
 
   // Tambahkan blok onwarn ini
