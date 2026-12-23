@@ -1,6 +1,7 @@
 <script>
     import { enhance } from '$app/forms';
     import PageLayout from '$lib/components/PageLayout.svelte';
+    import PesanForm from '$lib/components/PesanForm.svelte';
     import { fade } from 'svelte/transition';
     export let data; export let form;
     // reaktif: ikut diperbarui setelah simpan/hapus (dulu salinan sekali → data basi)
@@ -36,6 +37,8 @@
     function addItem() { items = [...items, { product_id:'', product_name:'', qty:1, price:0, total:0 }]; }
     function removeItem(idx) { if (items.length > 1) items = items.filter((_,i) => i !== idx); }
 </script>
+
+<PesanForm {form} />
 
 <PageLayout title="Penawaran Harga" subtitle="Buat dan kelola quotation ke pelanggan" badge="Sales" slug={unit.slug} {unit}>
     <div slot="actions">
@@ -80,6 +83,11 @@
                             <form method="POST" action="?/updateStatus" use:enhance>
                                 <input type="hidden" name="quotation_id" value={q.id} /><input type="hidden" name="status" value="REJECTED" />
                                 <button type="submit" class="text-[9px] font-bold px-2 py-1 bg-rose-50 text-rose-600 rounded hover:bg-rose-100 transition">Tolak</button>
+                            </form>
+                            {:else if q.status === 'ACCEPTED'}
+                            <form method="POST" action="?/convertToOrder" use:enhance>
+                                <input type="hidden" name="quotation_id" value={q.id} />
+                                <button type="submit" class="text-[9px] font-bold px-2 py-1 bg-indigo-50 text-indigo-600 rounded hover:bg-indigo-100 transition">Jadikan sales order</button>
                             </form>
                             {/if}
                         </div>

@@ -8,7 +8,7 @@ import { log } from '$lib/server/logger';
 import { z } from 'zod';
 
 // Knowledge base layanan pelanggan per unit — sama dengan halaman web
-// ecommerce/[slug]/layanan/[slug]/knowledge-base (tambah & hapus artikel).
+// ecommerce/[slug]/layanan/knowledge-base (tambah & hapus artikel).
 // unitId dicek milik user oleh guard di hooks.server.js.
 
 /** Cache daftar artikel yang dipakai halaman web — harus dibuang setiap ada perubahan */

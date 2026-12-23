@@ -10,7 +10,11 @@ export function buildNavItems(slug = '') {
 			path: unit(`/finance/{slug}`),
 			cat: 'Modul Utama',
 			iconKey: 'dashboard',
-			subItems: []
+			subItems: [
+				{ name: 'Tambah Transaksi', path: unit(`/finance/{slug}/entry`) },
+				{ name: 'Riwayat Transaksi', path: unit(`/finance/{slug}/history`) },
+				{ name: 'AI Financial Advisor', path: unit(`/finance/{slug}/ai-advisor`) }
+			]
 		},
 		{
 			name: 'Katalog Produk',
@@ -20,7 +24,11 @@ export function buildNavItems(slug = '') {
 			iconKey: 'package',
 			subItems: [
 				{ name: 'Daftar Produk', path: unit(`/finance/{slug}/produk`) },
-				{ name: 'Kategori', path: unit(`/finance/{slug}/produk/kategori`) }
+				{ name: 'Kategori', path: unit(`/finance/{slug}/produk/kategori`) },
+				{ name: 'Harga & Margin', path: unit(`/finance/{slug}/produk/pricing`) },
+				{ name: 'Stok Opname', path: unit(`/finance/{slug}/produk/stok-opname`) },
+				{ name: 'Impor Produk', path: unit(`/finance/{slug}/produk/import`) },
+				{ name: 'Sampah Produk', path: unit(`/finance/{slug}/produk/trash`) }
 			]
 		},
 		{
@@ -47,7 +55,11 @@ export function buildNavItems(slug = '') {
 			cat: 'Modul Utama',
 			iconKey: 'cart',
 			subItems: [
-				{ name: 'Kasir Penjualan', path: unit(`/finance/{slug}/pos`) }
+				{ name: 'Kasir Penjualan', path: unit(`/finance/{slug}/pos`) },
+				{ name: 'Shift Kasir', path: unit(`/finance/{slug}/pos/shift`) },
+				{ name: 'Layar Dapur', path: unit(`/finance/{slug}/pos/dapur`) },
+				{ name: 'Laporan Kasir', path: unit(`/finance/{slug}/pos/reports`) },
+				{ name: 'Kelola POS', path: unit(`/finance/{slug}/pos/kelola`) }
 			]
 		},
 		{
@@ -57,7 +69,9 @@ export function buildNavItems(slug = '') {
 			cat: 'Modul Utama',
 			iconKey: 'users',
 			subItems: [
-				{ name: 'Daftar Staff', path: unit(`/finance/{slug}/hr`) }
+				{ name: 'Daftar Staff', path: unit(`/finance/{slug}/hr`) },
+				{ name: 'Absensi', path: unit(`/finance/{slug}/hr/absensi`) },
+				{ name: 'Payroll', path: unit(`/finance/{slug}/hr/payroll`) }
 			]
 		},
 		{
@@ -69,7 +83,8 @@ export function buildNavItems(slug = '') {
 			subItems: [
 				{ name: 'Dashboard CRM', path: unit(`/finance/{slug}/crm`) },
 				{ name: 'Kontak', path: unit(`/finance/{slug}/crm/kontak`) },
-				{ name: 'Pipeline', path: unit(`/finance/{slug}/crm/pipeline`) }
+				{ name: 'Pipeline', path: unit(`/finance/{slug}/crm/pipeline`) },
+				{ name: 'Aktivitas', path: unit(`/finance/{slug}/crm/aktivitas`) }
 			]
 		},
 		{
@@ -82,7 +97,8 @@ export function buildNavItems(slug = '') {
 				{ name: 'Bagan Akun (COA)', path: unit(`/finance/{slug}/master-data/coa`) },
 				{ name: 'Aset Tetap', path: unit(`/finance/{slug}/master-data/aset`) },
 				{ name: 'Kontak Supplier/Customer', path: unit(`/finance/{slug}/master-data/kontak`) },
-				{ name: 'Pajak & Budgeting', path: unit(`/finance/{slug}/master-data/pajak`) },
+				{ name: 'Pajak', path: unit(`/finance/{slug}/master-data/pajak`) },
+				{ name: 'Budgeting & Anggaran', path: unit(`/finance/{slug}/master-data/budgeting`) },
 				{ name: 'Tutup Buku', path: unit(`/finance/{slug}/master-data/tutup-buku`) }
 			]
 		},
@@ -160,7 +176,8 @@ export function buildNavItems(slug = '') {
 				{ name: 'Marketing Dashboard', path: unit(`/ecommerce/{slug}/marketing`) },
 				{ name: 'Kampanye & Iklan', path: unit(`/ecommerce/{slug}/marketing/campaign`) },
 				{ name: 'Leads', path: unit(`/ecommerce/{slug}/marketing/leads`) },
-				{ name: 'Voucher & Diskon', path: unit(`/ecommerce/{slug}/marketing/voucher`) }
+				{ name: 'Voucher & Diskon', path: unit(`/ecommerce/{slug}/marketing/voucher`) },
+				{ name: 'Media Sosial', path: unit(`/finance/{slug}/sosmed`) }
 			]
 		},
 		{
@@ -187,7 +204,8 @@ export function buildNavItems(slug = '') {
 				{ name: 'Katalog Publik', path: unit(`/ecommerce/{slug}/katalog`) },
 				{ name: 'Integrasi Marketplace', path: unit(`/ecommerce/{slug}/integrasi`) },
 				{ name: 'Landing Page', path: unit(`/ecommerce/{slug}/landing-page`) },
-				{ name: 'Analisis Iklan', path: unit(`/ecommerce/{slug}/analisis`) }
+				{ name: 'Analisis Iklan', path: unit(`/ecommerce/{slug}/analisis`) },
+				{ name: 'Website Katalog', path: unit(`/finance/{slug}/website`) }
 			]
 		},
 		{
@@ -199,6 +217,7 @@ export function buildNavItems(slug = '') {
 			subItems: []
 		},
 		{ name: 'Bantuan & Panduan', desc: 'Dokumentasi dan panduan sistem', path: '/help', cat: 'Sistem', iconKey: 'help', subItems: [] },
+		{ name: 'Paket & Tagihan', desc: 'Paket langganan, pemakaian, dan riwayat pembayaran', path: '/settings/billing', cat: 'Sistem', iconKey: 'receivable', subItems: [] },
 		{ name: 'Daftar Unit Bisnis', desc: 'Kelola semua unit bisnis Anda', path: '/finance', cat: 'Sistem', iconKey: 'building', subItems: [] },
 		{ name: 'Daftarkan Unit Baru', desc: 'Registrasi unit bisnis atau cabang baru', path: '/finance/create', cat: 'Sistem', iconKey: 'plus', subItems: [] },
 		{

@@ -6,7 +6,7 @@ import { eq, and, desc, sql } from 'drizzle-orm';
 import { getCurrentUserId } from '$lib/server/getUser';
 import { redis } from '$lib/server/redis';
 import { pusherServer } from '$lib/server/pusher';
-import { inngest } from '$lib/server/inngest';
+import { kirimLatar } from '$lib/server/kirimLatar';
 
 export const load = async ({ params, cookies, url, depends }) => {
     const userId = await getCurrentUserId(cookies);
@@ -111,6 +111,7 @@ export const actions = {
         const data = await request.formData();
         const orderId = Number(data.get('order_id'));
         const newStatus = String(data.get('status'));
+        if (!['DRAFT', 'PENDING', 'PROCESSING', 'SHIPPED', 'CLOSED', 'CANCELLED'].includes(newStatus)) return fail(400, { error: 'Status tidak dikenali' });
 
         try {
             const unit = await db.query.unitBisnis.findFirst({
@@ -132,7 +133,7 @@ export const actions = {
             }).catch(() => {});
 
             // Inngest background event
-            await inngest.send({
+            await kirimLatar({
                 name: 'sales/order.status.changed',
                 data: { userId, unitId: unit.id, orderId, status: newStatus, slug }
             });

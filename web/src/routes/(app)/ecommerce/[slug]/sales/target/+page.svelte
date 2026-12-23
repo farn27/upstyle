@@ -1,6 +1,7 @@
 <script>
     import { enhance } from '$app/forms';
     import PageLayout from '$lib/components/PageLayout.svelte';
+    import PesanForm from '$lib/components/PesanForm.svelte';
     import { fade } from 'svelte/transition';
     export let data; export let form;
     // reaktif: ikut diperbarui setelah simpan/hapus (dulu salinan sekali → data basi)
@@ -11,6 +12,8 @@
     let newAmount = 0;
     let newKomisi = 0;
 </script>
+
+<PesanForm {form} />
 
 <PageLayout title="Target & Komisi" subtitle="Kelola target penjualan dan komisi tim" badge="Sales" slug={unit.slug} {unit}>
 

@@ -1,14 +1,15 @@
+import { kontakMilikUnit } from '$lib/server/kontakUnit';
 import { error, fail } from '@sveltejs/kit';
 import { pesanAman } from '$lib/server/pesanAman';
 import { versiCache } from '$lib/server/cacheVersi';
 import { db } from '$lib/server/drizzle';
 import { unitBisnis, supportTickets, supportTicketMessages, crmContacts } from '$lib/server/schema';
-import { eq, and, desc } from 'drizzle-orm';
+import { eq, and, desc, asc } from 'drizzle-orm';
 import { getCurrentUserId } from '$lib/server/getUser';
-import { nowWIB } from '$lib/server/dateUtils';
+import { nowSqlWIB } from '$lib/server/dateUtils';
 import { redis } from '$lib/server/redis';
 import { pusherServer } from '$lib/server/pusher';
-import { inngest } from '$lib/server/inngest';
+import { kirimLatar } from '$lib/server/kirimLatar';
 
 export const load = async ({ params, cookies, url }) => {
     const userId = await getCurrentUserId(cookies);
@@ -34,7 +35,7 @@ export const load = async ({ params, cookies, url }) => {
         let allTickets = await db.query.supportTickets.findMany({
             where: eq(supportTickets.unitId, unit.id),
             orderBy: [desc(supportTickets.createdAt)],
-            with: { customer: true, messages: { orderBy: [desc(supportTicketMessages.createdAt)], limit: 1 } }
+            with: { customer: true, messages: { orderBy: [asc(supportTicketMessages.id)] } }
         });
         if (statusFilter !== 'all') allTickets = allTickets.filter(t => t.status === statusFilter);
         if (priorityFilter !== 'all') allTickets = allTickets.filter(t => t.priority === priorityFilter);
@@ -66,6 +67,7 @@ export const actions = {
                 where: and(eq(unitBisnis.slug, slug), eq(unitBisnis.userId, userId))
             });
             if (!unit) return fail(404, { error: 'Unit tidak ditemukan' });
+            if (!(await kontakMilikUnit(db, unit.id, customerId))) return fail(400, { error: 'Pelanggan tidak ditemukan di unit ini' });
             const ticketNumber = `TKT-${unit.id}-${Date.now()}`;
             await db.insert(supportTickets).values({
                 unitId: unit.id, customerId, ticketNumber,
@@ -76,7 +78,7 @@ export const actions = {
             if (keys.length) await redis.del(...keys);
             await redis.del(`cs_dash:${unit.id}`);
             pusherServer.trigger(`unit-${unit.id}`, 'ticket-new', { subject, priority }).catch(() => {});
-            await inngest.send({ name: 'cs/ticket.created', data: { unitId: unit.id, slug, subject, priority } });
+            await kirimLatar({ name: 'cs/ticket.created', data: { unitId: unit.id, slug, subject, priority } });
             return { success: true };
         } catch (err) {
             return fail(500, { error: 'Gagal buat tiket: ' + pesanAman(err) });
@@ -96,7 +98,7 @@ export const actions = {
                 where: and(eq(unitBisnis.slug, slug), eq(unitBisnis.userId, userId))
             });
             if (!unit) return fail(404, { error: 'Unit tidak ditemukan' });
-            const extra = status === 'RESOLVED' ? { resolvedAt: nowWIB().toISOString() } : {};
+            const extra = status === 'RESOLVED' ? { resolvedAt: nowSqlWIB() } : {};
             await db.update(supportTickets).set({ status, ...extra })
                 .where(and(eq(supportTickets.id, id), eq(supportTickets.unitId, unit.id)));
             // Invalidate + realtime
@@ -124,10 +126,13 @@ export const actions = {
                 where: and(eq(unitBisnis.slug, slug), eq(unitBisnis.userId, userId))
             });
             if (!unit) return fail(404, { error: 'Unit tidak ditemukan' });
+            const [tiket] = await db.select({ id: supportTickets.id }).from(supportTickets)
+                .where(and(eq(supportTickets.id, ticketId), eq(supportTickets.unitId, unit.id))).limit(1);
+            if (!tiket) return fail(404, { error: 'Tiket tidak ditemukan' });
             await db.insert(supportTicketMessages).values({
                 ticketId, senderType: 'STAFF', senderId: userId, message
             });
-            await db.update(supportTickets).set({ lastResponseAt: nowWIB().toISOString() })
+            await db.update(supportTickets).set({ lastResponseAt: nowSqlWIB() })
                 .where(and(eq(supportTickets.id, ticketId), eq(supportTickets.unitId, unit.id)));
             // Realtime — kirim pesan baru ke channel tiket
             pusherServer.trigger(`unit-${unit.id}:ticket-${Number(ticketId)}`, 'ticket-message', {

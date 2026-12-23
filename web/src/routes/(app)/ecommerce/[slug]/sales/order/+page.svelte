@@ -1,8 +1,9 @@
 <script>
     import { enhance } from '$app/forms';
     import PageLayout from '$lib/components/PageLayout.svelte';
+    import PesanForm from '$lib/components/PesanForm.svelte';
     import { fade } from 'svelte/transition';
-    export let data;
+    export let data; export let form = null;
     // reaktif: ikut diperbarui setelah simpan/hapus (dulu salinan sekali → data basi)
     $: ({ unit, orders, statusFilter } = data);
     const fmt = v => new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',minimumFractionDigits:0}).format(Number(v)||0);
@@ -12,6 +13,8 @@
     const NEXT_STATUS = { PENDING:'PROCESSING', PROCESSING:'SHIPPED', SHIPPED:'CLOSED' };
     let expanded = null;
 </script>
+
+<PesanForm {form} />
 
 <PageLayout title="Sales Order" subtitle="Daftar pesanan penjualan" badge="Sales" slug={unit.slug} {unit}>
     <!-- Status Tabs -->

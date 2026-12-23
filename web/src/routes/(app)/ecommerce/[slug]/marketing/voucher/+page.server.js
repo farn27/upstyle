@@ -46,7 +46,8 @@ export const actions = {
         const validFrom = String(data.get('valid_from') || todayStrWIB());
         const validUntil = String(data.get('valid_until') || todayStrWIB());
 
-        if (!code || !discountValue) return fail(400, { error: 'Kode dan nilai diskon wajib diisi' });
+        if (!code || !(discountValue > 0)) return fail(400, { error: 'Kode dan nilai diskon wajib diisi' });
+        if (discountType === 'PERCENTAGE' && discountValue > 100) return fail(400, { error: 'Diskon persen paling besar 100' });
         try {
             const unit = await db.query.unitBisnis.findFirst({
                 where: and(eq(unitBisnis.slug, slug), eq(unitBisnis.userId, userId))

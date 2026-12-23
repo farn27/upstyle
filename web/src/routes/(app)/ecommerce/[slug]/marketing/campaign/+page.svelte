@@ -1,6 +1,7 @@
 <script>
     import { enhance } from '$app/forms';
     import PageLayout from '$lib/components/PageLayout.svelte';
+    import PesanForm from '$lib/components/PesanForm.svelte';
     import { fade } from 'svelte/transition';
     export let data; export let form;
     // reaktif: ikut diperbarui setelah simpan/hapus (dulu salinan sekali → data basi)
@@ -12,6 +13,8 @@
     $: if (form?.success) showModal = false;
     const ctr = (a) => a.clicks > 0 && a.impressions > 0 ? ((a.clicks / a.impressions) * 100).toFixed(2) + '%' : '—';
 </script>
+
+<PesanForm {form} />
 
 <PageLayout title="Kampanye Pemasaran" subtitle="Kelola kampanye dan lacak pengeluaran iklan" badge="Marketing" slug={unit.slug} {unit}>
     <div slot="actions">

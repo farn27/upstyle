@@ -1,11 +1,14 @@
 <script>
     import { enhance } from '$app/forms';
     import PageLayout from '$lib/components/PageLayout.svelte';
+    import PesanForm from '$lib/components/PesanForm.svelte';
     import { fade } from 'svelte/transition';
-    export let data;
+    export let data; export let form = null;
     // reaktif: ikut diperbarui setelah simpan/hapus (dulu salinan sekali → data basi)
     $: ({ unit, leads } = data);
 </script>
+
+<PesanForm {form} />
 
 <PageLayout title="Manajemen Leads" subtitle="Prospek dari landing page dan form" badge="Marketing" slug={unit.slug} {unit}>
     <div class="mt-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden" in:fade>
@@ -13,7 +16,7 @@
             <p class="text-xs font-black text-slate-800 dark:text-white uppercase tracking-wider">
                 Daftar Leads ({leads.length})
             </p>
-            <a href={`/ecommerce/${unit.slug}/marketing/landing-page`}
+            <a href={`/ecommerce/${unit.slug}/landing-page`}
                 class="text-[9px] font-black text-fuchsia-600 uppercase hover:underline">
                 + Buat Landing Page
             </a>

@@ -8,11 +8,10 @@ import { eq } from 'drizzle-orm';
 import { sendEmail, emailBase } from '$lib/server/email';
 import { env } from '$env/dynamic/private';
 
-import { FAQS, PANDUAN, TROUBLESHOOT, KATEGORI_FAQ } from '$lib/bantuanKonten.js';
+import { FAQS, PANDUAN, TROUBLESHOOT, KATEGORI_FAQ, KATEGORI_KENDALA } from '$lib/bantuanKonten.js';
 
 /** Satu sumber konten dengan halaman web /help. id = urutan FAQ (1-based). */
 const HELP_ITEMS = FAQS.map((f, i) => ({ id: i + 1, q: f.q, a: f.a, category: f.cat }));
-const LABEL_TROUBLESHOOT = { pos: 'Kasir & hardware', finance: 'Keuangan', sync: 'Sinkronisasi marketplace' };
 
 export async function GET({ url, cookies, request }) {
 	const userId = await getCurrentUserId(cookies, request);
@@ -35,7 +34,7 @@ export async function GET({ url, cookies, request }) {
 			kategori: Object.entries(KATEGORI_FAQ).map(([id, label]) => ({ id, label })),
 			panduan: PANDUAN.map((g) => ({ title: g.title, desc: g.desc, steps: g.steps })),
 			troubleshoot: Object.entries(TROUBLESHOOT).map(([id, daftar]) => ({
-				id, label: LABEL_TROUBLESHOOT[id] || id, masalah: daftar.map((m) => ({ problem: m.problem, solution: m.solution }))
+				id, label: KATEGORI_KENDALA[id].label, masalah: daftar.map((m) => ({ problem: m.problem, solution: m.solution }))
 			}))
 		}, 'OK');
 	} catch (err) {

@@ -1,3 +1,4 @@
+import { kontakMilikUnit } from '$lib/server/kontakUnit';
 import { error, fail } from '@sveltejs/kit';
 import { pesanAman } from '$lib/server/pesanAman';
 import { versiCache } from '$lib/server/cacheVersi';
@@ -98,6 +99,7 @@ export const actions = {
             });
             if (!unit) return fail(404, { error: 'Unit tidak ditemukan' });
 
+            if (!(await kontakMilikUnit(db, unit.id, kontakId))) return fail(400, { error: 'Kontak tidak ditemukan di unit ini' });
             await db.insert(crmDeals).values({
                 ownerId: userId, unitId: unit.id, namaDeal,
                 nilai: String(nilai), stage, kontakId, status: 'open'

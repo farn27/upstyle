@@ -1,6 +1,7 @@
 <script>
     import { enhance } from '$app/forms';
     import PageLayout from '$lib/components/PageLayout.svelte';
+    import PesanForm from '$lib/components/PesanForm.svelte';
     import { fade } from 'svelte/transition';
     export let data;
     export let form;
@@ -53,6 +54,8 @@
 
     $: if (form?.success) { showModal = false; }
 </script>
+
+<PesanForm {form} />
 
 <PageLayout title="Pipeline Penjualan" subtitle="Kelola prospek dan deal secara visual" badge="Sales" {slug} {unit}>
     <div slot="actions">

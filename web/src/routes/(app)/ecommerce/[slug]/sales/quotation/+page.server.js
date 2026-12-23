@@ -1,3 +1,4 @@
+import { kontakMilikUnit } from '$lib/server/kontakUnit';
 import { error, fail } from '@sveltejs/kit';
 import { pesanAman } from '$lib/server/pesanAman';
 import { versiCache } from '$lib/server/cacheVersi';
@@ -8,6 +9,8 @@ import { getCurrentUserId } from '$lib/server/getUser';
 import { todayStrWIB, nowWIB } from '$lib/server/dateUtils';
 import { redis } from '$lib/server/redis';
 import { pusherServer } from '$lib/server/pusher';
+
+class SudahDikonversi extends Error {}
 
 export const load = async ({ params, cookies, depends }) => {
     const userId = await getCurrentUserId(cookies);
@@ -68,10 +71,20 @@ export const actions = {
             });
             if (!unit) return fail(404, { error: 'Unit tidak ditemukan' });
 
-            const items = JSON.parse(itemsRaw);
-            if (!items.length) return fail(400, { error: 'Minimal 1 item produk' });
+            if (!(await kontakMilikUnit(db, unit.id, customerId))) return fail(400, { error: 'Pelanggan tidak ditemukan di unit ini' });
+            let mentah;
+            try { mentah = JSON.parse(itemsRaw); } catch { mentah = null; }
+            if (!Array.isArray(mentah) || !mentah.length || mentah.length > 200) return fail(400, { error: 'Isi 1–200 item produk' });
+            // jumlah, harga, dan total dihitung ulang di server; produk harus milik unit ini
+            const milik = new Set((await db.select({ id: products.id }).from(products).where(eq(products.unitId, unit.id))).map((p) => p.id));
+            const items = mentah.map((i) => {
+                const qty = Number(i?.qty), price = Number(i?.price), id = i?.product_id ? String(i.product_id) : null;
+                return { product_id: id, product_name: String(i?.product_name || '').trim(), qty, price, total: qty * price };
+            });
+            if (items.some((i) => !Number.isInteger(i.qty) || i.qty <= 0 || !Number.isFinite(i.price) || i.price < 0)) return fail(400, { error: 'Jumlah harus lebih dari 0 dan harga tidak boleh minus' });
+            if (items.some((i) => i.product_id && !milik.has(i.product_id))) return fail(400, { error: 'Produk tidak ditemukan di unit ini' });
 
-            const totalAmount = items.reduce((s, i) => s + Number(i.total || 0), 0);
+            const totalAmount = items.reduce((s, i) => s + i.total, 0);
             const quotationNumber = `QUO-${unit.id}-${Date.now()}`;
 
             await db.transaction(async (tx) => {
@@ -145,7 +158,13 @@ export const actions = {
             if (q.status !== 'ACCEPTED') return fail(400, { error: 'Hanya quotation ACCEPTED yang bisa dikonversi' });
 
             let soId;
+            const penanda = `Dari Quotation #${q.quotationNumber}`;
             await db.transaction(async (tx) => {
+                // kunci penawarannya dulu: dua klik bersamaan tidak membuat dua sales order
+                await tx.select({ id: quotations.id }).from(quotations).where(eq(quotations.id, qId)).for('update');
+                const [sudah] = await tx.select({ nomor: salesOrders.orderNumber }).from(salesOrders)
+                    .where(and(eq(salesOrders.unitId, unit.id), eq(salesOrders.notes, penanda))).limit(1);
+                if (sudah) throw new SudahDikonversi(`Penawaran ini sudah menjadi sales order ${sudah.nomor}`);
                 const orderNumber = `SO-${unit.id}-${Date.now()}`;
                 const [res] = await tx.insert(salesOrders).values({
                     orderNumber,
@@ -153,7 +172,7 @@ export const actions = {
                     customerId: q.customerId,
                     totalAmount: q.totalAmount,
                     status: 'PENDING',
-                    notes: `Dari Quotation #${q.quotationNumber}`
+                    notes: penanda
                 });
                 soId = res.insertId;
 
@@ -175,7 +194,7 @@ export const actions = {
                 await tx.insert(riwayatAksi).values({
                     userId,
                     unitId: unit.id,
-                    pesan: `Quotation #${q.quotationNumber} → Sales Order #${orderNumber}`,
+                    pesan: `Quotation #${q.quotationNumber} menjadi Sales Order #${orderNumber}`,
                     tipe: 'success',
                     kategori: 'SALES',
                     link: `/ecommerce/${slug}/sales/order`
@@ -189,6 +208,7 @@ export const actions = {
 
             return { success: true, message: `Sales Order berhasil dibuat dari Quotation!`, soId };
         } catch (err) {
+            if (err instanceof SudahDikonversi) return fail(400, { error: err.message });
             console.error('[Convert Quotation]', err);
             return fail(500, { error: 'Gagal konversi: ' + pesanAman(err) });
         }

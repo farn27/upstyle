@@ -79,7 +79,7 @@ describe.skipIf(!TEST_DB)('asap: semua load halaman', () => {
 				const st = e?.status;
 				if ((st && st < 500) || e?.location) continue; // redirect / 4xx disengaja
 				// Dua dasbor ini membungkus galat kueri relasional (LATERAL, tak didukung MariaDB lokal) jadi "Database error"
-				if (st === 500 && /\/(layanan|sales)\/\[slug\]$/.test(rute)) { lewat.push(rute); continue; }
+				if (st === 500 && /\/(layanan|sales)$/.test(rute)) { lewat.push(rute); continue; }
 				const pesan = String(e?.cause?.message || e?.body?.message || e?.message || e);
 				const sebab = String(e?.cause?.cause?.message || e?.cause?.message || '');
 				if (/LATERAL|lateral|right syntax to use near '\(select json_|Unknown column '[a-z]+[A-Z]\w*\.\w+' in 'WHERE'|Unknown column '(products|attendance|payables|receivables|quotations)\.\w+' in 'WHERE'/.test(pesan + sebab)) { lewat.push(rute); continue; }

@@ -93,14 +93,8 @@ export const actions = {
 
                 // Buat deal baru di pipeline
                 await tx.insert(crmDeals).values({
-                    title: `Lead: ${nama}`,
-                    unitId: unit.id,
-                    contactId: contactId,
-                    salesOwnerId: userId,
-                    stage: 'lead_in', // stage awal pipeline
-                    value: 0,
-                    priority: 'medium',
-                    status: 'open'
+                    ownerId: userId, unitId: unit.id, kontakId: contactId, salesOwnerId: userId,
+                    namaDeal: `Lead: ${nama}`.slice(0, 200), nilai: '0', stage: 'prospek', status: 'open'
                 });
 
                 await tx.update(marketingLeads)

@@ -1,7 +1,9 @@
 <script>
     import { enhance } from '$app/forms';
     import PageLayout from '$lib/components/PageLayout.svelte';
+    import PesanForm from '$lib/components/PesanForm.svelte';
     import { fade } from 'svelte/transition';
+    import { page } from '$app/stores';
     export let data; export let form;
     // reaktif: ikut diperbarui setelah simpan/hapus (dulu salinan sekali → data basi)
     $: ({ unit, tickets, contacts, statusFilter, priorityFilter } = data);
@@ -9,12 +11,16 @@
     const STATUS_COLOR = { OPEN:'bg-amber-100 text-amber-700', IN_PROGRESS:'bg-sky-100 text-sky-700', RESOLVED:'bg-emerald-100 text-emerald-700', CLOSED:'bg-slate-100 text-slate-500' };
     const NEXT_STATUS = { OPEN:'IN_PROGRESS', IN_PROGRESS:'RESOLVED', RESOLVED:'CLOSED' };
     let showModal = false;
-    let selectedTicket = null;
+    // dibuka dari dasbor layanan: ?tiket=<id> langsung menampilkan tiketnya
+    let tiketId = Number($page.url.searchParams.get('tiket')) || null;
+    $: selectedTicket = tickets.find((t) => t.id === tiketId) || null; // ikut diperbarui setelah balas/ubah status
     let replyText = '';
     $: if (form?.success) { showModal = false; replyText = ''; }
     const STATUSES = ['all','OPEN','IN_PROGRESS','RESOLVED','CLOSED'];
     const STATUS_LABELS = { all:'Semua', OPEN:'Terbuka', IN_PROGRESS:'Diproses', RESOLVED:'Selesai', CLOSED:'Ditutup' };
 </script>
+
+<PesanForm {form} />
 
 <PageLayout title="Tiket Pelanggan" subtitle="Kelola keluhan dan pertanyaan pelanggan" badge="CS" slug={unit.slug} {unit}>
     <div slot="actions">
@@ -49,7 +55,7 @@
                 <tbody class="divide-y divide-slate-50 dark:divide-slate-800">
                     {#each tickets as ticket}
                     <tr class="text-xs hover:bg-slate-50 dark:hover:bg-slate-800/40 transition cursor-pointer"
-                        on:click={() => selectedTicket = selectedTicket?.id === ticket.id ? null : ticket}>
+                        on:click={() => tiketId = tiketId === ticket.id ? null : ticket.id}>
                         <td class="px-4 py-3">
                             <div class="font-bold text-slate-800 dark:text-slate-200 truncate max-w-[180px]">{ticket.subject}</div>
                             <div class="text-[9px] text-slate-400 font-mono mt-0.5">#{ticket.ticketNumber}</div>
