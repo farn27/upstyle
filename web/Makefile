@@ -74,7 +74,7 @@ migrate-bp:
 	@echo "✅ Business plan migration selesai"
 
 db-backup:
-	docker exec bizgrow_mysql mysqldump -u root -p finance_engine_db > backup_$(shell date +%Y%m%d_%H%M%S).sql
+	sudo bizgrow-backup jalankan
 	@echo "✅ Backup tersimpan"
 
 # ─── Health ───────────────────────────────────────────────────────────────────

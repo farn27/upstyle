@@ -218,19 +218,11 @@ Untuk multi-server Socket.io, perlu Redis adapter (sudah disiapkan di kode).
 
 ## Backup
 
-### Database backup otomatis
+Backup harian terenkripsi, dengan salinan ke luar VPS dan uji pulih tiap Minggu. Cara pasang, memulihkan, dan mengatasi masalah ada di [scripts/backup/README.md](scripts/backup/README.md).
 
 ```bash
-# Buat cron backup harian (di VPS)
-echo "0 2 * * * cd /opt/bizgrow/web && make db-backup" | crontab -
-
-# Backup disimpan di direktori project dengan nama backup_YYYYMMDD_HHMMSS.sql
-```
-
-### Restore backup
-
-```bash
-docker exec -i bizgrow_mysql mysql -u root -p finance_engine_db < backup_20260801_020000.sql
+sudo bash scripts/backup/pasang.sh   # sekali saja
+sudo bizgrow-backup jalankan         # backup sekarang
 ```
 
 ---

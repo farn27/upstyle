@@ -1,0 +1,10 @@
+[Unit]
+Description=Jadwal backup database Bizgrow (setiap hari 02.30 WIB)
+
+[Timer]
+OnCalendar=*-*-* 02:30:00 Asia/Jakarta
+# Kalau VPS sedang mati pukul 02.30, backup dijalankan begitu menyala
+Persistent=true
+
+[Install]
+WantedBy=timers.target
