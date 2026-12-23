@@ -6,7 +6,7 @@ import { eq, and, desc, sql, gte, lte } from 'drizzle-orm';
 import { getCurrentUserId } from '$lib/server/getUser';
 import { log } from '$lib/server/logger';
 import { buatLaporanKeuangan } from '$lib/server/laporanKeuangan';
-import { thisMonthWIB } from '$lib/server/dateUtils';
+import { thisMonthWIB, tanggalWIBPlusHari } from '$lib/server/dateUtils';
 
 export async function GET({ url, cookies, request }) {
     const userId = await getCurrentUserId(cookies, request);
@@ -27,6 +27,10 @@ export async function GET({ url, cookies, request }) {
     const type = url.searchParams.get('type') || 'summary';
     const start = url.searchParams.get('start');
     const end = url.searchParams.get('end');
+    const tglSah = (/** @type {string | null} */ t) => !t || (/^\d{4}-\d{2}-\d{2}$/.test(t) && !Number.isNaN(Date.parse(t)));
+    if (!tglSah(start) || !tglSah(end)) {
+        return json({ success: false, message: 'Format tanggal YYYY-MM-DD' }, { status: 400 });
+    }
 
     try {
         // Laporan lengkap sama dengan halaman web: dashboard analisis + laba rugi + neraca (double-entry)
@@ -156,61 +160,20 @@ export async function GET({ url, cookies, request }) {
         }
 
         if (type === 'neraca') {
-            // Balance Sheet - Assets, Liabilities, Equity
-            const whereConditions = [eq(transaksi.unitId, unitId)];
-            if (start && end) {
-                whereConditions.push(sql`DATE(${transaksi.tanggal}) BETWEEN ${start} AND ${end}`);
-            } else if (start) {
-                whereConditions.push(sql`DATE(${transaksi.tanggal}) >= ${start}`);
-            } else if (end) {
-                whereConditions.push(sql`DATE(${transaksi.tanggal}) <= ${end}`);
-            }
-
-            const [agg] = await db.select({
-                totalPendapatan: sql`COALESCE(SUM(CASE WHEN ${transaksi.kategoriTrx} = 'MASUK' THEN ${transaksi.nominal} ELSE 0 END), 0)`,
-                totalPengeluaran: sql`COALESCE(SUM(CASE WHEN ${transaksi.kategoriTrx} = 'KELUAR' THEN ${transaksi.nominal} ELSE 0 END), 0)`
-            })
-            .from(transaksi)
-            .where(and(...whereConditions));
-
-            const totalAset = Number(agg?.totalPendapatan || 0);
-            const totalLiabilitas = Number(agg?.totalPengeluaran || 0);
-            const totalEkuitas = totalAset - totalLiabilitas;
-
-            // Breakdown by category
-            const categoryBreakdown = await db.select({
-                kategori: transaksi.kategori,
-                kategoriTrx: transaksi.kategoriTrx,
-                total: sql`COALESCE(SUM(${transaksi.nominal}), 0)`
-            })
-            .from(transaksi)
-            .where(and(...whereConditions))
-            .groupBy(transaksi.kategori, transaksi.kategoriTrx);
-
-            const aset = [];
-            const liabilitas = [];
-            
-            for (const row of categoryBreakdown) {
-                const item = {
-                    kategori: row.kategori || 'Lain-lain',
-                    total: Number(row.total || 0)
-                };
-                
-                if (row.kategoriTrx === 'MASUK') {
-                    aset.push(item);
-                } else if (row.kategoriTrx === 'KELUAR') {
-                    liabilitas.push(item);
-                }
-            }
-
+            // Neraca double-entry yang sama dengan halaman web. (Dulu: "aset" = total uang masuk, "liabilitas" = total
+            // uang keluar, dan memakai kolom transaksi.kategori yang tidak ada → selalu galat 500.)
+            const { year, month } = thisMonthWIB();
+            const [thn, bln] = end ? end.split('-').map(Number) : [year, month];
+            const { neraca } = await buatLaporanKeuangan({ id: unitId }, thn, String(bln));
+            const baris = (/** @type {any[]} */ a) => a.map((x) => ({ kategori: x.namaAkun, total: Number(x.saldo || 0) }));
             return json({
                 success: true,
                 data: {
-                    totalAset,
-                    totalLiabilitas,
-                    totalEkuitas,
-                    aset,
-                    liabilitas
+                    totalAset: neraca.totalAset,
+                    totalLiabilitas: neraca.totalLiabilitas,
+                    totalEkuitas: neraca.totalEkuitas,
+                    aset: baris([...neraca.asetLancar, ...neraca.asetTetap]),
+                    liabilitas: baris([...neraca.liabilitasLancar, ...neraca.liabilitasJangkaPanjang])
                 }
             });
         }
@@ -227,7 +190,7 @@ export async function GET({ url, cookies, request }) {
                 const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
                 if (diffDays > 0) daysCount = diffDays;
             } else {
-                whereConditions.push(sql`${transaksi.tanggal} >= DATE_SUB(NOW(), INTERVAL 30 DAY)`);
+                whereConditions.push(sql`${transaksi.tanggal} >= ${tanggalWIBPlusHari(-30)}`);
             }
 
             const [analyticsRow] = await db.select({
@@ -278,7 +241,7 @@ export async function GET({ url, cookies, request }) {
         .from(transaksi)
         .where(and(
             eq(transaksi.unitId, unitId),
-            sql`${transaksi.tanggal} >= DATE_SUB(NOW(), INTERVAL 30 DAY)`
+            sql`${transaksi.tanggal} >= ${tanggalWIBPlusHari(-30)}`
         ));
 
         const totalMasuk = Number(summaryRow?.totalMasuk || 0);

@@ -65,7 +65,7 @@ fun BarcodeScannerScreen(viewModel: AppViewModel) {
                                 Text(hasil.nama, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                 Text("Stok ${hasil.stok}" + if (hasil.sku.isNotBlank()) " • ${hasil.sku}" else "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            Text(hasil.hargaJual.rupiah(), fontWeight = FontWeight.Bold, color = BizgrowColors.Primary)
+                            Text(hasil.hargaJual.rupiah(), fontWeight = FontWeight.Bold, color = BizgrowColors.PrimaryTeks)
                         }
                         Spacer(Modifier.height(10.dp))
                         if (hasil.perluPilihVarian) {

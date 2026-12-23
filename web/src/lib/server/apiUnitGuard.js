@@ -21,8 +21,8 @@ function keAngka(nilai) {
 }
 
 /**
- * Kumpulkan semua unitId dari body JSON: level atas + satu level objek di dalamnya
- * (mis. { transaction: { unitId } }, { asset: { unitId } }) + isi array level atas.
+ * Kumpulkan semua unitId dari body JSON sampai 4 tingkat ke dalam
+ * (mis. { transaction: { unitId } }, { items: [{ unitId }] }).
  * @param {unknown} body
  * @returns {number[]}
  */
@@ -33,14 +33,14 @@ export function unitIdDariBody(body) {
 	const telusuri = (obj, kedalaman) => {
 		if (!obj || typeof obj !== 'object') return;
 		if (Array.isArray(obj)) {
-			if (kedalaman <= 1) obj.forEach((x) => telusuri(x, kedalaman + 1));
+			if (kedalaman < 4) obj.forEach((x) => telusuri(x, kedalaman + 1));
 			return;
 		}
 		for (const [kunci, nilai] of Object.entries(obj)) {
 			if (NAMA_FIELD.has(kunci)) {
 				const n = keAngka(nilai);
 				if (n !== null) hasil.push(n);
-			} else if (kedalaman < 1 && nilai && typeof nilai === 'object') {
+			} else if (kedalaman < 4 && nilai && typeof nilai === 'object') {
 				telusuri(nilai, kedalaman + 1);
 			}
 		}
@@ -63,12 +63,24 @@ export async function kumpulkanUnitId(url, request) {
 			if (n !== null) ids.push(n);
 		}
 	}
-	const jenis = request.headers.get('content-type') || '';
-	if (request.method !== 'GET' && request.method !== 'HEAD' && jenis.includes('application/json')) {
+	if (request.method !== 'GET' && request.method !== 'HEAD') {
+		// Endpoint memakai request.json() yang TIDAK peduli Content-Type. Jadi isi harus diperiksa apa pun
+		// Content-Type-nya; dulu "application/octet-stream" atau "Application/JSON" melewati guard ini.
+		const jenis = (request.headers.get('content-type') || '').toLowerCase();
 		try {
-			ids.push(...unitIdDariBody(await request.clone().json()));
+			if (jenis.includes('multipart/form-data') || jenis.includes('application/x-www-form-urlencoded')) {
+				const form = await request.clone().formData();
+				for (const kunci of NAMA_FIELD) {
+					for (const v of form.getAll(kunci)) {
+						const n = keAngka(v);
+						if (n !== null) ids.push(n);
+					}
+				}
+			} else {
+				ids.push(...unitIdDariBody(await request.clone().json()));
+			}
 		} catch {
-			// body bukan JSON valid → biar endpoint yang membalas 400/422
+			// body bukan JSON/form valid → endpoint juga gagal membacanya dan membalas 400/422
 		}
 	}
 	return ids;

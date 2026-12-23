@@ -26,10 +26,11 @@ import {
 	journalEntries,
 	journalEntryLines
 } from '$lib/server/schema';
-import { nowWIB, todayStrWIB } from '$lib/server/dateUtils';
+import { nowWIB } from '$lib/server/dateUtils';
+import { periodeTerkunci } from '$lib/server/periodeTutup';
 import { bisaDijual } from '$lib/jenisProduk';
 import { getActivePosFeatures } from '$lib/posFeatures';
-import { pilihAkunDefault } from '$lib/server/catatTransaksi';
+import { pastikanCoaStandar, pilihAkunDefault } from '$lib/server/catatTransaksi';
 import { hitungPpn, tarifPpnAktif, pastikanAkunPpnKeluaran, pastikanAkunServis, pastikanAkunPajakResto } from '$lib/server/pajak';
 import { jurnalHpp } from '$lib/server/jurnalOtomatis';
 import { hitungBiayaTambahan } from '$lib/posProfil';
@@ -122,7 +123,8 @@ export function bagiNilaiBersih(bruto, total) {
  *   orderType?: string | null, tableNumber?: string | null, queueNumber?: string | null, notes?: string | null,
  *   kenaiPpn?: boolean, ppnInklusif?: boolean,
  *   orderNumber?: string | null,
- *   izinkanStokKurang?: boolean
+ *   izinkanStokKurang?: boolean,
+ *   waktu?: Date | null
  * }} InputCheckout
  *
  * @typedef {{
@@ -132,6 +134,21 @@ export function bagiNilaiBersih(bruto, total) {
  *   setelahOrder?: ((tx: any, o: { orderId: number, orderNumber: string, jenisOrder: string, baris: { produkId: string, nama: string, qty: number, kategoriId: number | null }[] }) => Promise<void>) | null
  * }} KonteksCheckout
  */
+
+/** Tanggal kalender WIB (YYYY-MM-DD) dari sebuah waktu. */
+const tanggalWIB = (/** @type {Date} */ d) => new Date(d.getTime() + 7 * 36e5).toISOString().slice(0, 10);
+
+/**
+ * Waktu penjualan sebenarnya dari nomor order aplikasi (`ORD-<milidetik>[-ACAK]`) bila order itu baru terkirim
+ * belakangan karena HP sempat offline. null = pakai waktu server (order biasa, jam HP melenceng, atau lebih dari 30 hari).
+ * @param {unknown} orderNumber @param {number} [kini]
+ */
+export function waktuOrderOffline(orderNumber, kini = Date.now()) {
+	const m = /^ORD-(\d{13})(?:-[A-Z0-9]{4,12})?$/.exec(String(orderNumber || ''));
+	if (!m) return null;
+	const telat = kini - Number(m[1]);
+	return telat > 2 * 60_000 && telat < 30 * 864e5 ? new Date(Number(m[1])) : null;
+}
 
 /**
  * Jalankan checkout dalam satu transaksi basis data.
@@ -161,7 +178,10 @@ export async function prosesCheckoutPos(db, ctx, input) {
 	);
 	const namaPelanggan = String(input.customerName || '').trim().slice(0, 150);
 	const orderNumber = String(input.orderNumber || '').trim().slice(0, 100) || `POS-${unitId}-${Date.now()}-${crypto.randomInt(100, 999)}`;
-	const sekarang = nowWIB();
+	// Penjualan offline memakai jam saat benar-benar terjadi, kecuali periodenya sudah ditutup buku
+	const waktuOffline = input.waktu instanceof Date && !(await periodeTerkunci(db, unitId, tanggalWIB(input.waktu))) ? input.waktu : null;
+	const sekarang = waktuOffline || nowWIB();
+	const tanggalJurnal = tanggalWIB(sekarang);
 
 	/** @type {any} */
 	let hasil = null;
@@ -245,7 +265,7 @@ export async function prosesCheckoutPos(db, ctx, input) {
 				? eq(vouchers.id, Number(input.voucherId))
 				: eq(vouchers.code, String(input.voucherCode).trim());
 			[voucher] = await tx.select().from(vouchers).where(and(syarat, eq(vouchers.unitId, unitId))).limit(1);
-			const hariIni = todayStrWIB();
+			const hariIni = tanggalJurnal; // voucher dinilai pada hari penjualannya
 			const sah =
 				voucher &&
 				voucher.isActive &&
@@ -454,12 +474,14 @@ export async function prosesCheckoutPos(db, ctx, input) {
 
 		// 9. Jurnal: Debit kas/bank sesuai metode bayar, Kredit pendapatan (+ PPN keluaran)
 		if (total > 0) {
+			// Unit baru yang langsung berjualan belum punya daftar akun; tanpa ini penjualannya tidak berjurnal
+			await pastikanCoaStandar(tx, unitId);
 			const akun = await pilihAkunDefault(tx, unitId, 'MASUK', metodeUtama);
 			if (akun.kasCoaId && akun.coaId) {
 				const [jurnal] = await tx.insert(journalEntries).values({
 					unitId,
 					userId: pemilikId,
-					tanggal: todayStrWIB(),
+					tanggal: tanggalJurnal,
 					nomorJurnal: `JRN-${orderNumber}`.slice(0, 50),
 					referensi: orderNumber,
 					memo: `Pendapatan POS ${namaPelanggan || 'Umum'}`,
@@ -503,7 +525,7 @@ export async function prosesCheckoutPos(db, ctx, input) {
 				.where(eq(posOrderItems.orderId, orderId));
 			await jurnalHpp(
 				tx,
-				{ unitId, userId: pemilikId, nomor: `HPP-${orderNumber}`, referensi: orderNumber, memo: `HPP penjualan POS ${orderNumber}`, sourceType: 'POS_HPP', sourceId: orderId },
+				{ unitId, userId: pemilikId, nomor: `HPP-${orderNumber}`, referensi: orderNumber, memo: `HPP penjualan POS ${orderNumber}`, sourceType: 'POS_HPP', sourceId: orderId, tanggal: tanggalJurnal },
 				barisOrder.map((/** @type {any} */ b) => ({ productId: b.productId, nilai: Number(b.modal || 0), kunci: b.id, nama: `${b.nama} (${b.qty}x)` }))
 			);
 		}

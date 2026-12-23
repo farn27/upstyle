@@ -98,6 +98,31 @@ describe.skipIf(!TEST_DB)('guardUnitApiApp — database sungguhan', () => {
 		expect(await guard(db, e, ids.userA)).toBeNull();
 		expect(await e.request.json()).toEqual({ transaction: { unitId: ids.unitA, nominal: 5 } });
 	});
+
+	// Celah nyata (Des 2026): endpoint memakai request.json() yang tidak melihat Content-Type, sedangkan guard dulu
+	// hanya memeriksa "application/json" persis → akun lain bisa menulis ke unit yang bukan miliknya.
+	it.each(['application/octet-stream', 'Application/JSON', 'text/plain', ''])('Content-Type "%s" tidak bisa melewati guard', async (jenis) => {
+		const url = new URL('http://x/api/app/products/categories');
+		/** @param {any} unitId */
+		const kirim = (unitId) => {
+			const request = new Request(url, { method: 'POST', body: new TextEncoder().encode(JSON.stringify({ unitId, namaKategori: 'CELAH' })), headers: jenis ? { 'content-type': jenis } : {} });
+			return guard(db, { url, request }, ids.userA);
+		};
+		expect((await kirim(ids.unitB))?.status).toBe(404);
+		expect(await kirim(ids.unitA)).toBeNull();
+	});
+
+	it('unitId di form-data dan yang bersarang dalam ikut diperiksa; body tetap bisa dibaca endpoint', async () => {
+		const url = new URL('http://x/api/app/import');
+		const form = new FormData();
+		form.set('unitId', String(ids.unitB));
+		expect((await guard(db, { url, request: new Request(url, { method: 'POST', body: form }) }, ids.userA))?.status).toBe(404);
+		const dalam = new Request(url, { method: 'POST', body: JSON.stringify({ unitId: ids.unitA, data: { baris: [{ unitId: ids.unitB }] } }), headers: { 'content-type': 'application/json' } });
+		expect((await guard(db, { url, request: dalam }, ids.userA))?.status).toBe(404);
+		const sah = new Request(url, { method: 'POST', body: JSON.stringify({ unitId: ids.unitA }), headers: { 'content-type': 'application/json' } });
+		expect(await guard(db, { url, request: sah }, ids.userA)).toBeNull();
+		expect(await sah.json()).toEqual({ unitId: ids.unitA });
+	});
 });
 
 // ─── Lewat hooks.server.js sungguhan (memastikan guard benar-benar terpasang) ──

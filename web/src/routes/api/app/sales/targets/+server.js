@@ -294,14 +294,14 @@ export async function PUT({ request, cookies }) {
                 return json({ success: false, message: 'Tidak ada data yang diubah' }, { status: 400 });
             }
 
-            const target = await db.query.salesTargets.findFirst({ where: eq(salesTargets.id, Number(targetId)) });
+            const target = await db.query.salesTargets.findFirst({ where: eq(salesTargets.id, Number(targetId) || 0) });
             if (!target || !(await unitMilikUser(db, userId, target.unitId))) {
                 return json({ success: false, message: 'Target tidak ditemukan' }, { status: 404 });
             }
 
             await db.update(salesTargets)
                 .set(updates)
-                .where(eq(salesTargets.id, Number(targetId)));
+                .where(eq(salesTargets.id, Number(targetId) || 0));
 
             await db.insert(riwayatAksi).values({
                 userId,
@@ -321,14 +321,14 @@ export async function PUT({ request, cookies }) {
                 return json({ success: false, message: 'commissionId wajib diisi' }, { status: 400 });
             }
 
-            const komisi = await db.query.salesCommissions.findFirst({ where: eq(salesCommissions.id, Number(commissionId)) });
+            const komisi = await db.query.salesCommissions.findFirst({ where: eq(salesCommissions.id, Number(commissionId) || 0) });
             if (!komisi || !(await unitMilikUser(db, userId, komisi.unitId))) {
                 return json({ success: false, message: 'Komisi tidak ditemukan' }, { status: 404 });
             }
 
             await db.update(salesCommissions)
                 .set({ status: 'PAID' })
-                .where(eq(salesCommissions.id, Number(commissionId)));
+                .where(eq(salesCommissions.id, Number(commissionId) || 0));
 
             await db.insert(riwayatAksi).values({
                 userId,
@@ -364,12 +364,12 @@ export async function DELETE({ url, cookies, request }) {
 
     try {
         if (type === 'target') {
-            const target = await db.query.salesTargets.findFirst({ where: eq(salesTargets.id, Number(id)) });
+            const target = await db.query.salesTargets.findFirst({ where: eq(salesTargets.id, Number(id) || 0) });
             if (!target || !(await unitMilikUser(db, userId, target.unitId))) {
                 return json({ success: false, message: 'Target tidak ditemukan' }, { status: 404 });
             }
             await db.delete(salesTargets)
-                .where(eq(salesTargets.id, Number(id)));
+                .where(eq(salesTargets.id, Number(id) || 0));
 
             await db.insert(riwayatAksi).values({
                 userId,
@@ -383,12 +383,12 @@ export async function DELETE({ url, cookies, request }) {
         }
 
         if (type === 'commission') {
-            const komisi = await db.query.salesCommissions.findFirst({ where: eq(salesCommissions.id, Number(id)) });
+            const komisi = await db.query.salesCommissions.findFirst({ where: eq(salesCommissions.id, Number(id) || 0) });
             if (!komisi || !(await unitMilikUser(db, userId, komisi.unitId))) {
                 return json({ success: false, message: 'Komisi tidak ditemukan' }, { status: 404 });
             }
             await db.delete(salesCommissions)
-                .where(eq(salesCommissions.id, Number(id)));
+                .where(eq(salesCommissions.id, Number(id) || 0));
 
             await db.insert(riwayatAksi).values({
                 userId,

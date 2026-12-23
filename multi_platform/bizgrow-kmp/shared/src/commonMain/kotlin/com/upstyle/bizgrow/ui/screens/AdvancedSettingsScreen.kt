@@ -348,7 +348,7 @@ private fun ProfilTab(
 ) {
     if (state.isLoading) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = BizgrowColors.Primary)
+            CircularProgressIndicator(color = BizgrowColors.PrimaryTeks)
         }
         return
     }
@@ -408,7 +408,7 @@ private fun ProfilTab(
             ) {
                 Text("Keamanan", style = MaterialTheme.typography.labelLarge, color = BizgrowColors.Gray700, fontWeight = FontWeight.Bold)
                 TextButton(onClick = onShowPasswordDialog) {
-                    Text("Ubah Password", color = BizgrowColors.Primary, fontWeight = FontWeight.Bold)
+                    Text("Ubah Password", color = BizgrowColors.PrimaryTeks, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -462,7 +462,7 @@ private fun WorkspaceTab(
                 Text("Unit Bisnis", style = MaterialTheme.typography.labelLarge, color = BizgrowColors.Gray700, fontWeight = FontWeight.Bold)
                 TextButton(onClick = onAddUnit) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Text(" Tambah", color = BizgrowColors.Primary, fontWeight = FontWeight.Bold)
+                    Text(" Tambah", color = BizgrowColors.PrimaryTeks, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -495,13 +495,13 @@ private fun WorkspaceTab(
                             Icon(
                                 Icons.Default.Business,
                                 contentDescription = null,
-                                tint = if (isActive) BizgrowColors.Primary else BizgrowColors.Gray400
+                                tint = if (isActive) BizgrowColors.PrimaryTeks else BizgrowColors.Gray400
                             )
                             Column {
                                 Text(
                                     unit.name,
                                     fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (isActive) BizgrowColors.Primary else BizgrowColors.Gray950,
+                                    color = if (isActive) BizgrowColors.PrimaryTeks else BizgrowColors.Gray950,
                                     fontSize = 14.sp
                                 )
                                 Text(
@@ -513,7 +513,7 @@ private fun WorkspaceTab(
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (isActive) {
-                                Icon(Icons.Default.Check, contentDescription = "Aktif", tint = BizgrowColors.Primary, modifier = Modifier.size(20.dp))
+                                Icon(Icons.Default.Check, contentDescription = "Aktif", tint = BizgrowColors.PrimaryTeks, modifier = Modifier.size(20.dp))
                             }
                             if (units.size > 1) {
                                 IconButton(onClick = { onDeleteUnit(unit) }) {

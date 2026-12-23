@@ -206,7 +206,7 @@ internal fun BarisAktivitas(a: CrmActivity) {
                     Text(TIPE_AKTIVITAS.firstOrNull { it.first == a.tipe }?.second ?: a.tipe, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     Text(a.tanggal.tanggalJam(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                a.contact?.let { Text(it.nama, style = MaterialTheme.typography.labelMedium, color = BizgrowColors.Primary) }
+                a.contact?.let { Text(it.nama, style = MaterialTheme.typography.labelMedium, color = BizgrowColors.PrimaryTeks) }
                 if (!a.catatan.isNullOrBlank()) Text(a.catatan, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

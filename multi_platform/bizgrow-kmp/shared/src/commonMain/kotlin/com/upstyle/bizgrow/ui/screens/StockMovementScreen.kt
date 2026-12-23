@@ -99,7 +99,7 @@ fun StockMovementScreen(viewModel: AppViewModel, productId: String) {
                     Surface(
                         modifier = Modifier.clickable { filterType = key },
                         shape = RoundedCornerShape(20.dp),
-                        color = if (isSelected) BizgrowColors.Primary else BizgrowColors.White,
+                        color = if (isSelected) BizgrowColors.Primary else BizgrowColors.Surface,
                         contentColor = if (isSelected) BizgrowColors.White else BizgrowColors.Gray700,
                         border = if (!isSelected) BorderStroke(1.dp, BizgrowColors.Gray200) else null
                     ) {
@@ -120,7 +120,7 @@ fun StockMovementScreen(viewModel: AppViewModel, productId: String) {
             when {
                 isLoading && movements.isEmpty() -> {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = BizgrowColors.Primary)
+                        CircularProgressIndicator(color = BizgrowColors.PrimaryTeks)
                     }
                 }
                 error != null && movements.isEmpty() -> {
@@ -132,7 +132,7 @@ fun StockMovementScreen(viewModel: AppViewModel, productId: String) {
                             Icon(Icons.Default.Error, null, Modifier.size(64.dp), tint = BizgrowColors.Danger)
                             Text("Gagal memuat data", color = BizgrowColors.Danger, fontWeight = FontWeight.Medium)
                             TextButton(onClick = { viewModel.loadStockMovements(productId) }) {
-                                Text("Coba lagi", color = BizgrowColors.Primary, fontWeight = FontWeight.Bold)
+                                Text("Coba lagi", color = BizgrowColors.PrimaryTeks, fontWeight = FontWeight.Bold)
                             }
                         }
                     }

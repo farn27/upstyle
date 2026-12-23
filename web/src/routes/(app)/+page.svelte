@@ -36,7 +36,7 @@
         { 
             name: 'Penjualan (CRM)', 
             desc: 'Kelola pipeline deal penjualan & CRM.',
-            path: '/ecommerce/sales', 
+            path: '/ecommerce', 
             icon: Target,
             iconClass: 'from-violet-500 to-indigo-600 text-white shadow-indigo-500/20',
             bgClass: 'bg-white dark:bg-slate-900 border-slate-100 hover:border-indigo-200'
@@ -44,7 +44,7 @@
         { 
             name: 'Pemasaran (Ads)', 
             desc: 'Analisis ads tracking & voucher campaign.',
-            path: '/ecommerce/marketing', 
+            path: '/ecommerce', 
             icon: Megaphone,
             iconClass: 'from-pink-500 to-fuchsia-650 text-white shadow-fuchsia-500/20',
             bgClass: 'bg-white dark:bg-slate-900 border-slate-100 hover:border-fuchsia-200'
@@ -52,7 +52,7 @@
         { 
             name: 'Layanan CS', 
             desc: 'Sistem komplain & resolusi SLA support.',
-            path: '/ecommerce/layanan', 
+            path: '/ecommerce', 
             icon: LifeBuoy,
             iconClass: 'from-cyan-500 to-blue-600 text-white shadow-cyan-500/20',
             bgClass: 'bg-white dark:bg-slate-900 border-slate-100 hover:border-cyan-200'

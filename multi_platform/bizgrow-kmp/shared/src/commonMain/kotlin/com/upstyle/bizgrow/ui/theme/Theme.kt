@@ -106,6 +106,18 @@ val LocalBizPalette = staticCompositionLocalOf { LightPalette }
  * Warna merek + alias netral lama. Warna netral & "Light" sekarang adaptif (ikut dark mode)
  * sehingga layar lama yang memakai BizgrowColors.Gray950 / Background ikut benar di mode gelap.
  */
+/** Warna tua yang redup di latar gelap diganti padanan terangnya; warna lain dan tema terang tidak berubah. */
+@Composable
+@ReadOnlyComposable
+fun Color.diTema(): Color = if (!LocalBizPalette.current.isDark) this else when (this) {
+    BizgrowColors.Primary, BizgrowColors.PrimaryDark, BizgrowColors.PrimaryDarker -> BizgrowColors.PrimaryMid
+    BizgrowColors.Violet -> Color(0xFFA78BFA)
+    BizgrowColors.SecondaryDark -> BizgrowColors.Secondary
+    BizgrowColors.WarningDark -> BizgrowColors.Warning
+    BizgrowColors.DangerDark -> BizgrowColors.Danger
+    else -> this
+}
+
 object BizgrowColors {
     // Merek — Indigo-violet
     val Primary          = Color(0xFF5048E5)
@@ -157,6 +169,8 @@ object BizgrowColors {
     val Slate100: Color @Composable @ReadOnlyComposable get() = Gray100
     val Slate50: Color @Composable @ReadOnlyComposable get() = Gray50
 
+    /** Ungu merek untuk teks & ikon: lebih terang di tema gelap supaya terbaca. Untuk latar tombol tetap pakai [Primary]. */
+    val PrimaryTeks: Color @Composable @ReadOnlyComposable get() = Primary.diTema()
     val PrimaryLight: Color @Composable @ReadOnlyComposable get() = LocalBizPalette.current.primaryLight
     val SuccessLight: Color @Composable @ReadOnlyComposable get() = LocalBizPalette.current.successLight
     val WarningLight: Color @Composable @ReadOnlyComposable get() = LocalBizPalette.current.warningLight

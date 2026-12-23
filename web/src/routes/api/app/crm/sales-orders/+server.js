@@ -91,7 +91,7 @@ export async function PUT({ request, cookies }) {
             return json({ success: false, message: 'Sales order tidak ditemukan' }, { status: 404 });
         }
         await db.update(salesOrders).set({ status }).where(eq(salesOrders.id, Number(orderId)));
-        await db.insert(riwayatAksi).values({ userId, unitId: order.unitId, pesan: `Sales order ${order.orderNumber} → ${status}`, kategori: 'CRM', tipe: 'info' }).catch(() => {});
+        await db.insert(riwayatAksi).values({ userId, unitId: order.unitId, pesan: `Sales order ${order.orderNumber}: ${status}`, kategori: 'CRM', tipe: 'info' }).catch(() => {});
         return json({ success: true, message: 'Status diperbarui' });
     } catch (err) {
         log.api.error({ err }, 'PUT crm/sales-orders');

@@ -4,7 +4,7 @@ import * as schema from '$lib/server/schema';
 import { eq, and, asc, sql, inArray } from 'drizzle-orm';
 import { getCurrentUserId } from '$lib/server/getUser';
 import { thisMonthWIB } from '$lib/server/dateUtils';
-import { inngest } from '$lib/server/inngest';
+import { kirimLatar } from '$lib/server/kirimLatar';
 import { bayarPayroll } from '$lib/server/bayarGaji';
 
 export async function load({ params, cookies }) {
@@ -93,7 +93,7 @@ export const actions = {
 
         // Lempar pekerjaan kirim WA Slip Gaji ke background (Inngest Worker)
         if (payrollIds.length > 0) {
-            await inngest.send({
+            await kirimLatar({
                 name: 'hr/payroll.generated',
                 data: {
                     payrollIds,
@@ -103,7 +103,7 @@ export const actions = {
             });
         }
 
-		return { success: true, message: `Payroll ${month}/${year} berhasil dibuat untuk ${employees.length} karyawan. Notifikasi WA sedang dikirim di background.` };
+		return { success: true, message: `Payroll ${month}/${year} berhasil dibuat untuk ${employees.length} karyawan. Periksa daftarnya, lalu tandai lunas setelah gaji ditransfer.` };
 	},
 
 	markPaid: async ({ params, cookies }) => {

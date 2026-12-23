@@ -156,7 +156,7 @@ fun PilihanField(label: String, pilihan: List<Pair<String, String>>, terpilih: S
                 pilihan.forEach { (nilai, teks) ->
                     DropdownMenuItem(
                         text = { Text(teks) },
-                        trailingIcon = { if (nilai == terpilih) Icon(Icons.Rounded.Check, null, tint = BizgrowColors.Primary) },
+                        trailingIcon = { if (nilai == terpilih) Icon(Icons.Rounded.Check, null, tint = BizgrowColors.PrimaryTeks) },
                         onClick = { buka = false; onPilih(nilai) }
                     )
                 }

@@ -177,7 +177,7 @@ export async function PUT({ request, cookies }) {
         if (!id) {
             return json({ success: false, message: 'id COA wajib diisi', data: null }, { status: 400 });
         }
-        const akun = await db.query.chartOfAccounts.findFirst({ where: eq(chartOfAccounts.id, Number(id)) });
+        const akun = await db.query.chartOfAccounts.findFirst({ where: eq(chartOfAccounts.id, Number(id) || 0) });
         if (!akun || !(await unitMilikUser(db, userId, akun.unitId))) {
             return json({ success: false, message: 'COA tidak ditemukan' }, { status: 404 });
         }
@@ -198,7 +198,7 @@ export async function PUT({ request, cookies }) {
 
         await db.update(chartOfAccounts)
             .set(updateData)
-            .where(eq(chartOfAccounts.id, Number(id)));
+            .where(eq(chartOfAccounts.id, Number(id) || 0));
 
         return json({
             success: true,
@@ -223,14 +223,14 @@ export async function DELETE({ url, cookies, request }) {
     }
 
     try {
-        const akun = await db.query.chartOfAccounts.findFirst({ where: eq(chartOfAccounts.id, Number(coaId)) });
+        const akun = await db.query.chartOfAccounts.findFirst({ where: eq(chartOfAccounts.id, Number(coaId) || 0) });
         if (!akun || !(await unitMilikUser(db, userId, akun.unitId))) {
             return json({ success: false, message: 'COA tidak ditemukan' }, { status: 404 });
         }
 
         await db.update(chartOfAccounts)
             .set({ isActive: 0 })
-            .where(eq(chartOfAccounts.id, Number(coaId)));
+            .where(eq(chartOfAccounts.id, Number(coaId) || 0));
 
         return json({
             success: true,

@@ -72,6 +72,8 @@ export async function POST({ request }) {
 		}
 	} catch (err) {
 		log.api.error({ err: err.message, orderId }, 'PaymentWebhook: DB error');
+		// Balas gagal supaya Midtrans mengirim ulang. Dulu dibalas 200 → pembayaran sukses bisa hilang tanpa paket aktif.
+		return json({ error: 'Gagal memproses, kirim ulang' }, { status: 500 });
 		// Return 200 agar Midtrans tidak retry terus
 	}
 

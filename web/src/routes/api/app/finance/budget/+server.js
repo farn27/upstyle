@@ -5,6 +5,7 @@ import { budgetItems, chartOfAccounts, riwayatAksi, journalEntries, journalEntry
 import { eq, and, desc, asc, sql } from 'drizzle-orm';
 import { getCurrentUserId } from '$lib/server/getUser';
 import { log } from '$lib/server/logger';
+import { thisMonthWIB } from '$lib/server/dateUtils';
 import { hapusBudget, MasterDataError } from '$lib/server/masterData';
 import { z } from 'zod';
 
@@ -14,7 +15,7 @@ export async function GET({ url, cookies, request }) {
     const unitId = url.searchParams.get('unitId');
     if (!unitId) return json({ success: false, message: 'unitId wajib' }, { status: 400 });
     // app lama mengirim ?year=, web/app baru ?tahun=
-    const tahun = Number(url.searchParams.get('tahun') || url.searchParams.get('year') || new Date().getFullYear());
+    const tahun = Math.trunc(Number(url.searchParams.get('tahun') || url.searchParams.get('year'))) || thisMonthWIB().year;
     try {
         const items = await db.select({
             id: budgetItems.id, unitId: budgetItems.unitId, tahun: budgetItems.tahun, bulan: budgetItems.bulan,

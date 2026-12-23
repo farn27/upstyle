@@ -19,75 +19,75 @@
         ShieldCheck,
         Terminal,
         Clock,
-        FileText
+        FileText,
+        KeyRound,
+        Package,
+        Globe,
+        Smartphone
     } from 'lucide-svelte';
     import { fade, slide, fly } from 'svelte/transition';
     import { toastPesan } from '$lib/notifStore';
     import { onMount } from 'svelte';
-    import { FAQS as faqs, PANDUAN as guides, TROUBLESHOOT as wizardDiagnostics } from '$lib/bantuanKonten.js';
+    import { FAQS as faqs, KATEGORI_FAQ, PANDUAN as guides, TROUBLESHOOT as wizardDiagnostics, KATEGORI_KENDALA } from '$lib/bantuanKonten.js';
+
+    // Tiket dukungan ke tim Bizgrow (dulu tombolnya menuju halaman yang tidak ada)
+    let tiket = { title: '', description: '' };
+    let kirimJalan = false;
+    async function kirimTiket() {
+        kirimJalan = true;
+        let pesan = 'Tiket belum terkirim, coba lagi';
+        try {
+            const r = await fetch('/api/app/help', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'ticket', ...tiket, screenContext: 'web/help' }) });
+            const j = await r.json();
+            pesan = j.message || pesan;
+            if (j.success) tiket = { title: '', description: '' };
+        } catch { /* pesan bawaan */ }
+        kirimJalan = false;
+        toastPesan.set(pesan);
+        setTimeout(() => toastPesan.set(''), 4000);
+    }
 
     let searchVal = '';
     let selectedTab = 'guide'; // guide, faq, shortcut, wizard, status, rating
 
-    // FAQ Data
-    /* faqs dipindah ke $lib/bantuanKonten.js */
+    let kategori = ''; // '' = semua kategori FAQ
 
-    // Guides Data (Lengkap & Komprehensif)
-    /* guides dipindah ke $lib/bantuanKonten.js */
-
-    // Shortcuts
+    // Hanya pintasan yang benar-benar ada (QuickNav & editor landing page)
     const shortcuts = [
-        { keys: ["Ctrl", "K"], action: "Buka Pencarian Cepat (Quick Search)" },
-        { keys: ["Ctrl", "I"], action: "Buka / Tutup Chat Asisten AI (Tanya AI)" },
-        { keys: ["ESC"], action: "Tutup Modal / Sembunyikan Panel Aktif" },
-        { keys: ["Ctrl", "S"], action: "Simpan Form / Konfirmasi Transaksi (POS)" },
-        { keys: ["Alt", "P"], action: "Cetak Struk Terakhir (Kasir POS)" },
-        { keys: ["Alt", "N"], action: "Buka Notifikasi Terbaru" },
-        { keys: ["Alt", "B"], action: "Buka / Tutup Sidebar Navigasi Utama" },
-        { keys: ["Alt", "C"], action: "Buka Panel Kasir POS Secara Instan" }
+        { keys: ["Ctrl", "K"], action: "Cari dan buka menu dari halaman mana saja" },
+        { keys: ["↑", "↓", "Enter"], action: "Pilih hasil di pencarian menu" },
+        { keys: ["Esc"], action: "Tutup pencarian menu" },
+        { keys: ["Enter"], action: "Kirim pesan ke asisten AI (Shift + Enter untuk baris baru)" },
+        { keys: ["Ctrl", "Z"], action: "Editor landing page: batalkan (Ctrl + Y untuk mengulang)" },
+        { keys: ["Ctrl", "C"], action: "Editor landing page: salin (Ctrl + V untuk menempel)" },
+        { keys: ["Ctrl", "D"], action: "Editor landing page: gandakan" },
+        { keys: ["Ctrl", "S"], action: "Editor landing page: simpan" },
+        { keys: ["Delete"], action: "Editor landing page: hapus yang dipilih" }
     ];
 
-    // Interactive Status System
-    let statusIntegrations = [
-        { name: "Database Cluster", status: "Operational", desc: "MySQL Cluster Drizzle ORM", color: "text-emerald-500 border-emerald-500/20 bg-emerald-500/5", dotColor: "bg-emerald-500", ping: "8 ms" },
-        { name: "Payment Gateway", status: "Operational", desc: "Midtrans & Xendit API Callback", color: "text-emerald-500 border-emerald-500/20 bg-emerald-500/5", dotColor: "bg-emerald-500", ping: "42 ms" },
-        { name: "WhatsApp Gateway", status: "Operational", desc: "Pusher & WA API Send Engine", color: "text-emerald-500 border-emerald-500/20 bg-emerald-500/5", dotColor: "bg-emerald-500", ping: "68 ms" },
-        { name: "AI Advisor Engine", status: "Operational", desc: "Groq LLaMA Inference Node", color: "text-emerald-500 border-emerald-500/20 bg-emerald-500/5", dotColor: "bg-emerald-500", ping: "112 ms" },
-        { name: "SCM Sync Service", status: "Operational", desc: "Marketplace API Lazada Sync Delay", color: "text-emerald-500 border-emerald-500/20 bg-emerald-500/5", dotColor: "bg-emerald-500", ping: "35 ms" }
-    ];
-
+    // Status sungguhan dari server (dulu angkanya acak dan selalu "operasional")
+    const NAMA_CEK = { server: 'Server', sesi: 'Sesi login', database: 'Database', cache: 'Cache' };
+    const WARNA_CEK = { ok: 'bg-emerald-500', warning: 'bg-amber-500', error: 'bg-rose-500' };
+    let cekStatus = [];
+    let statusGagal = '';
     let isTestingStatus = false;
-    function testConnectivity() {
-        isTestingStatus = true;
-        
-        // Simulasikan tes konektivitas satu per satu dengan delay
-        statusIntegrations = statusIntegrations.map(s => ({ ...s, ping: "Menghubungkan..." }));
-        
-        statusIntegrations.forEach((service, index) => {
-            setTimeout(() => {
-                const randomPing = Math.floor(Math.random() * 80) + 10;
-                statusIntegrations[index] = {
-                    ...statusIntegrations[index],
-                    ping: `${randomPing} ms`,
-                    status: "Operational",
-                    color: "text-emerald-500 border-emerald-500/20 bg-emerald-500/5",
-                    dotColor: "bg-emerald-500"
-                };
-                
-                // Jika sudah selesai tes semua
-                if (index === statusIntegrations.length - 1) {
-                    isTestingStatus = false;
-                    toastPesan.set("Seluruh konektivitas API operasional 100%!");
-                }
-            }, (index + 1) * 600);
-        });
+    async function testConnectivity() {
+        if (isTestingStatus) return;
+        isTestingStatus = true; statusGagal = '';
+        try {
+            const r = await fetch('/api/app/help/diagnostics', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+            cekStatus = (await r.json()).data.checks;
+        } catch {
+            cekStatus = []; statusGagal = 'Server tidak bisa dihubungi. Periksa koneksi internetmu lalu coba lagi.';
+        }
+        isTestingStatus = false;
     }
 
     // Troubleshooting Wizard (Diagnostic Wizard)
-    let wizardCategory = 'start'; // start, pos, finance, sync
+    let wizardCategory = 'start'; // 'start' atau kunci KATEGORI_KENDALA
     let wizardTopic = null;
 
-    /* wizardDiagnostics dipindah ke $lib/bantuanKonten.js */
+    const IKON_KENDALA = { akun: KeyRound, pos: Printer, finance: FileText, produk: Package, online: Globe, hp: Smartphone };
 
     // Rating State (Persistent in localStorage)
     let starRating = 0;
@@ -110,13 +110,18 @@
     });
 
     // Filtered FAQ and Shortcuts
-    $: filteredFaqs = faqs.filter(faq => {
-        if (!searchVal) return true;
-        const q = faq.q.toLowerCase();
-        const a = faq.a.toLowerCase();
-        const s = searchVal.toLowerCase();
-        return q.includes(s) || a.includes(s);
+    // Semua kata harus ada (di pertanyaan, jawaban, atau nama kategori); yang cocok di pertanyaan tampil lebih dulu
+    $: kata = searchVal.toLowerCase().split(/\s+/).filter(Boolean);
+    $: cocok = faqs.filter((f) => {
+        const isi = `${f.q} ${f.a} ${KATEGORI_FAQ[f.cat]}`.toLowerCase();
+        return kata.every((k) => isi.includes(k));
     });
+    $: jumlahKategori = cocok.reduce((n, f) => ({ ...n, [f.cat]: (n[f.cat] || 0) + 1 }), {});
+    $: filteredFaqs = cocok
+        .filter((f) => !kategori || f.cat === kategori)
+        .map((f) => ({ f, skor: kata.filter((k) => f.q.toLowerCase().includes(k)).length }))
+        .sort((x, y) => y.skor - x.skor)
+        .map((x) => x.f);
 
     $: filteredShortcuts = shortcuts.filter(shortcut => {
         if (!searchVal) return true;
@@ -126,14 +131,7 @@
         return act.includes(s) || keysJoined.includes(s);
     });
 
-    let activeFaqIndex = null;
-    function toggleFaq(index) {
-        if (activeFaqIndex === index) {
-            activeFaqIndex = null;
-        } else {
-            activeFaqIndex = index;
-        }
-    }
+    let faqTerbuka = ''; // teks pertanyaannya, supaya tidak tertukar saat hasil disaring
 
     function submitFeedback() {
         if (starRating === 0) {
@@ -200,7 +198,8 @@
                             selectedTab = 'faq';
                         }
                     }}
-                    placeholder="Cari dokumentasi atau pertanyaan umum... (contoh: stok, pos)" 
+                    placeholder="Cari jawaban, misalnya: retur, stok, gaji"
+                    aria-label="Cari jawaban" 
                     class="w-full pl-12 pr-4 py-3.5 bg-white/15 hover:bg-white/20 focus:bg-white border border-white/15 focus:border-white focus:text-slate-900 rounded-2xl text-sm font-bold placeholder-slate-400 outline-none transition-all focus:ring-4 focus:ring-white/10"
                 />
                 {#if searchVal}
@@ -250,12 +249,12 @@
             Pintasan Keyboard
         </button>
         <button 
-            on:click={() => selectedTab = 'status'}
+            on:click={() => { selectedTab = 'status'; testConnectivity(); }}
             class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all
                 {selectedTab === 'status' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'}"
         >
             <Activity class="w-4 h-4" />
-            Status API & Server
+            Status Server
         </button>
         <button 
             on:click={() => selectedTab = 'rating'}
@@ -304,31 +303,45 @@
             <!-- TAB 2: FAQ ACCORDION -->
             {#if selectedTab === 'faq'}
                 <div in:fade class="space-y-4">
+                    <div class="flex flex-wrap gap-2" role="group" aria-label="Kategori FAQ">
+                        {#each [['', 'Semua'], ...Object.entries(KATEGORI_FAQ)] as [id, label]}
+                            {@const jumlah = id ? jumlahKategori[id] || 0 : cocok.length}
+                            {#if jumlah || id === kategori}
+                                <button
+                                    type="button"
+                                    aria-pressed={kategori === id}
+                                    on:click={() => kategori = id}
+                                    class="px-3 py-2 rounded-full text-xs font-bold border transition-colors {kategori === id ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-indigo-400'}"
+                                >{label} <span class="opacity-70">{jumlah}</span></button>
+                            {/if}
+                        {/each}
+                    </div>
                     {#if searchVal}
-                        <p class="text-xs text-slate-400 font-bold mb-2">Hasil pencarian untuk "{searchVal}": ({filteredFaqs.length} FAQ ditemukan)</p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 font-bold" role="status">{filteredFaqs.length} jawaban untuk "{searchVal}"</p>
                     {/if}
                     {#if filteredFaqs.length === 0}
                         <div class="p-12 text-center border border-dashed rounded-2xl border-slate-200 dark:border-slate-850">
                             <HelpCircle class="w-12 h-12 text-slate-300 dark:text-slate-750 mx-auto mb-4" />
                             <p class="text-sm font-bold text-slate-600 dark:text-slate-400">Pertanyaan tidak ditemukan</p>
-                            <p class="text-xs text-slate-400 mt-1">Coba gunakan kata kunci pencarian yang lain.</p>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Coba kata yang lebih pendek, pilih kategori Semua, atau kirim tiket ke tim kami.</p>
                         </div>
                     {:else}
-                        {#each filteredFaqs as faq, idx}
+                        {#each filteredFaqs as faq (faq.q)}
                             <div class="border border-slate-200/50 dark:border-slate-850/80 bg-white dark:bg-slate-900 rounded-2xl overflow-hidden transition-all shadow-sm">
                                 <button 
-                                    on:click={() => toggleFaq(idx)}
+                                    on:click={() => faqTerbuka = faqTerbuka === faq.q ? '' : faq.q}
+                                    aria-expanded={faqTerbuka === faq.q}
                                     class="w-full p-5 flex items-center justify-between text-left hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors"
                                 >
                                     <span class="text-sm font-black text-slate-800 dark:text-white pr-4">{faq.q}</span>
-                                    <ChevronDown class="w-4 h-4 text-slate-400 transition-transform {activeFaqIndex === idx ? 'rotate-180' : ''}" />
+                                    <ChevronDown class="w-4 h-4 text-slate-400 transition-transform shrink-0 {faqTerbuka === faq.q ? 'rotate-180' : ''}" />
                                 </button>
                                 
-                                {#if activeFaqIndex === idx}
+                                {#if faqTerbuka === faq.q}
                                     <div transition:slide class="px-5 pb-5 pt-1 border-t border-slate-50 dark:border-slate-800 bg-slate-50/30 dark:bg-slate-900/30">
-                                        <p class="text-sm font-semibold text-slate-600 dark:text-slate-350 leading-relaxed whitespace-pre-line">{faq.a}</p>
+                                        <p class="text-sm font-semibold text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-line">{faq.a}</p>
                                         <div class="mt-4 flex items-center gap-2">
-                                            <span class="text-[9px] bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 px-2.5 py-0.5 rounded font-black uppercase tracking-widest">{faq.cat}</span>
+                                            <span class="text-[9px] bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 px-2.5 py-0.5 rounded font-black uppercase tracking-widest">{KATEGORI_FAQ[faq.cat]}</span>
                                         </div>
                                     </div>
                                 {/if}
@@ -349,44 +362,24 @@
 
                     {#if wizardCategory === 'start'}
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <button 
-                                on:click={() => { wizardCategory = 'pos'; wizardTopic = null; }}
-                                class="p-6 text-left border border-slate-200/80 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-indigo-600 hover:bg-slate-50/50 dark:hover:bg-slate-800/40 rounded-2xl transition-all"
-                            >
-                                <div class="p-2 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-500 rounded-xl w-fit mb-4">
-                                    <Printer class="w-6 h-6" />
-                                </div>
-                                <h4 class="text-sm font-black text-slate-800 dark:text-white uppercase tracking-tight">Kasir POS & Struk</h4>
-                                <p class="text-[11px] text-slate-450 dark:text-slate-500 mt-1">Printer thermal macet, barcode scanner error, laci uang cash drawer tidak terbuka.</p>
-                            </button>
-
-                            <button 
-                                on:click={() => { wizardCategory = 'finance'; wizardTopic = null; }}
-                                class="p-6 text-left border border-slate-200/80 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-indigo-600 hover:bg-slate-50/50 dark:hover:bg-slate-800/40 rounded-2xl transition-all"
-                            >
-                                <div class="p-2 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-500 rounded-xl w-fit mb-4">
-                                    <FileText class="w-6 h-6" />
-                                </div>
-                                <h4 class="text-sm font-black text-slate-800 dark:text-white uppercase tracking-tight">Akuntansi & COA</h4>
-                                <p class="text-[11px] text-slate-450 dark:text-slate-500 mt-1">Neraca tidak balance, saldo jurnal tidak masuk, penutupan buku gagal diposting.</p>
-                            </button>
-
-                            <button 
-                                on:click={() => { wizardCategory = 'sync'; wizardTopic = null; }}
-                                class="p-6 text-left border border-slate-200/80 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-indigo-600 hover:bg-slate-50/50 dark:hover:bg-slate-800/40 rounded-2xl transition-all"
-                            >
-                                <div class="p-2 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-500 rounded-xl w-fit mb-4">
-                                    <RefreshCw class="w-6 h-6" />
-                                </div>
-                                <h4 class="text-sm font-black text-slate-800 dark:text-white uppercase tracking-tight">Sinkronisasi API</h4>
-                                <p class="text-[11px] text-slate-450 dark:text-slate-500 mt-1">Koneksi Shopee / Tokopedia terputus, sinkronisasi stok delay, token API kedaluwarsa.</p>
-                            </button>
+                            {#each Object.entries(KATEGORI_KENDALA) as [id, k]}
+                                <button
+                                    on:click={() => { wizardCategory = id; wizardTopic = null; }}
+                                    class="p-6 text-left border border-slate-200/80 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-indigo-600 hover:bg-slate-50/50 dark:hover:bg-slate-800/40 rounded-2xl transition-all"
+                                >
+                                    <div class="p-2 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-500 rounded-xl w-fit mb-4">
+                                        <svelte:component this={IKON_KENDALA[id]} class="w-6 h-6" />
+                                    </div>
+                                    <h4 class="text-sm font-black text-slate-800 dark:text-white uppercase tracking-tight">{k.label}</h4>
+                                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">{k.ringkas}</p>
+                                </button>
+                            {/each}
                         </div>
                     {:else}
                         <!-- Diagnostic Topics Under Selected Category -->
                         <div class="space-y-4">
                             <div class="flex items-center justify-between border-b pb-3 border-slate-100 dark:border-slate-800">
-                                <span class="text-xs font-black uppercase tracking-widest text-indigo-500">Kategori: {wizardCategory.toUpperCase()}</span>
+                                <span class="text-xs font-black uppercase tracking-widest text-indigo-500">{KATEGORI_KENDALA[wizardCategory].label}</span>
                                 <button 
                                     on:click={() => { wizardCategory = 'start'; wizardTopic = null; }}
                                     class="text-xs font-black uppercase tracking-wider text-slate-500 hover:text-slate-800 dark:hover:text-white"
@@ -432,10 +425,10 @@
                         <Keyboard class="w-5 h-5 text-indigo-500" />
                         Pintasan Cepat Keyboard
                     </h3>
-                    <p class="text-xs text-slate-450 dark:text-slate-500 mb-6 leading-relaxed">Tekan kombinasi tombol pintasan berikut untuk membuka modul secara instan dari halaman mana saja.</p>
+                    <p class="text-xs text-slate-450 dark:text-slate-500 mb-6 leading-relaxed">Di Mac, pakai Cmd sebagai pengganti Ctrl.</p>
                     
                     {#if searchVal}
-                        <p class="text-xs text-slate-450 font-bold mb-2">Hasil pencarian pintasan untuk "{searchVal}":</p>
+                        <p class="text-xs text-slate-450 font-bold mb-2">Pintasan untuk "{searchVal}":</p>
                     {/if}
                     <div class="divide-y divide-slate-100 dark:divide-slate-800/60">
                         {#each filteredShortcuts as shortcut}
@@ -459,18 +452,18 @@
                         <div>
                             <h3 class="text-base font-black uppercase tracking-tight text-slate-800 dark:text-white flex items-center gap-2">
                                 <Activity class="w-5 h-5 text-emerald-500" />
-                                Monitor Konektivitas API & Server
+                                Status Server
                             </h3>
-                            <p class="text-[11px] text-slate-450 mt-1 font-medium">Informasi latensi respon dari kluster database dan integrasi pihak ketiga.</p>
+                            <p class="text-[11px] text-slate-450 mt-1 font-medium">Diperiksa langsung saat tombol ditekan: server, sesi login, database, dan cache.</p>
                         </div>
                         <button 
                             on:click={testConnectivity}
                             disabled={isTestingStatus}
-                            class="px-4 py-2 bg-indigo-650 hover:bg-indigo-750 text-white rounded-xl text-[10px] font-black uppercase tracking-widest shadow-sm transition-all disabled:opacity-50 flex items-center gap-2"
+                            class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-[10px] font-black uppercase tracking-widest shadow-sm transition-all disabled:opacity-50 flex items-center gap-2"
                         >
                             {#if isTestingStatus}
                                 <RefreshCw class="w-3.5 h-3.5 animate-spin" />
-                                TESTING...
+                                MEMERIKSA…
                             {:else}
                                 <RefreshCw class="w-3.5 h-3.5" />
                                 UJI KONEKSI
@@ -479,17 +472,19 @@
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {#each statusIntegrations as service}
+                        {#each cekStatus as c (c.name)}
                             <div class="p-4 bg-slate-50/50 dark:bg-slate-800/30 border border-slate-200/50 dark:border-slate-800/60 rounded-2xl flex items-start gap-3">
-                                <span class="w-2.5 h-2.5 rounded-full {service.dotColor} mt-1.5 shrink-0"></span>
+                                <span class="w-2.5 h-2.5 rounded-full {WARNA_CEK[c.status]} mt-1.5 shrink-0"></span>
                                 <div class="flex-1 min-w-0">
                                     <div class="flex justify-between items-center gap-2">
-                                        <p class="text-sm font-black text-slate-850 dark:text-white truncate">{service.name}</p>
-                                        <span class="text-[9px] font-mono font-bold px-2 py-0.5 rounded shadow-sm border {service.color}">{service.ping}</span>
+                                        <p class="text-sm font-black text-slate-800 dark:text-white truncate">{NAMA_CEK[c.name] || c.name}</p>
+                                        {#if c.detail}<span class="text-xs font-mono font-bold text-slate-500 dark:text-slate-400">{c.detail}</span>{/if}
                                     </div>
-                                    <p class="text-[11px] text-slate-450 dark:text-slate-500 mt-1 leading-snug">{service.desc}</p>
+                                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-snug">{c.message}</p>
                                 </div>
                             </div>
+                        {:else}
+                            <p class="text-sm text-slate-500 dark:text-slate-400" role="status">{statusGagal || 'Memeriksa…'}</p>
                         {/each}
                     </div>
                 </div>
@@ -597,15 +592,19 @@
                         <LifeBuoy class="w-6 h-6 text-indigo-200" />
                     </div>
                     <h3 class="text-base font-black uppercase tracking-tight leading-none">Hubungi Dukungan CS</h3>
-                    <p class="text-xs text-indigo-150 leading-relaxed font-medium">Jika Anda menemukan kendala kritis atau bug sistem, silakan buat tiket dukungan langsung melalui modul Layanan Pelanggan.</p>
+                    <p class="text-xs text-indigo-150 leading-relaxed font-medium">Jika Anda menemukan kendala kritis atau bug sistem, kirim tiket ke tim Bizgrow lewat form ini.</p>
                     
-                    <a 
-                        href="/customer-service"
-                        class="flex items-center justify-between px-4 py-3 bg-white hover:bg-slate-50 text-indigo-700 rounded-2xl text-xs font-black uppercase tracking-wider shadow-sm transition-all"
-                    >
-                        Buat Tiket Baru
-                        <ArrowRight class="w-4 h-4" />
-                    </a>
+                    <form on:submit|preventDefault={kirimTiket} class="space-y-2">
+                        <input bind:value={tiket.title} maxlength="150" required placeholder="Judul kendala" aria-label="Judul kendala"
+                            class="w-full px-3 py-2.5 rounded-xl bg-white text-slate-800 text-xs font-medium border-0" />
+                        <textarea bind:value={tiket.description} maxlength="4000" required rows="3" placeholder="Ceritakan kendalanya" aria-label="Isi kendala"
+                            class="w-full px-3 py-2.5 rounded-xl bg-white text-slate-800 text-xs font-medium border-0"></textarea>
+                        <button disabled={kirimJalan}
+                            class="w-full flex items-center justify-between px-4 py-3 bg-white hover:bg-slate-50 text-indigo-700 rounded-2xl text-xs font-black uppercase tracking-wider shadow-sm transition-all disabled:opacity-60">
+                            {kirimJalan ? 'Mengirim…' : 'Kirim Tiket'}
+                            <ArrowRight class="w-4 h-4" />
+                        </button>
+                    </form>
                 </div>
             </div>
 

@@ -1,5 +1,6 @@
 package com.upstyle.bizgrow.ui.screens
 
+import com.upstyle.bizgrow.ui.theme.diTema
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -116,7 +117,7 @@ fun ScmScreen(viewModel: AppViewModel) {
                         Icon(Icons.Rounded.Inventory2, null, tint = BizgrowColors.WarningDark)
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
-                            Text("Saran restock: ${perluRestock.size} produk", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = BizgrowColors.WarningDark)
+                            Text("Saran restock: ${perluRestock.size} produk", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = BizgrowColors.WarningDark.diTema())
                             Text("Stok sudah di bawah atau sama dengan batas minimum", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Icon(Icons.Rounded.ChevronRight, null, tint = BizgrowColors.WarningDark)

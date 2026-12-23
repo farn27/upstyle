@@ -40,6 +40,8 @@ jobs:
         EOF
 
     - name: Build Debug APK
+      env:
+        BIZGROW_VERSION_CODE: ${{ github.run_number }}
       run: ./gradlew :androidApp:assembleDebug --no-daemon
       working-directory: ./multi_platform/bizgrow-kmp
 

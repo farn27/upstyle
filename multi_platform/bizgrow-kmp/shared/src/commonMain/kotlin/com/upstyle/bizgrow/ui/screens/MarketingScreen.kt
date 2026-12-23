@@ -107,7 +107,7 @@ fun CampaignsTab(campaigns: List<com.upstyle.bizgrow.data.MarketingCampaign>) {
             items(campaigns, key = { it.id }) { campaign ->
                 BizCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Campaign, null, tint = BizgrowColors.Primary, modifier = Modifier.size(32.dp))
+                        Icon(Icons.Default.Campaign, null, tint = BizgrowColors.PrimaryTeks, modifier = Modifier.size(32.dp))
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(campaign.name, fontWeight = FontWeight.Bold, fontSize = 14.sp)
@@ -130,7 +130,7 @@ fun LeadCard(lead: MarketingLead, onUpdateStatus: (Int) -> Unit) {
                 if (lead.email.isNotEmpty()) Text(lead.email, fontSize = 12.sp, color = BizgrowColors.Gray500)
                 if (lead.telepon.isNotEmpty()) Text(lead.telepon, fontSize = 12.sp, color = BizgrowColors.Gray500)
                 Spacer(Modifier.height(4.dp))
-                Text("Sumber: ${lead.source}", fontSize = 11.sp, color = BizgrowColors.Primary)
+                Text("Sumber: ${lead.source}", fontSize = 11.sp, color = BizgrowColors.PrimaryTeks)
                 if (lead.notes?.isNotEmpty() == true) {
                     Spacer(Modifier.height(4.dp))
                     Text(lead.notes!!, fontSize = 12.sp, color = BizgrowColors.Gray600)

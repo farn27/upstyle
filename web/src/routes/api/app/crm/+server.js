@@ -282,7 +282,9 @@ export async function DELETE({ url, cookies, request }) {
     if (!dealId || !unitId) return json({ success: false, message: "dealId dan unitId wajib diisi" }, { status: 400 });
 
     try {
-        await db.delete(crmDeals).where(and(eq(crmDeals.id, Number(dealId)), eq(crmDeals.unitId, Number(unitId))));
+        const [hapus] = await db.delete(crmDeals).where(and(eq(crmDeals.id, Number(dealId) || 0), eq(crmDeals.unitId, Number(unitId))));
+        // dulu tetap membalas "berhasil" walau deal-nya tidak ada / bukan milik unit ini
+        if (!hapus?.affectedRows) return json({ success: false, message: 'Deal tidak ditemukan' }, { status: 404 });
 
         // Save log
         await db.insert(riwayatAksi).values({

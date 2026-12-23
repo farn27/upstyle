@@ -31,7 +31,7 @@ export async function GET({ params, url, cookies, request, locals }) {
 		})
 		.from(employees)
 		.innerJoin(unitBisnis, eq(unitBisnis.id, employees.companyId))
-		.where(and(eq(employees.id, Number(employeeId)), eq(unitBisnis.userId, userId)))
+		.where(and(eq(employees.id, Number(employeeId) || 0), eq(unitBisnis.userId, userId)))
 		.limit(1);
 
 		if (!empRaw.length) return apiError('Karyawan tidak ditemukan', 404);

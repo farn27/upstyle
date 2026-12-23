@@ -65,7 +65,7 @@ export async function POST({ request, cookies }) {
     const userId = await getCurrentUserId(cookies, request);
     if (!userId) return json({ success: false, message: 'Unauthorized' }, { status: 401 });
 
-    const body = await request.json();
+    const body = await request.json().catch(() => null) ?? {};
     const {
         unitId,
         customerName,
@@ -78,7 +78,7 @@ export async function POST({ request, cookies }) {
         totalAmount = 0
     } = body;
 
-    if (!unitId || !customerName || items.length === 0) {
+    if (!unitId || !customerName || !Array.isArray(items) || items.length === 0) {
         return json({ success: false, message: 'unitId, customerName, dan items wajib diisi' }, { status: 400 });
     }
 

@@ -188,6 +188,14 @@ private fun KuotaBar(label: String, pakai: Double, batas: Double, icon: ImageVec
 fun SyncStatusScreen(viewModel: AppViewModel) {
     val jumlah by viewModel.antreanOfflineCount.collectAsState(initial = viewModel.antreanOfflineCount.value)
     var versi by remember { mutableStateOf(0) }
+    var tanyaHapus by remember { mutableStateOf(false) }
+    if (tanyaHapus) AlertDialog(
+        onDismissRequest = { tanyaHapus = false },
+        title = { Text("Hapus data yang ditolak?") },
+        text = { Text("Data ini belum tercatat di server. Setelah dihapus, penjualan atau transaksinya harus dicatat ulang.") },
+        confirmButton = { TextButton(onClick = { viewModel.hapusAntreanGagal(); tanyaHapus = false; versi++ }) { Text("Hapus", color = BizgrowColors.Danger) } },
+        dismissButton = { TextButton(onClick = { tanyaHapus = false }) { Text("Batal") } }
+    )
     val antrean = remember(jumlah, versi) { viewModel.daftarAntreanOffline() }
     val gagal = remember(jumlah, versi) { viewModel.daftarAntreanGagal() }
 
@@ -218,7 +226,7 @@ fun SyncStatusScreen(viewModel: AppViewModel) {
                     BizSurface(Modifier.fillMaxWidth().enterAnimation(i), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)) {
                         ListRow(
                             title = labelEntitas(it.entityType),
-                            subtitle = "${it.method} • ${it.enqueuedAt.tanggalJam()}",
+                            subtitle = "Dicatat ${(it.enqueuedAt.toLongOrNull()?.let { ms -> kotlinx.datetime.Instant.fromEpochMilliseconds(ms).toString() } ?: it.enqueuedAt).tanggalJam()}",
                             icon = Icons.Rounded.Schedule,
                             tint = BizgrowColors.Warning
                         )
@@ -227,7 +235,7 @@ fun SyncStatusScreen(viewModel: AppViewModel) {
             }
             if (gagal.isNotEmpty()) {
                 item {
-                    SectionTitle("Ditolak server", subtitle = "Data tidak valid, tidak dikirim ulang", actionLabel = "Hapus", onAction = { viewModel.hapusAntreanGagal(); versi++ })
+                    SectionTitle("Ditolak server", subtitle = "Perbaiki penyebabnya lalu ketuk untuk kirim lagi", actionLabel = "Hapus semua", onAction = { tanyaHapus = true })
                 }
                 itemsIndexed(gagal, key = { _, it -> "g-${it.id}" }) { i, it ->
                     BizSurface(Modifier.fillMaxWidth().enterAnimation(i), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)) {
@@ -235,7 +243,9 @@ fun SyncStatusScreen(viewModel: AppViewModel) {
                             title = labelEntitas(it.entityType),
                             subtitle = it.lastError ?: "Ditolak",
                             icon = Icons.Rounded.ErrorOutline,
-                            tint = BizgrowColors.Danger
+                            tint = BizgrowColors.Danger,
+                            trailing = { Icon(Icons.Rounded.Refresh, "Kirim lagi", tint = MaterialTheme.colorScheme.primary) },
+                            onClick = { viewModel.cobaLagiAntreanGagal(it.id); versi++ }
                         )
                     }
                 }

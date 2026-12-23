@@ -164,7 +164,7 @@ fun WebsiteBuilderScreen(viewModel: AppViewModel) {
     ) { paddingValues ->
         if (state.isLoading && state.settings == null) {
             Box(Modifier.fillMaxSize().padding(paddingValues), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = BizgrowColors.Primary)
+                CircularProgressIndicator(color = BizgrowColors.PrimaryTeks)
             }
         } else if (state.error != null && state.settings == null) {
             ErrorState(message = state.error ?: "Gagal memuat", onRetry = { viewModel.loadWebsiteSettings() })
@@ -356,7 +356,7 @@ fun TemaWebsiteSelector(selected: String, onSelect: (String) -> Unit) {
             val isSelected = selected == t
             Surface(
                 shape = RoundedCornerShape(20.dp),
-                color = if (isSelected) BizgrowColors.Primary else BizgrowColors.White,
+                color = if (isSelected) BizgrowColors.Primary else BizgrowColors.Surface,
                 contentColor = if (isSelected) Color.White else BizgrowColors.Gray700,
                 border = if (!isSelected) androidx.compose.foundation.BorderStroke(1.dp, BizgrowColors.Gray200) else null,
                 modifier = Modifier.clickable { onSelect(t) }

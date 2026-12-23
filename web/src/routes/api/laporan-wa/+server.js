@@ -9,7 +9,7 @@ import { db } from '$lib/server/drizzle';
 import { unitBisnis, transaksi, posOrders, posOrderItems, products } from '$lib/server/schema';
 import { eq, and, sql, desc } from 'drizzle-orm';
 import { z } from 'zod';
-import { todayStrWIB, thisMonthWIB, formatMonthID } from '$lib/server/dateUtils';
+import { todayStrWIB, thisMonthWIB, formatMonthID, rentangPeriodeWA } from '$lib/server/dateUtils';
 
 const schema = z.object({
 	unitId: z.coerce.number().int().positive(),
@@ -43,33 +43,24 @@ export async function POST({ request, cookies }) {
 	if (!unitRows.length) return apiError('Unit tidak ditemukan', 404);
 	const unit = unitRows[0];
 
-	// Tentukan range tanggal — semua pakai CURDATE() MySQL (ikut timezone drizzle +07:00)
-	// periodeLabel pakai WIB helper
-	let dateFilter = '';
-	let prevFilter = '';
-	let periodeLabel = '';
-
+	// Rentang tanggal dihitung dalam WIB di sini, bukan dengan CURDATE() database: jam database bisa UTC,
+	// sehingga "hari ini" keliru antara pukul 00.00–07.00 WIB.
 	const { year: wibYear, month: wibMonth } = thisMonthWIB();
 	const todayWIB = todayStrWIB(); // YYYY-MM-DD WIB
+	const { kini, lalu } = rentangPeriodeWA(periode, todayWIB);
+	/** @param {any} kolom @param {{ mulai: string, sebelum: string }} rentang */
+	const dalam = (kolom, rentang) => sql`${kolom} >= ${rentang.mulai + ' 00:00:00'} AND ${kolom} < ${rentang.sebelum + ' 00:00:00'}`;
 
+	let periodeLabel = '';
 	if (periode === 'hari_ini') {
-		dateFilter = `DATE(tanggal) = CURDATE()`;
-		prevFilter = `DATE(tanggal) = DATE_SUB(CURDATE(), INTERVAL 1 DAY)`;
-		// Format tanggal WIB untuk label
-		const [y, m, d] = todayWIB.split('-');
+		const [, m, d] = todayWIB.split('-');
 		const bulanNames = ['','Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
 		periodeLabel = `Hari Ini (${parseInt(d)} ${bulanNames[parseInt(m)]})`;
 	} else if (periode === 'kemarin') {
-		dateFilter = `DATE(tanggal) = DATE_SUB(CURDATE(), INTERVAL 1 DAY)`;
-		prevFilter = `DATE(tanggal) = DATE_SUB(CURDATE(), INTERVAL 2 DAY)`;
 		periodeLabel = 'Kemarin';
 	} else if (periode === 'minggu_ini') {
-		dateFilter = `YEARWEEK(tanggal, 1) = YEARWEEK(CURDATE(), 1)`;
-		prevFilter = `YEARWEEK(tanggal, 1) = YEARWEEK(DATE_SUB(CURDATE(), INTERVAL 7 DAY), 1)`;
 		periodeLabel = 'Minggu Ini';
 	} else {
-		dateFilter = `YEAR(tanggal) = YEAR(CURDATE()) AND MONTH(tanggal) = MONTH(CURDATE())`;
-		prevFilter = `YEAR(tanggal) = YEAR(DATE_SUB(CURDATE(), INTERVAL 1 MONTH)) AND MONTH(tanggal) = MONTH(DATE_SUB(CURDATE(), INTERVAL 1 MONTH))`;
 		periodeLabel = `Bulan ${formatMonthID(wibYear, wibMonth)}`;
 	}
 
@@ -79,14 +70,14 @@ export async function POST({ request, cookies }) {
 			total_trx: sql`COUNT(*)`
 		})
 		.from(transaksi)
-		.where(and(eq(transaksi.unitId, unitId), sql.raw(dateFilter)));
+		.where(and(eq(transaksi.unitId, unitId), dalam(transaksi.tanggal, kini)));
 
 	const prevSummary = await db.select({
 			masuk: sql`SUM(CASE WHEN UPPER(${transaksi.kategoriTrx}) = 'MASUK' THEN ${transaksi.nominal} ELSE 0 END)`,
 			keluar: sql`SUM(CASE WHEN UPPER(${transaksi.kategoriTrx}) = 'KELUAR' THEN ${transaksi.nominal} ELSE 0 END)`
 		})
 		.from(transaksi)
-		.where(and(eq(transaksi.unitId, unitId), sql.raw(prevFilter)));
+		.where(and(eq(transaksi.unitId, unitId), dalam(transaksi.tanggal, lalu)));
 
 	// POS summary
 	const posSummary = await db.select({
@@ -94,7 +85,7 @@ export async function POST({ request, cookies }) {
 			total_omzet: sql`SUM(${posOrders.total})`
 		})
 		.from(posOrders)
-		.where(and(eq(posOrders.unitId, unitId), eq(posOrders.status, 'PAID'), sql.raw(dateFilter.replace(/\btanggal\b/g, 'pos_orders.created_at'))));
+		.where(and(eq(posOrders.unitId, unitId), eq(posOrders.status, 'PAID'), dalam(posOrders.createdAt, kini)));
 
 	// Top 3 produk hari ini
 	const topProduk = await db.select({
@@ -105,7 +96,7 @@ export async function POST({ request, cookies }) {
 		.from(posOrderItems)
 		.innerJoin(posOrders, eq(posOrders.id, posOrderItems.orderId))
 		.innerJoin(products, eq(products.id, posOrderItems.productId))
-		.where(and(eq(posOrders.unitId, unitId), eq(posOrders.status, 'PAID'), sql.raw(dateFilter.replace(/\btanggal\b/g, 'pos_orders.created_at'))))
+		.where(and(eq(posOrders.unitId, unitId), eq(posOrders.status, 'PAID'), dalam(posOrders.createdAt, kini)))
 		.groupBy(posOrderItems.productId, products.nama)
 		.orderBy(desc(sql`SUM(${posOrderItems.total})`))
 		.limit(3);

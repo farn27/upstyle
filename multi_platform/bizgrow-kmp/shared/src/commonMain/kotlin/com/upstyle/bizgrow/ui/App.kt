@@ -53,8 +53,7 @@ fun App(viewModel: AppViewModel, onGoogleSignIn: (() -> Unit)? = null) {
                 val currentScreen = viewModel.screen.value
                 val isSuppressing = viewModel.isSuppressingAuth.value
                 if (currentScreen !is Screen.Login && currentScreen !is Screen.Register && !isSuppressing) {
-                    viewModel.session.clearSession()
-                    viewModel.navigateToRoot(Screen.Login)
+                    viewModel.akhiriSesi("Sesi Anda sudah berakhir. Silakan masuk lagi.")
                 }
             }
         }

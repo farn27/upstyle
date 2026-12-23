@@ -408,7 +408,6 @@
                                 </button>
                             </div>
                             <div class="mt-2 pl-12 flex items-center gap-4 text-[11px] font-bold">
-                                <a href={`/finance/${$page.params.slug}/edit/${trx.id}`} class="text-indigo-600">Ubah</a>
                                 <a href={`/api/invoice/${trx.id}?type=manual`} target="_blank" class="text-slate-500">Invoice</a>
                                 <form method="POST" action="?/delete" class="ml-auto"
                                       use:enhance={({ cancel }) => { if (!confirm('Hapus transaksi ini?')) { cancel(); return; } return hapusEnhance(trx); }}>
@@ -511,9 +510,6 @@
 
                                 <td class="p-3 align-top" on:click|stopPropagation>
                                     <div class="flex items-center justify-center gap-3">
-                                        <a href={`/finance/${$page.params.slug}/edit/${trx.id}`} class="text-slate-300 hover:text-indigo-600">
-                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" stroke-width="2"/></svg>
-                                        </a>
                                         <!-- Invoice Button -->
                                         <a href={`/api/invoice/${trx.id}?type=manual`} target="_blank"
                                            class="text-slate-300 hover:text-indigo-500 transition-colors" title="Cetak Invoice">

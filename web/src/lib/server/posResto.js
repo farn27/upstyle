@@ -411,7 +411,7 @@ export async function siapkanCheckoutProfil(db, unitId, profil, masuk) {
  */
 export async function siapkanCheckoutHp(db, unitId, profil, masuk) {
 	if (!profil) return { queueNumber: masuk.queueNumber ?? null, pengaturanPos: null, setelahOrder: null, terlambat: false };
-	const m = /^ORD-(\d{13})$/.exec(String(masuk.orderNumber || ''));
+	const m = /^ORD-(\d{13})(?:-[A-Z0-9]{4,12})?$/.exec(String(masuk.orderNumber || ''));
 	const terlambat = Boolean(m && (masuk.sekarang ?? Date.now()) - Number(m[1]) > 15 * 60_000);
 	const e = await siapkanCheckoutProfil(db, unitId, { ...profil, pengaturan: { ...profil.pengaturan, isian: [] } }, {
 		queueNumber: masuk.queueNumber || (terlambat ? null : undefined),

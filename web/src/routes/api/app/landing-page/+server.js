@@ -10,6 +10,7 @@ import { log } from '$lib/server/logger';
 import { z } from 'zod';
 import { TEMPLATE, cariTemplate, dokumenTemplate } from '$lib/landing/template.js';
 import { keV2, rapikan } from '$lib/landing/model.js';
+import { infoIsi } from '$lib/server/landingPage';
 
 // Template yang sama dengan editor web (dulu daftar terpisah yang hasilnya halaman kosong)
 const LANDING_TEMPLATES = TEMPLATE.map((t) => ({ id: t.kunci, name: t.nama, description: t.jelas, fields: [t.untuk] }));
@@ -37,7 +38,7 @@ export async function GET({ url, cookies, request }) {
 		if (!unitId) return apiError('unitId wajib', 400);
 
 		if (mode === 'detail' || url.searchParams.get('id')) {
-			const id = Number(url.searchParams.get('id'));
+			const id = Number(url.searchParams.get('id')) || 0;
 			const page = await db.query.landingPages.findFirst({
 				where: and(eq(landingPages.unitId, Number(unitId)), eq(landingPages.id, id))
 			});
@@ -119,7 +120,8 @@ export async function POST({ request, cookies }) {
 			// Aplikasi HP mengirim nama template tanpa isi yang bisa ditampilkan → pakai isi templatenya
 			contentJson: keV2(contentJson).bagian.length || !cariTemplate(templateId) ? contentJson ?? null : rapikan(dokumenTemplate(String(templateId))),
 			templateId: templateId ?? null,
-			isActive: true,
+			// Aplikasi membuat halaman sebagai draf supaya contoh isi template tidak langsung tayang
+			isActive: body.isActive === undefined ? true : Boolean(body.isActive),
 			createdAt: nowSqlWIB()
 		});
 
@@ -133,6 +135,8 @@ export async function POST({ request, cookies }) {
 
 		return apiSuccess({ id: result.insertId, pageSlug, title }, 'Landing page berhasil dibuat');
 	} catch (err) {
+		// dua permintaan bersamaan dengan alamat yang sama
+		if (/** @type {any} */ (err)?.cause?.code === 'ER_DUP_ENTRY') return apiError('Alamat halaman sudah dipakai, coba lagi', 409);
 		log.api.error({ err }, 'POST /api/app/landing-page');
 		return apiError('Gagal membuat landing page', 500);
 	}
@@ -145,7 +149,7 @@ export async function PUT({ request, cookies }) {
 
 	try {
 		const body = await request.json();
-		const id = Number(body?.id);
+		const id = Number(body?.id) || 0;
 		const unitId = Number(body?.unitId);
 
 		if (!id || !unitId) return apiError('id dan unitId wajib', 422);
@@ -165,10 +169,16 @@ export async function PUT({ request, cookies }) {
 			updatePayload.pageSlug = slugBaru;
 		}
 		if (body.title !== undefined) updatePayload.title = String(body.title);
-		if (body.contentJson !== undefined) updatePayload.contentJson = body.contentJson;
-		if (body.templateId !== undefined) updatePayload.templateId = body.templateId ? String(body.templateId) : null;
+		// Aplikasi HP lama selalu ikut mengirim isi kosong saat judul diubah; itu menghapus desain dari editor web.
+		// Isi hanya diganti bila kirimannya benar-benar berisi bagian halaman.
+		const isiBaru = body.contentJson === undefined ? null : keV2(body.contentJson);
+		if (isiBaru?.bagian.length) {
+			updatePayload.contentJson = { ...rapikan(isiBaru), draf: null, rev: infoIsi(existing).rev + 1 };
+			if (body.templateId !== undefined) updatePayload.templateId = body.templateId ? String(body.templateId) : null;
+		}
 		if (body.isActive !== undefined) updatePayload.isActive = Boolean(body.isActive);
 
+		if (Object.keys(updatePayload).length === 0) return apiSuccess({ message: 'Tidak ada perubahan' }, 'OK');
 		await db.update(landingPages)
 			.set(updatePayload)
 			.where(and(eq(landingPages.id, id), eq(landingPages.unitId, unitId)));
@@ -194,7 +204,7 @@ export async function DELETE({ url, cookies, request }) {
 	if (!userId) return apiUnauthorized();
 
 	try {
-		const id = Number(url.searchParams.get('id'));
+		const id = Number(url.searchParams.get('id')) || 0;
 		const unitId = Number(url.searchParams.get('unitId'));
 
 		if (!id || !unitId) return apiError('id dan unitId wajib', 400);

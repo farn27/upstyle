@@ -1,5 +1,6 @@
 package com.upstyle.bizgrow.ui.screens
 
+import com.upstyle.bizgrow.ui.theme.diTema
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -118,7 +119,7 @@ fun TaxRatesScreen(viewModel: AppViewModel) {
                                 if (t.isActive != 1) StatusChip("Nonaktif", BizgrowColors.Warning)
                             }
                         }
-                        Text("${t.persentase.toString().removeSuffix(".0")}%", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = BizgrowColors.Violet)
+                        Text("${t.persentase.toString().removeSuffix(".0")}%", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = BizgrowColors.Violet.diTema())
                     }
                 }
             }
@@ -304,7 +305,7 @@ fun BudgetScreen(viewModel: AppViewModel) {
                                 Text(namaBulanAng.getOrElse(b.bulan) { "Tahunan" } + (b.keterangan?.takeIf { it.isNotBlank() }?.let { " • $it" } ?: "") + if (b.pendapatan) " • Target pendapatan" else "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Column(horizontalAlignment = Alignment.End) {
-                                Text(b.nominal.rupiahRingkas(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = BizgrowColors.Primary)
+                                Text(b.nominal.rupiahRingkas(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = BizgrowColors.PrimaryTeks)
                                 Text("${b.progress}%", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = warna)
                             }
                         }
@@ -425,7 +426,7 @@ fun CoaScreen(viewModel: AppViewModel) {
             tipeCoa.forEach { (kode, label) ->
                 val akun = perTipe[kode].orEmpty()
                 if (akun.isNotEmpty()) {
-                    item(key = "h-$kode") { Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black, color = BizgrowColors.Primary, modifier = Modifier.padding(top = 14.dp, bottom = 4.dp)) }
+                    item(key = "h-$kode") { Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black, color = BizgrowColors.PrimaryTeks, modifier = Modifier.padding(top = 14.dp, bottom = 4.dp)) }
                     itemsIndexed(akun, key = { _, a -> a.id }) { i, a ->
                         ListRow(
                             a.namaAkun, Modifier.enterAnimation(i), subtitle = "${a.kodeAkun} • normal ${if (a.normalBalance == "DEBIT") "debit" else "kredit"}" + (a.parentId?.let { pid -> daftar.firstOrNull { it.id == pid }?.let { " • sub dari ${it.kodeAkun}" } } ?: ""),
@@ -510,7 +511,7 @@ fun CoaScreen(viewModel: AppViewModel) {
                 if (daftar.isNotEmpty()) SwitchBaris("Lengkapi COA yang ada", "Hanya menambah akun yang belum ada; akun lama tidak diubah", lengkapi) { lengkapi = it }
                 Text("AI membuat sekitar 14–22 akun. Kamu bisa mengubah atau menonaktifkannya setelah itu.", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
-                if (daftar.isNotEmpty()) Text("Template hanya bisa dipakai bila unit belum punya akun. Gunakan mode AI dengan \"Lengkapi COA yang ada\" untuk menambah akun.", style = MaterialTheme.typography.bodySmall, color = BizgrowColors.WarningDark)
+                if (daftar.isNotEmpty()) Text("Template hanya bisa dipakai bila unit belum punya akun. Gunakan mode AI dengan \"Lengkapi COA yang ada\" untuk menambah akun.", style = MaterialTheme.typography.bodySmall, color = BizgrowColors.WarningDark.diTema())
                 PilihanPil("Jenis usaha", templateCoa, jenis) { jenis = it }
             }
             if (sibuk) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -632,7 +633,7 @@ fun PosVouchersScreen(viewModel: AppViewModel) {
                             )
                         }
                         Column(horizontalAlignment = Alignment.End) {
-                            Text(nilai, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = BizgrowColors.Primary)
+                            Text(nilai, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = BizgrowColors.PrimaryTeks)
                             StatusChip(if (v.isActive) "Aktif" else "Nonaktif", if (v.isActive) BizgrowColors.Success else BizgrowColors.Warning)
                         }
                     }
@@ -796,7 +797,7 @@ fun PosReportScreen(viewModel: AppViewModel) {
                     if (l.topProducts.isEmpty()) Text("Belum ada penjualan.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     l.topProducts.forEachIndexed { i, p ->
                         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(26.dp).clip(CircleShape).background(BizgrowColors.Primary.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) { Text("${i + 1}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = BizgrowColors.Primary) }
+                            Box(Modifier.size(26.dp).clip(CircleShape).background(BizgrowColors.Primary.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) { Text("${i + 1}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = BizgrowColors.PrimaryTeks) }
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) { Text(p.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis); Text("${p.qty} terjual", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                             Text(p.revenue.rupiahRingkas(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = BizgrowColors.Success)

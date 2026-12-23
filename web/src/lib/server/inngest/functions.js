@@ -2,6 +2,7 @@ import { inngest } from "$lib/server/inngest";
 import { db } from "$lib/server/drizzle";
 import { products } from "$lib/server/schema";
 import { sql } from "drizzle-orm";
+import { todayStrWIB } from "$lib/server/dateUtils";
 
 // Lazy import Redis dan Socket trigger agar tidak memblokir SSR
 const getRedis = () => import("$lib/server/redis").then(m => m.redis).catch(() => null);
@@ -59,24 +60,18 @@ export const generateReportJob = inngest.createFunction(
     }
 );
 
-// 3. Notifikasi Slip Gaji via WhatsApp & In-app
+// 3. Notifikasi payroll di dasbor (pengiriman slip lewat WhatsApp belum ada)
 export const payrollNotificationJob = inngest.createFunction(
     { id: "payroll-notification", triggers: [{ event: "hr/payroll.generated" }] },
     async ({ event, step }) => {
         const { payrollIds, unitId, slug } = event.data;
-
-        await step.run("send-whatsapp-notifications", async () => {
-            console.log(`[WA] Mengirim slip gaji untuk payroll IDs: ${payrollIds.join(', ')}`);
-            // Simulasi API call ke Fonnte/Wablas
-            await new Promise(resolve => setTimeout(resolve, 3000));
-        });
 
         await step.run("notify-admin-dashboard", async () => {
             const socket = await getSocket();
             if (socket) {
                 await socket.notification(unitId, {
                     id: Date.now(),
-                    pesan: `Berhasil mengirim ${payrollIds.length} slip gaji via WhatsApp`,
+                    pesan: `Payroll ${payrollIds.length} karyawan sudah dibuat dan siap diperiksa`,
                     kategori: 'HR',
                     tipe: 'success'
                 });
@@ -143,7 +138,7 @@ export const salesOrderStatusChanged = inngest.createFunction(
                 pesan: `Sales Order #${orderId} diubah ke status: ${status}`,
                 tipe: status === 'CLOSED' ? 'success' : 'info',
                 kategori: 'SALES',
-                link: `/sales/${slug}/order`
+                link: `/ecommerce/${slug}/sales/order`
             });
         });
 
@@ -186,7 +181,7 @@ export const csTicketCreated = inngest.createFunction(
                     pesan: `Tiket baru: "${subject}" — Prioritas: ${priority}`,
                     kategori: 'CS',
                     tipe: 'info',
-                    link: `/customer-service/${slug}/tickets`
+                    link: `/ecommerce/${slug}/layanan/tickets`
                 });
             }
         });
@@ -199,10 +194,10 @@ export const csTicketCreated = inngest.createFunction(
                     await socket.notification(unitId, {
                         id: Date.now(),
                         unitId,
-                        pesan: `🚨 URGENT: Tiket CS baru — "${subject}"`,
+                        pesan: `URGENT: Tiket CS baru — "${subject}"`,
                         kategori: 'CS',
                         tipe: 'error',
-                        link: `/customer-service/${slug}/tickets`
+                        link: `/ecommerce/${slug}/layanan/tickets`
                     });
                 }
             });
@@ -238,7 +233,7 @@ export const expireOldVouchers = inngest.createFunction(
         const expired = await step.run("deactivate-expired-vouchers", async () => {
             const [result] = await db.execute(
                 sql`UPDATE vouchers SET is_active = 0
-                    WHERE is_active = 1 AND valid_until < CURDATE()`
+                    WHERE is_active = 1 AND valid_until < ${todayStrWIB()}`
             );
             return result?.affectedRows || 0;
         });

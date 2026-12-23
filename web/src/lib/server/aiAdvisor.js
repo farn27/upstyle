@@ -5,6 +5,7 @@
 import { groqChatCompletion } from '$lib/server/groq';
 import { db } from '$lib/server/drizzle';
 import { transaksi, abcCategories, products, receivables } from '$lib/server/schema';
+import { todayStrWIB } from '$lib/server/dateUtils';
 import { sql, eq, and, desc, lte, isNull, inArray } from 'drizzle-orm';
 
 /**
@@ -99,7 +100,7 @@ async function buildFinancialContext(unitId, unitName, industri) {
 			and(
 				eq(receivables.unitId, unitId),
 				inArray(receivables.status, ['BELUM_BAYAR', 'SEBAGIAN']),
-				sql`${receivables.jatuhTempo} < CURDATE()`
+				sql`${receivables.jatuhTempo} < ${todayStrWIB()}`
 			)
 		);
 	

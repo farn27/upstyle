@@ -11,7 +11,7 @@ import { log } from '$lib/server/logger';
 export async function POST({ request, cookies }) {
 	try {
 		if (!(await getCurrentUserId(cookies, request))) return json({ success: false, message: 'Silakan login ulang' }, { status: 401 });
-		const berkas = (await request.formData()).get('image');
+		const berkas = (await request.formData().catch(() => null))?.get('image');
 		if (!(berkas instanceof File) || !berkas.size) return json({ success: false, message: 'Pilih gambar dulu' }, { status: 400 });
 		const asli = Buffer.from(await berkas.arrayBuffer());
 		const cek = await validateImage(asli, { maxSizeMB: 5 });

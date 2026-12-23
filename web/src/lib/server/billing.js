@@ -5,6 +5,7 @@ import { eq, sql } from 'drizzle-orm';
 import { unitBisnis, users, products, employees, transaksi, riwayatAksi } from '$lib/server/schema';
 import { getPlanLimits, estimateStorageGB, getNextBillingDate } from '$lib/server/planLimits';
 import { PLAN_PRICES } from '$lib/server/payment';
+import { redis } from '$lib/server/redis';
 
 /** Paket yang ditawarkan (sama dengan kartu paket di halaman billing web) */
 export const PAKET = [
@@ -84,6 +85,8 @@ export async function aktifkanPaket(db, userId, planId) {
 	const user = await db.query.users.findFirst({ where: eq(users.id, userId), columns: { role: true } });
 	if (!user || String(user.role).toLowerCase() === planId) return false;
 	await db.update(users).set({ role: planId }).where(eq(users.id, userId));
+	// Peran tersimpan 5 menit di hooks.server.js; hapus supaya paket baru langsung berlaku
+	await redis?.del(`hooks_user:${userId}`).catch(() => {});
 	const [unit] = await db.select({ id: unitBisnis.id }).from(unitBisnis).where(eq(unitBisnis.userId, userId)).orderBy(unitBisnis.id).limit(1);
 	if (unit) {
 		await db.insert(riwayatAksi).values({ userId, unitId: unit.id, pesan: `Upgrade ke paket ${planId.toUpperCase()} berhasil`, tipe: 'success', kategori: 'billing' }).catch(() => {});

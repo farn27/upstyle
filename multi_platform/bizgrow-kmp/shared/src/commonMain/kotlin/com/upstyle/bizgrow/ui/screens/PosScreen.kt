@@ -120,6 +120,7 @@ fun PosScreen(viewModel: AppViewModel) {
         }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
+            PitaOffline(viewModel, Modifier.padding(start = 20.dp, end = 20.dp, bottom = 10.dp))
             BizSearchField(query, { query = it }, placeholder = "Cari produk, SKU, atau barcode", modifier = Modifier.padding(horizontal = 20.dp))
             if (kategoriList.isNotEmpty()) {
                 LazyRow(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -181,7 +182,7 @@ fun PosScreen(viewModel: AppViewModel) {
             onKurang = { v -> cart.keys.firstOrNull { it.id == induk.id && it.varianId == v.id }?.let { viewModel.removeFromCart(it) } })
     }
     tundaLabel?.let { label ->
-        FormSheet("Tunda pesanan", subjudul = "Keranjang disimpan dan bisa dilanjutkan nanti (hilang bila aplikasi ditutup).", onDismiss = { tundaLabel = null }, labelSimpan = "Tunda",
+        FormSheet("Tunda pesanan", subjudul = "Keranjang disimpan dan bisa dilanjutkan nanti (tersimpan di HP ini).", onDismiss = { tundaLabel = null }, labelSimpan = "Tunda",
             onSimpan = { viewModel.tundaPesanan(label); tundaLabel = null }) {
             BizTextField(label, { tundaLabel = it }, "Nama pesanan (opsional)", placeholder = "Misal: Meja 5 / Pak Budi")
         }
@@ -222,6 +223,36 @@ fun PosScreen(viewModel: AppViewModel) {
     sukses?.let { (total, struk) -> SuksesBayarDialog(total, onCetak = { cetakStruk(struk) }) { sukses = null } }
     pilihPrinter?.let { teks ->
         PemilihPrinterSheet(printer, viewModel.session, { pilihPrinter = null }) { mac -> pilihPrinter = null; viewModel.session.getPrinterMac().takeIf { it == mac }?.let { cetakKe(it, teks) } }
+    }
+}
+
+/** Muncul saat internet mati atau masih ada data yang belum terkirim; ketuk untuk melihat rinciannya. */
+@Composable
+internal fun PitaOffline(viewModel: AppViewModel, modifier: Modifier = Modifier) {
+    val online by viewModel.online.collectAsState()
+    val tunggu by viewModel.antreanOfflineCount.collectAsState(initial = viewModel.antreanOfflineCount.value)
+    AnimatedVisibility(!online || tunggu > 0) {
+        val warna = if (online) BizgrowColors.Info else BizgrowColors.WarningDark
+        Row(
+            modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(warna.copy(alpha = 0.12f))
+                .pressClick { viewModel.navigate(Screen.SyncStatus) }
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(if (online) Icons.Rounded.CloudUpload else Icons.Rounded.CloudOff, null, tint = warna, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(if (online) "$tunggu data menunggu dikirim" else "Sedang offline, kasir tetap bisa dipakai", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
+                Text(
+                    when { online -> "Ketuk untuk melihat atau mengirim sekarang"; tunggu > 0 -> "$tunggu data tersimpan di HP, dikirim saat internet kembali"; else -> "Data yang tampil dari simpanan terakhir" },
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Icon(Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 

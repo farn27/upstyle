@@ -126,6 +126,8 @@ android {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
+    // Pemeriksaan LiveData bawaan androidx.lifecycle macet di Kotlin 2.1 dan menggagalkan build rilis; aplikasi ini tidak memakai LiveData
+    lint { disable += "NullSafeMutableLiveData" }
     testOptions {
         unitTests {
             isIncludeAndroidResources = true

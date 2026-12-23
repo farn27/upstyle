@@ -144,7 +144,7 @@ fun AnalisisCerdasCard(a: Analitik?, sembunyi: Boolean, modifier: Modifier = Mod
             if (a.wawasan.size > 3) {
                 Text(
                     if (semua) "Sembunyikan" else "Lihat ${a.wawasan.size - 3} wawasan lain",
-                    style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = BizgrowColors.Primary,
+                    style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = BizgrowColors.PrimaryTeks,
                     modifier = Modifier.padding(top = 8.dp).clip(RoundedCornerShape(6.dp)).clickable { semua = !semua }.padding(4.dp)
                 )
             }
@@ -169,7 +169,7 @@ private fun KartuWawasan(w: WawasanAnalitik) {
         Column {
             Text(w.judul, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
             Text(w.isi, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            w.aksi?.let { Text("→ $it", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = BizgrowColors.Primary, modifier = Modifier.padding(top = 2.dp)) }
+            w.aksi?.let { Text("→ $it", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = BizgrowColors.PrimaryTeks, modifier = Modifier.padding(top = 2.dp)) }
         }
     }
 }

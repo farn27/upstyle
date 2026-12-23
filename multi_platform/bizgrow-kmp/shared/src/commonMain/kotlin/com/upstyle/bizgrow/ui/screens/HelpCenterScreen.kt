@@ -61,7 +61,7 @@ private fun KartuLipat(judul: String, ringkas: String? = null, label: String? = 
     BizSurface(Modifier.fillMaxWidth(), onClick = { buka = !buka }, contentPadding = PaddingValues(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                if (label != null) Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = BizgrowColors.Primary, fontWeight = FontWeight.Bold)
+                if (label != null) Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = BizgrowColors.PrimaryTeks, fontWeight = FontWeight.Bold)
                 Text(judul, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 if (ringkas != null && !buka) Text(ringkas, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -80,7 +80,7 @@ private fun TabPanduan(daftar: List<BantuanPanduan>) {
                 Spacer(Modifier.height(8.dp))
                 g.steps.forEachIndexed { i, langkah ->
                     Row(Modifier.padding(vertical = 4.dp)) {
-                        Text("${i + 1}.", fontWeight = FontWeight.Bold, color = BizgrowColors.Primary, modifier = Modifier.width(24.dp))
+                        Text("${i + 1}.", fontWeight = FontWeight.Bold, color = BizgrowColors.PrimaryTeks, modifier = Modifier.width(24.dp))
                         Text(langkah, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
@@ -93,7 +93,14 @@ private fun TabPanduan(daftar: List<BantuanPanduan>) {
 private fun TabFaq(k: BantuanKonten) {
     var cari by remember { mutableStateOf("") }
     var kat by remember { mutableStateOf("") }
-    val tampil = k.items.filter { (kat.isBlank() || it.category == kat) && (cari.isBlank() || it.q.contains(cari, true) || it.a.contains(cari, true)) }
+    // sama dengan web: semua kata harus ada, yang cocok di pertanyaan tampil lebih dulu
+    val tampil = remember(k, cari, kat) {
+        val kata = cari.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        k.items.filter { f ->
+            val isi = "${f.q} ${f.a} ${k.kategori.firstOrNull { it.id == f.category }?.label.orEmpty()}"
+            (kat.isBlank() || f.category == kat) && kata.all { isi.contains(it, ignoreCase = true) }
+        }.sortedByDescending { f -> kata.count { f.q.contains(it, ignoreCase = true) } }
+    }
     Column(Modifier.fillMaxSize()) {
         BizSearchField(cari, { cari = it }, "Cari pertanyaan…", Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

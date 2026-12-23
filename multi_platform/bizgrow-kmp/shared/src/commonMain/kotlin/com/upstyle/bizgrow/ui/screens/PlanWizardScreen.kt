@@ -1,5 +1,6 @@
 package com.upstyle.bizgrow.ui.screens
 
+import com.upstyle.bizgrow.ui.theme.diTema
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -157,12 +158,12 @@ fun PlanWizardScreen(viewModel: AppViewModel) {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(Icons.Rounded.AutoAwesome, null, tint = BizgrowColors.Violet, modifier = Modifier.size(15.dp)); Spacer(Modifier.width(6.dp))
-                            Text(if (aiBusy && saranAi == null) "Memikirkan…" else "Bantu isi dengan AI", style = MaterialTheme.typography.labelMedium, color = BizgrowColors.Violet, fontWeight = FontWeight.SemiBold)
+                            Text(if (aiBusy && saranAi == null) "Memikirkan…" else "Bantu isi dengan AI", style = MaterialTheme.typography.labelMedium, color = BizgrowColors.Violet.diTema(), fontWeight = FontWeight.SemiBold)
                         }
                     }
                     saranAi?.takeIf { it.first == k && it.second.isNotEmpty() }?.let { (_, daftar) ->
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(BizgrowColors.Violet.copy(alpha = 0.07f)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("Saran AI — ketuk untuk memakai", style = MaterialTheme.typography.labelSmall, color = BizgrowColors.Violet, fontWeight = FontWeight.Bold)
+                            Text("Saran AI — ketuk untuk memakai", style = MaterialTheme.typography.labelSmall, color = BizgrowColors.Violet.diTema(), fontWeight = FontWeight.Bold)
                             daftar.forEach { s ->
                                 Text(s, style = MaterialTheme.typography.bodySmall, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surface)
                                     .pressClick { val cur = f[k].orEmpty(); f[k] = if (cur.isBlank()) s else cur + (if (cur.endsWith(".")) " " else ". ") + s; saranAi = null }.padding(10.dp))
@@ -198,7 +199,7 @@ fun PlanWizardScreen(viewModel: AppViewModel) {
                         }, Modifier.fillMaxWidth(), icon = Icons.Rounded.AutoAwesome, height = 44.dp, tint = BizgrowColors.Violet)
                         reviewLangkah3?.takeIf { it.isNotEmpty() }?.let { daftar ->
                             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(BizgrowColors.Violet.copy(alpha = 0.07f)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text("Review AI", style = MaterialTheme.typography.labelSmall, color = BizgrowColors.Violet, fontWeight = FontWeight.Bold)
+                                Text("Review AI", style = MaterialTheme.typography.labelSmall, color = BizgrowColors.Violet.diTema(), fontWeight = FontWeight.Bold)
                                 daftar.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
                             }
                         }

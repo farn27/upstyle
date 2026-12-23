@@ -247,7 +247,7 @@ export async function terimaFormulir(db, baris, data) {
 	const [u] = await db.select({ userId: unitBisnis.userId, slug: unitBisnis.slug }).from(unitBisnis).where(eq(unitBisnis.id, baris.unitId)).limit(1);
 	if (u) {
 		// Pemberitahuan & penyegaran daftar leads tidak boleh menggagalkan data yang sudah masuk
-		await db.insert(riwayatAksi).values({ userId: u.userId, unitId: baris.unitId, pesan: `Kontak baru dari halaman "${baris.title}"${lead.firstName ? `: ${lead.firstName}` : ''}`, kategori: 'MARKETING', tipe: 'success', link: `/ecommerce/${u.slug}/marketing/${u.slug}/leads` }).catch(() => {});
+		await db.insert(riwayatAksi).values({ userId: u.userId, unitId: baris.unitId, pesan: `Kontak baru dari halaman "${baris.title}"${lead.firstName ? `: ${lead.firstName}` : ''}`, kategori: 'MARKETING', tipe: 'success', link: `/ecommerce/${u.slug}/marketing/leads` }).catch(() => {});
 		await tandaiBerubah({ userId: u.userId, slug: u.slug });
 	}
 	return { id, robot: false };

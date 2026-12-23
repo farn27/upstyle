@@ -1906,7 +1906,6 @@ data class LandingPage(
     val title: String = "",
     val pageSlug: String = "",
     val template: String = "leadgen", // leadgen | promo | catalog | portfolio | minimal | luxury | event | seasonal | webinar | restaurant
-    val contentJson: String = "{}", // JSON string with sections config
     val isActive: Boolean = false,
     val views: Int = 0,
     val leads: Int = 0,
@@ -1920,7 +1919,8 @@ data class LandingPageTemplate(
     val name: String = "",
     val description: String = "",
     val sections: List<String> = emptyList(),
-    val previewImage: String = ""
+    val previewImage: String = "",
+    val kategori: String = ""
 )
 
 // â”€â”€â”€ Shopee â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -2154,7 +2154,9 @@ data class SyncQueueItem(
     /** POST | PUT | DELETE */
     val method: String = "POST",
     /** Pesan terakhir dari server kalau ditolak permanen (4xx) */
-    val lastError: String? = null
+    val lastError: String? = null,
+    /** Pemilik data; antrean akun lain di HP yang sama tidak ikut terkirim. 0 = item dari versi lama */
+    val userId: Int = 0
 )
 
 @Serializable

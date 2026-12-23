@@ -84,7 +84,7 @@
             <a href={`/finance/${$page.params.slug}/pos`} class="text-slate-500 dark:text-slate-400 dark:text-slate-500 p-3 hover:text-white transition-all">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/></svg>
             </a>
-            <a href={`/finance/${$page.params.slug}/reports`} class="text-blue-400 p-3 rounded-md bg-blue-500/10 transition-all border border-blue-500/20">
+            <a href={`/finance/${$page.params.slug}/pos/reports`} class="text-blue-400 p-3 rounded-md bg-blue-500/10 transition-all border border-blue-500/20">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
             </a>
         </nav>

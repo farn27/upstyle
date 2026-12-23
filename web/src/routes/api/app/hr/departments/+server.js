@@ -132,7 +132,7 @@ export async function PUT({ request, cookies }) {
 
         const dept = await db.select()
             .from(departments)
-            .where(eq(departments.id, Number(departmentId)))
+            .where(eq(departments.id, Number(departmentId) || 0))
             .limit(1);
 
         if (!dept || dept.length === 0 || !(await unitMilikUser(db, userId, dept[0].unitId))) {
@@ -141,7 +141,7 @@ export async function PUT({ request, cookies }) {
 
         await db.update(departments)
             .set({ name: name.trim() })
-            .where(eq(departments.id, Number(departmentId)));
+            .where(eq(departments.id, Number(departmentId) || 0));
 
         await db.insert(riwayatAksi).values({
             userId,
@@ -174,7 +174,7 @@ export async function DELETE({ url, cookies, request }) {
     try {
         const dept = await db.select()
             .from(departments)
-            .where(eq(departments.id, Number(departmentId)))
+            .where(eq(departments.id, Number(departmentId) || 0))
             .limit(1);
 
         if (!dept || dept.length === 0 || !(await unitMilikUser(db, userId, dept[0].unitId))) {
@@ -197,7 +197,7 @@ export async function DELETE({ url, cookies, request }) {
         }
 
         await db.delete(departments)
-            .where(eq(departments.id, Number(departmentId)));
+            .where(eq(departments.id, Number(departmentId) || 0));
 
         await db.insert(riwayatAksi).values({
             userId,

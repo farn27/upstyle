@@ -111,11 +111,11 @@ fun PricingStrategyScreen(viewModel: AppViewModel, productId: String) {
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.Top
                 ) {
-                    Icon(Icons.Default.Info, null, modifier = Modifier.size(18.dp), tint = BizgrowColors.Primary)
+                    Icon(Icons.Default.Info, null, modifier = Modifier.size(18.dp), tint = BizgrowColors.PrimaryTeks)
                     Text(
                         "Setiap aturan pricing berlaku pada rentang tanggal tertentu. Rentang tanggal tidak boleh tumpang tindih.",
                         fontSize = 12.sp,
-                        color = BizgrowColors.Primary,
+                        color = BizgrowColors.PrimaryTeks,
                         fontWeight = FontWeight.Medium
                     )
                 }
@@ -125,7 +125,7 @@ fun PricingStrategyScreen(viewModel: AppViewModel, productId: String) {
             when {
                 isLoading && strategies.isEmpty() -> {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = BizgrowColors.Primary)
+                        CircularProgressIndicator(color = BizgrowColors.PrimaryTeks)
                     }
                 }
                 error != null && strategies.isEmpty() -> {
@@ -137,7 +137,7 @@ fun PricingStrategyScreen(viewModel: AppViewModel, productId: String) {
                             Icon(Icons.Default.Error, null, Modifier.size(64.dp), tint = BizgrowColors.Danger)
                             Text("Gagal memuat data", color = BizgrowColors.Danger, fontWeight = FontWeight.Medium)
                             TextButton(onClick = { viewModel.loadPricingStrategies(productId) }) {
-                                Text("Coba lagi", color = BizgrowColors.Primary, fontWeight = FontWeight.Bold)
+                                Text("Coba lagi", color = BizgrowColors.PrimaryTeks, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -253,7 +253,7 @@ fun PricingStrategyItemCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (strategy.isActive) BizgrowColors.White else BizgrowColors.Gray50
+            containerColor = if (strategy.isActive) BizgrowColors.Surface else BizgrowColors.Gray50
         ),
         elevation = CardDefaults.cardElevation(1.dp)
     ) {
@@ -319,7 +319,7 @@ fun PricingStrategyItemCard(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("Nilai", fontSize = 11.sp, color = BizgrowColors.Gray400, fontWeight = FontWeight.Medium)
-                    Text(valueLabel, fontSize = 16.sp, fontWeight = FontWeight.Black, color = BizgrowColors.Primary)
+                    Text(valueLabel, fontSize = 16.sp, fontWeight = FontWeight.Black, color = BizgrowColors.PrimaryTeks)
                 }
                 if (strategy.minQty > 1) {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {

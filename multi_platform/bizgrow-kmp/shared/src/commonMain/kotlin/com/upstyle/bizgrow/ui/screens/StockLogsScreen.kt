@@ -117,8 +117,8 @@ fun StockLogsScreen(viewModel: AppViewModel) {
                         label = { Text(f) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = when (f) {
-                                "Masuk" -> Color(0xFFE8F5E9)
-                                "Keluar" -> Color(0xFFFFEBEE)
+                                "Masuk" -> BizgrowColors.Success.copy(alpha = 0.14f)
+                                "Keluar" -> BizgrowColors.Danger.copy(alpha = 0.14f)
                                 else -> MaterialTheme.colorScheme.secondaryContainer
                             }
                         )
@@ -168,7 +168,7 @@ fun EnhancedStockLogCard(log: StockLog, productName: String) {
     val isMasuk = log.perubahan > 0
     val color = if (isMasuk) BizgrowColors.Success else BizgrowColors.Danger
     val sign = if (isMasuk) "+" else ""
-    val bgColor = if (isMasuk) Color(0xFFE8F5E9) else Color(0xFFFFEBEE)
+    val bgColor = if (isMasuk) BizgrowColors.Success.copy(alpha = 0.14f) else BizgrowColors.Danger.copy(alpha = 0.14f)
 
     Card(
         modifier = Modifier.fillMaxWidth(),

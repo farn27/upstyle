@@ -14,7 +14,8 @@ export async function POST({ request, cookies }) {
             return json({ success: false, message: 'Unauthorized' }, { status: 401 });
         }
 
-        const formData = await request.formData();
+        const formData = await request.formData().catch(() => null);
+        if (!formData) return json({ success: false, message: 'Kirim gambar sebagai form-data' }, { status: 400 });
         const imageFile = formData.get('image');
 
         if (!imageFile || imageFile.size === 0) {

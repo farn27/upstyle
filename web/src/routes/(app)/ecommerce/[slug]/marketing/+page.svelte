@@ -1,147 +1,139 @@
 <script>
-  import { fade } from 'svelte/transition';
-  export let data;
+    import PageLayout from '$lib/components/PageLayout.svelte';
+    import { fade } from 'svelte/transition';
 
-  $: ({ units, user } = data);
-  $: entitasUtama = units.filter(u => !u.cabangDari);
-  
-  let kataKunci = "";
-  $: entitasTerfilter = entitasUtama.filter(u => 
-    u.namaUnit.toLowerCase().includes(kataKunci.toLowerCase())
-  );
+    export let data;
+    const { unit, stats, recentCampaigns } = data;
 
-  let tampilModal = false;
-  let indukTerpilih = null;
-  let daftarCabang = [];
-
-  function tanganiKlikUnit(unit, event) {
-    const cabangDitemukan = units.filter(u => u.cabangDari === unit.id);
-    if (cabangDitemukan.length > 0) {
-      event.preventDefault(); 
-      indukTerpilih = unit;
-      daftarCabang = cabangDitemukan;
-      tampilModal = true;
+    function formatRupiah(val) {
+        return new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", minimumFractionDigits: 0 }).format(Number(val) || 0);
     }
-  }
+
+    function getStatusColor(status) {
+        switch(status) {
+            case 'ACTIVE': return 'bg-emerald-100 text-emerald-700';
+            case 'SCHEDULED': return 'bg-blue-100 text-blue-700';
+            case 'COMPLETED': return 'bg-slate-100 text-slate-600';
+            default: return 'bg-amber-100 text-amber-700';
+        }
+    }
 </script>
 
-<div class="max-w-7xl mx-auto space-y-6 py-4 px-4 mt-6" in:fade>
-  <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4 mb-5">
-    <div class="flex items-center gap-6">
-      <div>
-        <div class="flex items-center gap-2 mb-0.5">
-          <div class="w-1 h-3 bg-indigo-600 rounded-full"></div>
-          <h2 class="text-[9px] font-black text-indigo-600 uppercase tracking-widest leading-none">Sistem Pemasaran</h2>
-        </div>
-        <p class="text-xl font-black text-slate-900 dark:text-white tracking-tight leading-none">Pilih Unit Bisnis</p>
-      </div>
-    </div>
-  </div>
+<PageLayout title="Marketing Dashboard" subtitle="Ringkasan performa pemasaran dan kampanye" badge={unit?.tipe || 'General'} slug={unit.slug} unit={unit}>
 
-  <div class="flex items-center justify-between">
-    <div class="hidden lg:flex items-center gap-8">
-      <div class="flex flex-col">
-        <span class="text-[7px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-wider">Unit Aktif</span>
-        <p class="text-xs font-black text-slate-700 dark:text-slate-200 leading-none">{units.length} <span class="text-emerald-500 ml-0.5">●</span></p>
-      </div>
-    </div>
-
-    <div class="flex items-center gap-2">
-      <input 
-        bind:value={kataKunci}
-        type="text" 
-        placeholder="CARI UNIT..." 
-        class="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-3 py-1.5 text-[9px] font-bold uppercase outline-none focus:bg-white dark:bg-slate-800 focus:border-indigo-500 w-60 h-10 transition-all"
-      />
-    </div>
-  </div>
-
-  <div class="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-4 gap-4">
-    {#each entitasTerfilter as unit}
-      {@const punyaCabang = units.some(u => u.cabangDari === unit.id)}
-      
-      <a 
-        id="unit-{unit.id}" 
-        href={`/ecommerce/${unit.slug}/marketing`} 
-        on:click={(e) => tanganiKlikUnit(unit, e)}
-        class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md p-4 transition-all flex flex-col justify-between relative group hover:border-slate-300 dark:hover:border-slate-600 hover:shadow-md"
-      >
-        <div class="space-y-4">
-          <div class="flex justify-between items-start">
-            <div class="w-10 h-10 bg-slate-900 rounded-md flex items-center justify-center text-white font-black text-sm group-hover:bg-indigo-600 transition-colors">
-              {unit.namaUnit.charAt(0).toUpperCase()}
+    <!-- METRICS GRID -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mt-6" in:fade={{ duration: 150 }}>
+        <!-- Card 1: Total Leads -->
+        <div class="bg-gradient-to-br from-fuchsia-600 to-indigo-600 rounded-xl p-5 shadow-md text-white relative overflow-hidden group">
+            <div class="absolute -right-4 -top-4 w-24 h-24 bg-white/10 rounded-full blur-xl group-hover:scale-110 transition-transform duration-500"></div>
+            <div class="flex justify-between items-start relative z-10">
+                <div>
+                    <p class="text-[10px] font-black uppercase tracking-widest text-white/70">Total Leads</p>
+                    <h3 class="text-3xl font-black mt-1">{stats.totalLeads.toLocaleString('id-ID')}</h3>
+                </div>
+                <div class="p-2 bg-white/10 rounded-lg backdrop-blur-sm">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+                </div>
             </div>
-            <div class="text-right">
-              <span class="text-[8px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-tighter block">{unit.kategori || 'STANDAR'}</span>
-              {#if punyaCabang}
-                <span class="text-[7px] text-indigo-600 font-black uppercase tracking-tighter">Multi-Cabang</span>
-              {/if}
+            <div class="mt-4 pt-4 border-t border-white/10 relative z-10">
+                <a href={`/ecommerce/${unit.slug}/marketing/leads`} class="text-[9px] font-bold uppercase tracking-wider text-white hover:text-white/80 flex items-center gap-1 transition">
+                    Lihat Prospek Masuk <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                </a>
             </div>
-          </div>
+        </div>
 
-          <div>
-            <h3 class="text-[12px] font-black text-slate-800 dark:text-slate-100 uppercase tracking-tight group-hover:text-indigo-600 transition-colors truncate">
-              {unit.namaUnit}
-            </h3>
-            <div class="flex items-center gap-1.5 mt-1">
-              <div class="w-1 h-1 rounded-full bg-emerald-500"></div>
-              <p class="text-[8px] text-slate-400 dark:text-slate-500 font-bold uppercase tracking-widest leading-none">Status: Aktif</p>
+        <!-- Card 2: Ad Spend -->
+        <div class="bg-white dark:bg-slate-850 border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-sm relative overflow-hidden group">
+            <div class="flex justify-between items-start relative z-10">
+                <div>
+                    <p class="text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">Total Ad Spend</p>
+                    <h3 class="text-2xl font-black mt-1 text-rose-600 dark:text-rose-400">{formatRupiah(stats.totalAdSpend)}</h3>
+                </div>
+                <div class="p-2 bg-rose-50 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400 rounded-lg">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
+                </div>
             </div>
-          </div>
+            <div class="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 relative z-10">
+                <a href={`/ecommerce/${unit.slug}/marketing/campaign`} class="text-[9px] font-bold uppercase tracking-wider text-indigo-600 hover:text-indigo-700 flex items-center gap-1 transition">
+                    Catat Pengeluaran Iklan <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                </a>
+            </div>
         </div>
 
-        <div class="mt-4 pt-3 border-t border-slate-50 dark:border-slate-800 flex justify-between items-center">
-          <span class="text-[8px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest">ID: #{unit.id}</span>
-          <div class="flex items-center gap-1 text-slate-300 group-hover:text-indigo-600 transition-colors">
-            <span class="text-[8px] font-black uppercase">Buka Marketing</span>
-            <svg class="w-3 h-3 transform group-hover:translate-x-0.5 transition-all" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="3"><path d="M9 5l7 7-7 7"/></svg>
-          </div>
+        <!-- Card 3: Campaigns -->
+        <div class="bg-white dark:bg-slate-850 border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-sm relative overflow-hidden group">
+            <div class="flex justify-between items-start relative z-10">
+                <div>
+                    <p class="text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">Kampanye Promo</p>
+                    <h3 class="text-2xl font-black mt-1 text-slate-800 dark:text-white">{stats.totalCampaigns.toLocaleString('id-ID')}</h3>
+                </div>
+                <div class="p-2 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-lg">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z"/></svg>
+                </div>
+            </div>
+            <div class="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 relative z-10">
+                <a href={`/ecommerce/${unit.slug}/marketing/campaign`} class="text-[9px] font-bold uppercase tracking-wider text-slate-400 hover:text-slate-600 flex items-center gap-1 transition">
+                    Kelola Kampanye <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                </a>
+            </div>
         </div>
-      </a>
-    {/each}
-  </div>
-</div>
 
-{#if tampilModal}
-  <div class="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/80" transition:fade={{duration: 70}}>
-    <div class="bg-white dark:bg-slate-800 w-full max-w-sm rounded-md shadow-lg border border-slate-200 dark:border-slate-700">
-      <div class="p-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50 dark:bg-slate-900">
-        <p class="text-[11px] font-black text-slate-900 dark:text-white uppercase tracking-wider">{indukTerpilih.namaUnit}</p>
-        <button on:click={() => tampilModal = false} class="text-slate-400 dark:text-slate-500 hover:text-rose-600 transition-colors">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/></svg>
-        </button>
-      </div>
-
-      <div class="p-4 space-y-3">
-        <div class="space-y-1">
-          <p class="text-[8px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest">Akses Utama</p>
-          <a href={`/ecommerce/${indukTerpilih.slug}/marketing`} class="flex items-center justify-between p-3 bg-slate-900 text-white rounded-md hover:bg-black transition-colors">
-            <span class="text-[10px] font-bold uppercase">Kantor Pusat</span>
-            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="3"><path d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
-          </a>
+        <!-- Card 4: Vouchers -->
+        <div class="bg-white dark:bg-slate-850 border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-sm relative overflow-hidden group">
+            <div class="flex justify-between items-start relative z-10">
+                <div>
+                    <p class="text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">Voucher Aktif</p>
+                    <h3 class="text-2xl font-black mt-1 text-emerald-600 dark:text-emerald-400">{stats.totalVouchers.toLocaleString('id-ID')}</h3>
+                </div>
+                <div class="p-2 bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 rounded-lg">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z"/></svg>
+                </div>
+            </div>
+            <div class="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 relative z-10">
+                <a href={`/ecommerce/${unit.slug}/marketing/voucher`} class="text-[9px] font-bold uppercase tracking-wider text-slate-400 hover:text-slate-600 flex items-center gap-1 transition">
+                    Kelola Voucher <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                </a>
+            </div>
         </div>
-        
-        <div class="pt-2">
-          <div class="flex items-center gap-2 mb-2">
-            <span class="text-[8px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest">Cabang</span>
-            <div class="h-[1px] flex-grow bg-slate-100 dark:bg-slate-800/80"></div>
-          </div>
-
-          <div class="max-h-[220px] overflow-y-auto space-y-1 pr-1 custom-scroll">
-            {#each daftarCabang as cabang}
-              <a href={`/ecommerce/${cabang.slug}/marketing`} class="flex items-center justify-between p-3 border border-slate-100 dark:border-slate-800 rounded-md text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/50 dark:bg-slate-900 transition-all group">
-                <span class="text-[10px] font-bold uppercase group-hover:text-indigo-600">{cabang.namaUnit}</span>
-                <svg class="w-3 h-3 text-slate-300 group-hover:text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="3"><path d="M9 5l7 7-7 7"/></svg>
-              </a>
-            {/each}
-          </div>
-        </div>
-      </div>
     </div>
-  </div>
-{/if}
 
-<style>
-  .custom-scroll::-webkit-scrollbar { width: 3px; }
-  .custom-scroll::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 10px; }
-</style>
+    <!-- RECENT CAMPAIGNS -->
+    <div class="mt-8 bg-white dark:bg-slate-850 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden" in:fade={{ duration: 150 }}>
+        <div class="p-5 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center">
+            <h2 class="text-xs font-black uppercase tracking-widest text-slate-800 dark:text-white">Kampanye Terbaru</h2>
+            <a href={`/ecommerce/${unit.slug}/marketing/campaign`} class="text-[10px] font-bold uppercase text-fuchsia-600 hover:underline">Lihat Semua</a>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead class="bg-slate-50/50 dark:bg-slate-900/50 text-[9px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest border-b border-slate-100 dark:border-slate-800">
+                    <tr>
+                        <th class="px-5 py-3">Nama Kampanye</th>
+                        <th class="px-5 py-3 text-center">Tipe</th>
+                        <th class="px-5 py-3 text-right">Budget</th>
+                        <th class="px-5 py-3 text-center">Status</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-50 dark:divide-slate-800">
+                    {#each recentCampaigns as camp}
+                        <tr class="text-xs hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
+                            <td class="px-5 py-3 font-bold text-slate-800 dark:text-slate-200">{camp.name}</td>
+                            <td class="px-5 py-3 text-center">
+                                <span class="px-2 py-0.5 rounded text-[9px] font-black bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 border border-slate-200 dark:border-slate-700">{camp.type}</span>
+                            </td>
+                            <td class="px-5 py-3 text-right font-mono text-slate-600 dark:text-slate-300">{formatRupiah(camp.budget)}</td>
+                            <td class="px-5 py-3 text-center">
+                                <span class="px-2 py-0.5 rounded text-[8px] font-black uppercase tracking-wider {getStatusColor(camp.status)}">
+                                    {camp.status}
+                                </span>
+                            </td>
+                        </tr>
+                    {:else}
+                        <tr>
+                            <td colspan="4" class="py-12 text-center text-slate-400 text-sm font-bold uppercase tracking-wider">Belum ada data kampanye.</td>
+                        </tr>
+                    {/each}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</PageLayout>

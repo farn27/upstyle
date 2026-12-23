@@ -55,7 +55,7 @@ async function generatePosInvoice(orderId, userId) {
 	.from(posOrders)
 	.innerJoin(unitBisnis, eq(unitBisnis.id, posOrders.unitId))
 	.leftJoin(posCustomers, eq(posCustomers.id, posOrders.customerId))
-	.where(and(eq(posOrders.id, Number(orderId)), eq(unitBisnis.userId, userId)))
+	.where(and(eq(posOrders.id, Number(orderId) || 0), eq(unitBisnis.userId, userId)))
 	.limit(1);
 
 	if (!orderRows.length) return apiError('Order tidak ditemukan', 404);
@@ -72,7 +72,8 @@ async function generatePosInvoice(orderId, userId) {
 	.orderBy(asc(posOrderItems.id));
 
 	// Hitung sequence dari order number
-	const seqMatch = String(order.order_number || '').match(/(\d+)$/);
+	// Nomor order aplikasi bisa berakhiran huruf acak (ORD-<ms>-AB2C3); ambil bagian waktunya, bukan angka ekornya
+	const seqMatch = /^ORD-(\d{13})/.exec(String(order.order_number || '')) || /(\d+)$/.exec(String(order.order_number || ''));
 	const seq = seqMatch ? parseInt(seqMatch[1]) : order.id;
 
 	const html = generateInvoiceHTML({
@@ -87,7 +88,7 @@ async function generatePosInvoice(orderId, userId) {
 			telepon: order.customer_telepon,
 			email: order.customer_email
 		},
-		invoiceNumber: generateInvoiceNumber('INV', seq),
+		invoiceNumber: generateInvoiceNumber('INV', seq, String(order.created_at || '')),
 		tanggal: order.created_at,
 		items: itemRows,
 		subtotal: Number(order.subtotal),
@@ -120,7 +121,7 @@ async function generateManualInvoice(trxId, userId) {
 	})
 	.from(transaksi)
 	.innerJoin(unitBisnis, eq(unitBisnis.id, transaksi.unitId))
-	.where(and(eq(transaksi.id, Number(trxId)), eq(transaksi.userId, userId)))
+	.where(and(eq(transaksi.id, Number(trxId) || 0), eq(transaksi.userId, userId)))
 	.limit(1);
 
 	if (!rows.length) return apiError('Transaksi tidak ditemukan', 404);
@@ -134,7 +135,7 @@ async function generateManualInvoice(trxId, userId) {
 			email: trx.email
 		},
 		customer: { nama: 'Pelanggan' },
-		invoiceNumber: generateInvoiceNumber('TRX', trx.id),
+		invoiceNumber: generateInvoiceNumber('TRX', trx.id, String(trx.tanggal || trx.created_at || '')),
 		tanggal: trx.tanggal || trx.created_at,
 		items: [{
 			nama: trx.keterangan || 'Transaksi',

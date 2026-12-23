@@ -17,7 +17,7 @@ const updateSchema = z.object({
     unitId: z.coerce.number().int().positive(),
     domainSlug: z.string().min(1),
     theme: z.string().optional(),
-    colorPrimary: z.string().optional(),
+    colorPrimary: z.string().max(10, 'Kode warna tidak valid').optional(),
     heroTitle: z.string().optional(),
     heroSubtitle: z.string().optional(),
     aboutUs: z.string().optional(),

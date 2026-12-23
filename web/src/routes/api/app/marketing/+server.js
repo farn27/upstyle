@@ -358,14 +358,14 @@ export async function PUT({ request, cookies }) {
             if (!['DRAFT', 'SCHEDULED', 'ACTIVE', 'COMPLETED'].includes(String(status).toUpperCase())) {
                 return json({ success: false, message: 'Status harus DRAFT, SCHEDULED, ACTIVE, atau COMPLETED' }, { status: 400 });
             }
-            const campaign = await db.query.marketingCampaigns.findFirst({ where: eq(marketingCampaigns.id, Number(campaignId)) });
+            const campaign = await db.query.marketingCampaigns.findFirst({ where: eq(marketingCampaigns.id, Number(campaignId) || 0) });
             if (!campaign || !(await unitMilikUser(db, userId, campaign.unitId))) {
                 return json({ success: false, message: 'Campaign tidak ditemukan' }, { status: 404 });
             }
 
             await db.update(marketingCampaigns)
                 .set({ status: String(status).toUpperCase() })
-                .where(eq(marketingCampaigns.id, Number(campaignId)));
+                .where(eq(marketingCampaigns.id, Number(campaignId) || 0));
 
             await db.insert(riwayatAksi).values({
                 userId,
@@ -384,7 +384,7 @@ export async function PUT({ request, cookies }) {
             if (!leadId) {
                 return json({ success: false, message: 'leadId wajib diisi' }, { status: 400 });
             }
-            const lead = await db.query.marketingLeads.findFirst({ where: eq(marketingLeads.id, Number(leadId)) });
+            const lead = await db.query.marketingLeads.findFirst({ where: eq(marketingLeads.id, Number(leadId) || 0) });
             const halaman = lead?.landingPageId ? await db.query.landingPages.findFirst({ where: eq(landingPages.id, lead.landingPageId) }) : null;
             if (!halaman || !(await unitMilikUser(db, userId, halaman.unitId))) {
                 return json({ success: false, message: 'Lead tidak ditemukan' }, { status: 404 });
@@ -400,7 +400,7 @@ export async function PUT({ request, cookies }) {
                     ownerId: userId, unitId: halaman.unitId, nama: nama.slice(0, 150),
                     telepon: lead?.phone || null, email: lead?.email || null, stage: 'lead', sumber: 'landing page'
                 });
-                await tx.update(marketingLeads).set({ isTransferredToCrm: true }).where(eq(marketingLeads.id, Number(leadId)));
+                await tx.update(marketingLeads).set({ isTransferredToCrm: true }).where(eq(marketingLeads.id, Number(leadId) || 0));
                 await tx.insert(riwayatAksi).values({ userId, unitId: halaman.unitId, pesan: `Lead ${nama} ditransfer ke CRM`, kategori: 'MARKETING', tipe: 'success' });
             });
 
@@ -430,12 +430,12 @@ export async function DELETE({ url, cookies, request }) {
 
     try {
         if (type === 'campaign') {
-            const campaign = await db.query.marketingCampaigns.findFirst({ where: eq(marketingCampaigns.id, Number(id)) });
+            const campaign = await db.query.marketingCampaigns.findFirst({ where: eq(marketingCampaigns.id, Number(id) || 0) });
             if (!campaign || !(await unitMilikUser(db, userId, campaign.unitId))) {
                 return json({ success: false, message: 'Campaign tidak ditemukan' }, { status: 404 });
             }
             await db.delete(marketingCampaigns)
-                .where(eq(marketingCampaigns.id, Number(id)));
+                .where(eq(marketingCampaigns.id, Number(id) || 0));
 
             await db.insert(riwayatAksi).values({
                 userId,
@@ -449,24 +449,24 @@ export async function DELETE({ url, cookies, request }) {
         }
 
         if (type === 'tracker') {
-            const tracker = await db.query.adTrackers.findFirst({ where: eq(adTrackers.id, Number(id)) });
+            const tracker = await db.query.adTrackers.findFirst({ where: eq(adTrackers.id, Number(id) || 0) });
             if (!tracker || !(await unitMilikUser(db, userId, tracker.unitId))) {
                 return json({ success: false, message: 'Ad tracker tidak ditemukan' }, { status: 404 });
             }
             await db.delete(adTrackers)
-                .where(eq(adTrackers.id, Number(id)));
+                .where(eq(adTrackers.id, Number(id) || 0));
 
             return json({ success: true, message: 'Ad tracker berhasil dihapus' });
         }
 
         if (type === 'lead') {
-            const lead = await db.query.marketingLeads.findFirst({ where: eq(marketingLeads.id, Number(id)) });
+            const lead = await db.query.marketingLeads.findFirst({ where: eq(marketingLeads.id, Number(id) || 0) });
             const halaman = lead?.landingPageId ? await db.query.landingPages.findFirst({ where: eq(landingPages.id, lead.landingPageId) }) : null;
             if (!halaman || !(await unitMilikUser(db, userId, halaman.unitId))) {
                 return json({ success: false, message: 'Lead tidak ditemukan' }, { status: 404 });
             }
             await db.delete(marketingLeads)
-                .where(eq(marketingLeads.id, Number(id)));
+                .where(eq(marketingLeads.id, Number(id) || 0));
 
             return json({ success: true, message: 'Lead berhasil dihapus' });
         }

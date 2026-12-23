@@ -143,7 +143,7 @@ export async function POST({ request, cookies }) {
             // Supplier & barang HARUS milik unit ini (dulu produk unit lain bisa masuk PO,
             // lalu saat diterima stok unit lain yang bertambah)
             const [supplierRow] = await db.select({ id: suppliers.id }).from(suppliers)
-                .where(and(eq(suppliers.id, Number(supplierId)), eq(suppliers.unitId, Number(unitId)))).limit(1);
+                .where(and(eq(suppliers.id, Number(supplierId) || 0), eq(suppliers.unitId, Number(unitId)))).limit(1);
             if (!supplierRow) return json({ success: false, message: "Supplier tidak ditemukan di unit ini" }, { status: 404 });
             const prod = await db.query.products.findFirst({
                 where: and(eq(products.id, String(productId)), eq(products.unitId, Number(unitId)))
@@ -153,6 +153,10 @@ export async function POST({ request, cookies }) {
             const harga = Number(unitCost);
             if (!Number.isInteger(jumlah) || jumlah <= 0 || !(harga >= 0)) {
                 return json({ success: false, message: "Jumlah harus bilangan bulat > 0 dan harga tidak boleh negatif" }, { status: 422 });
+            }
+            // batas kolom database (decimal 15,2 dan varchar 50); lewat dari ini dulu gagal 500
+            if (jumlah > 10_000_000 || jumlah * harga >= 1e13 || String(poNumber).length > 50) {
+                return json({ success: false, message: "Nomor PO, jumlah, atau harga terlalu besar" }, { status: 422 });
             }
             const total = jumlah * harga;
 
@@ -219,7 +223,7 @@ export async function PUT({ request, cookies }) {
 
         // Ubah data supplier / aktifkan-nonaktifkan (sama dengan halaman supplier di web)
         if (body.action === 'update-supplier' || body.action === 'set-supplier-aktif') {
-            const sup = await db.query.suppliers.findFirst({ where: eq(suppliers.id, Number(body.supplierId)) });
+            const sup = await db.query.suppliers.findFirst({ where: eq(suppliers.id, Number(body.supplierId) || 0) });
             if (!sup || !(await unitMilikUser(db, userId, sup.unitId))) return json({ success: false, message: 'Supplier tidak ditemukan' }, { status: 404 });
             const ctx = { unitId: sup.unitId, userId };
             if (body.action === 'set-supplier-aktif') await aturAktifSupplier(db, ctx, sup.id, Boolean(body.aktif));
@@ -232,7 +236,7 @@ export async function PUT({ request, cookies }) {
         }
 
         const [po] = await db.select({ id: purchaseOrders.id, unitId: purchaseOrders.unitId })
-            .from(purchaseOrders).where(eq(purchaseOrders.id, Number(poId))).limit(1);
+            .from(purchaseOrders).where(eq(purchaseOrders.id, Number(poId) || 0)).limit(1);
 
         if (!po || !(await unitMilikUser(db, userId, po.unitId))) return json({ success: false, message: "Purchase Order tidak ditemukan" }, { status: 404 });
 
@@ -262,7 +266,7 @@ export async function DELETE({ url, cookies, request }) {
 
     try {
         const supplierData = await db.query.suppliers.findFirst({
-            where: eq(suppliers.id, Number(supplierId))
+            where: eq(suppliers.id, Number(supplierId) || 0)
         });
         if (!supplierData || !(await unitMilikUser(db, userId, supplierData.unitId))) return json({ success: false, message: "Supplier tidak ditemukan" }, { status: 404 });
 
