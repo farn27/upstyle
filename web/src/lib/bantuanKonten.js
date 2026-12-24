@@ -8,7 +8,7 @@
 export const KATEGORI_FAQ = {
 	mulai: 'Mulai & Akun', unit: 'Unit & Cabang', pos: 'Kasir (POS)', produk: 'Produk & Stok', pengadaan: 'Pengadaan',
 	finance: 'Keuangan', akuntansi: 'Akuntansi & Pajak', hr: 'SDM & Payroll', sales: 'Penjualan & CRM', marketing: 'Pemasaran',
-	landing: 'Landing Page', analisis: 'Analisis Iklan', ecommerce: 'Toko Online', cs: 'Layanan Pelanggan', ai: 'Asisten AI',
+	landing: 'Landing Page', analisis: 'Analisis Iklan', iklan: 'Pusat Iklan', ecommerce: 'Toko Online', cs: 'Layanan Pelanggan', ai: 'Asisten AI',
 	hp: 'Aplikasi HP', langganan: 'Paket & Tagihan', sistem: 'Data & Keamanan'
 };
 
@@ -173,6 +173,17 @@ const ISI = {
 		['Apakah biaya iklan dan penjualan WhatsApp di Analisis masuk pembukuan?', 'Tidak. Catatan itu hanya untuk analisis: tidak menambah transaksi keuangan dan tidak mengurangi stok. Penjualannya tetap perlu dicatat di kasir atau transaksi.'],
 		['Kenapa angkanya berbeda dengan Meta Ads atau Google Ads?', 'Cara hitungnya berbeda. Bizgrow menghitung orang yang benar-benar membuka halaman, tidak menghitung robot, dan memberi pesanan ke iklan terakhir yang membawanya, paling lama 30 hari sebelum memesan. Platform iklan punya aturan sendiri.'],
 		['Apakah data pengunjung aman?', 'Yang disimpan hanya asal, jenis perangkat, dan apa yang ditekan. Nama dan alamat IP pengunjung tidak disimpan. Data kunjungan dihapus setelah 13 bulan.']
+	],
+	iklan: [
+		['Apa itu Pusat Iklan?', 'Tempat membuat materi iklan, mengendalikan iklan Meta, TikTok, dan Google, serta melihat laba tiap iklan setelah dikurangi modal barang. Buka E-Commerce → pilih unit → Pusat Iklan. Tersedia di web.'],
+		['Bagaimana menghubungkan akun iklan Meta, TikTok, atau Google?', L('Buka Pusat Iklan → Koneksi, lalu tekan Hubungkan.', 'Login dan setujui izinnya di halaman resmi platformnya.', 'Pilih akun iklan yang dipakai. Akunnya harus memakai rupiah.', 'Data 90 hari terakhir ditarik, lalu diperbarui tiap jam.') + '\n\nKalau tertulis belum diaktifkan di server, pengelola aplikasi perlu mendaftarkan aplikasinya ke platform itu dulu. Sementara itu, laporan CSV dari pengelola iklan bisa diunggah di halaman yang sama.'],
+		['Bagaimana laba iklan dihitung?', 'Omzet pesanan lunas yang datang dari iklan, dikurangi harga beli barangnya, dikurangi biaya iklan. Gaji dan sewa belum dikurangkan. Harga beli produk harus terisi supaya labanya benar.'],
+		['Kenapa iklan saya tertulis "Belum pasti" atau "Belum terlacak"?', '• Belum pasti: pesanannya masih terlalu sedikit untuk membedakan hasil iklan dari kebetulan. Tunggu datanya bertambah.\n• Belum terlacak: klik iklannya banyak, tetapi hampir tidak ada kunjungan yang tercatat. Biasanya tautan di iklannya belum memakai kode promo dari Bizgrow.'],
+		['Apakah Bizgrow bisa menghabiskan uang iklan saya tanpa izin?', 'Tidak. Mengaktifkan iklan dan menaikkan anggaran dikunci sampai kamu menetapkan batas anggaran harian, dan total iklan aktif yang diatur dari Bizgrow tidak bisa melewatinya. Autopilot hanya memberi saran sampai kamu mengizinkannya bertindak sendiri. Semua perubahan tercatat di Riwayat. Perubahan yang dibuat langsung di Meta, TikTok, atau Google tetap berada di luar kendali Bizgrow.'],
+		['Apa yang dikerjakan Autopilot?', '• Menjeda iklan saat stok produknya hampir habis.\n• Menjeda iklan yang jelas rugi.\n• Menaikkan anggaran iklan yang untung, sedikit demi sedikit.\n• Memberi tahu saat materi iklannya mulai membosankan.\n\nMengaktifkan kembali iklan selalu menunggu persetujuanmu. Atur di Pusat Iklan → Pengaman dan Autopilot.'],
+		['Bagaimana membuat foto dan video iklan?', L('Buka Pusat Iklan → Studio.', 'Pilih foto dari perangkat, produk toko, atau Pustaka.', 'Pilih tata letak, warna, dan ukuran, lalu isi tulisannya.', 'Simpan ke Pustaka atau unduh.') + '\n\nVideo dibuat dari beberapa foto dan diproses di perangkatmu, paling panjang 60 detik. Pakai Chrome atau Edge terbaru supaya hasilnya MP4.'],
+		['Berapa kali foto dan video AI bisa dipakai per bulan?', 'Paket Free: 3 foto dan 0 video. Pro: 30 foto dan 3 video. Enterprise: 100 foto dan 10 video. Yang gagal dibuat tidak mengurangi jatah. Studio biasa, tanpa AI, tidak dibatasi. Video AI hanya tersedia bila diaktifkan pengelola aplikasi.'],
+		['Apakah Pusat Iklan menjamin omzet naik?', 'Tidak ada yang bisa menjamin itu. Yang dibantu adalah menghentikan iklan yang rugi lebih cepat, memusatkan anggaran ke yang terbukti untung, dan membuat materi iklan yang lebih baik.']
 	],
 	ecommerce: [
 		['Bagaimana membuka toko online?', L('Buka E-Commerce lalu pilih unit.', 'Di Pengaturan Toko, isi nama toko, alamat (slug), dan deskripsi.', 'Aktifkan Status Toko, lalu simpan.', 'Klik Kunjungi Toko untuk melihat hasil dan menyalin alamatnya.')],

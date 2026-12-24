@@ -11,6 +11,8 @@ import { catat } from './catatan.js';
 import { geser } from './laba.js';
 
 const MENIT = 60000;
+/** Cookie izin hanya dikirim ke alamat balik ini, bukan ke seluruh aplikasi. */
+export const JALUR_KEMBALI = '/api/iklan/kembali';
 /** Alamat balik harus sama persis dengan yang didaftarkan di platform. @param {string} platform @param {string} asal */
 export const alamatBalik = (platform, asal) => `${(env.IKLAN_ASAL || asal).replace(/\/$/, '')}/api/iklan/kembali/${platform}`;
 const angka = (/** @type {unknown} */ v) => (/^\d{1,30}$/.test(String(v ?? '')) ? String(v) : '');

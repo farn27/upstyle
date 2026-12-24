@@ -9,7 +9,8 @@ import { gambarIklan, siapkanHuruf } from './kanvas.js';
 
 export const UKURAN_VIDEO = /** @type {[string, string, number, number][]} */ ([['9:16', 'Story, Reels, TikTok', 720, 1280], ['4:5', 'Feed tegak', 720, 900], ['1:1', 'Persegi', 720, 720], ['16:9', 'Mendatar', 1280, 720]]);
 export const FPS = 30, ALIH = 0.45, MAKS_DETIK = 60;
-const potongan = (/** @type {Rancangan} */ r) => [...r.adegan.map((a) => ({ ...a, akhir: false })), ...(r.penutup.aktif ? [{ gambar: r.adegan.at(-1)?.gambar, bening: r.adegan.at(-1)?.bening, judul: r.penutup.judul, sub: r.penutup.sub, detik: r.penutup.detik, akhir: true }] : [])];
+// Penutup memakai foto adegan pertama, karena harganya juga harga produk pertama
+const potongan = (/** @type {Rancangan} */ r) => [...r.adegan.map((a) => ({ ...a, akhir: false })), ...(r.penutup.aktif ? [{ gambar: r.adegan[0]?.gambar, bening: r.adegan[0]?.bening, judul: r.penutup.judul, sub: r.penutup.sub, detik: r.penutup.detik, akhir: true }] : [])];
 export const lamaVideo = (/** @type {Rancangan} */ r) => potongan(r).reduce((n, a) => n + a.detik, 0);
 
 /** @param {CanvasRenderingContext2D} c @param {number} W @param {number} H @param {Rancangan} r @param {number} t detik */
@@ -17,9 +18,10 @@ export function gambarBingkai(c, W, H, r, t) {
 	const p = potongan(r); if (!p.length) return;
 	let i = 0, mulai = 0; while (i < p.length - 1 && t >= mulai + p[i].detik) mulai += p[i++].detik;
 	const satu = (/** @type {number} */ j, /** @type {number} */ d, /** @type {CanvasRenderingContext2D} */ x = c) => {
-		const a = p[j], arah = j % 2 ? 1 - d / a.detik : d / a.detik;
-		gambarIklan(x, W, H, a.akhir ? { gambar: a.gambar, bening: a.bening, tata: r.tata === 'polos' ? 'sorot' : r.tata === 'penuh' ? 'panel' : r.tata, warna: r.warna, aksen: r.aksen, huruf: r.huruf, merek: r.merek, judul: a.judul, sub: a.sub, harga: r.penutup.harga, coret: r.penutup.coret, tombol: r.penutup.tombol, masuk: d / 0.9 }
-			: { gambar: a.gambar, bening: a.bening, tata: r.tata, warna: r.warna, aksen: r.aksen, huruf: r.huruf, merek: j === 0 ? r.merek : '', judul: a.judul, sub: a.sub, gerak: Math.max(0, Math.min(1, arah)), masuk: d / 0.9 });
+		// Tulisan lama hilang sebelum tulisan baru muncul, supaya tidak pernah bertumpuk
+		const a = p[j], arah = j % 2 ? 1 - d / a.detik : d / a.detik, halus = r.alih !== 'potong', masuk = Math.max(0, Math.min((d - (halus && j > 0 ? ALIH * 0.6 : 0)) / 0.9, halus && j < p.length - 1 ? (a.detik - d) / 0.35 : 1));
+		gambarIklan(x, W, H, a.akhir ? { gambar: a.gambar, bening: a.bening, tata: r.tata === 'polos' ? 'sorot' : r.tata === 'penuh' ? 'panel' : r.tata, warna: r.warna, aksen: r.aksen, huruf: r.huruf, merek: r.merek, judul: a.judul, sub: a.sub, harga: r.penutup.harga, coret: r.penutup.coret, tombol: r.penutup.tombol, masuk }
+			: { gambar: a.gambar, bening: a.bening, tata: r.tata, warna: r.warna, aksen: r.aksen, huruf: r.huruf, merek: j === 0 ? r.merek : '', judul: a.judul, sub: a.sub, gerak: Math.max(0, Math.min(1, arah)), masuk });
 	};
 	const d = t - mulai, lewat = i > 0 && d < ALIH && r.alih !== 'potong' ? d / ALIH : 1;
 	if (lewat >= 1) return satu(i, d);
@@ -53,6 +55,8 @@ export async function buatVideo(r, o) {
 	const h264 = await M.getFirstEncodableVideoCodec(['avc'], { width: W, height: H, bitrate: laju }), lain = h264 ? null : await M.getFirstEncodableVideoCodec(webm.getSupportedVideoCodecs(), { width: W, height: H, bitrate: laju });
 	if (!h264 && !lain) return rekam(r, o, k, c, detik, suara, laju);
 	const format = h264 ? mp4 : webm, hasil = new M.Output({ format, target: new M.BufferTarget() }), gambar = new M.CanvasSource(k, { codec: /** @type {any} */ (h264 || lain), bitrate: laju, keyFrameInterval: 2 }); hasil.addVideoTrack(gambar, { frameRate: FPS });
+	// Firefox dan sebagian Chromium tidak punya pengolah AAC bawaan; pengganti ini hanya diunduh saat dibutuhkan
+	if (suara && h264 && !(await M.canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: 48000, bitrate: 128000 }))) await import('@mediabunny/aac-encoder').then((a) => a.registerAacEncoder()).catch(() => {});
 	const kode = suara ? await M.getFirstEncodableAudioCodec(h264 ? ['aac'] : ['opus'], { numberOfChannels: 2, sampleRate: 48000, bitrate: 128000 }) : null, bunyi = kode ? new M.AudioBufferSource({ codec: kode, bitrate: 128000 }) : null; if (bunyi) hasil.addAudioTrack(bunyi);
 	try {
 		await hasil.start();

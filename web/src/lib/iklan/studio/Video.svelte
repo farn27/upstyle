@@ -18,7 +18,7 @@
 	let { data, d = $bindable(), kabar } = $props();
 	/** @type {HTMLCanvasElement} */ let kanvas;
 	let t = $state(0), putar = $state(false), sibuk = $state(''), maju = $state(0), versi = $state(0), muat = $state(true), hakMusik = $state(false), aiFoto = $state(0), aiCatatan = $state(''), aiId = $state(0), aiMulai = $state(0), kini = $state(0);
-	/** @type {{ berkas: Blob, akhiran: string, h264: boolean, tanpaSuara: boolean, url: string, u: any } | null} */ let hasil = $state.raw(null);
+	let hasil = $state.raw(/** @type {{ berkas: Blob, akhiran: string, h264: boolean, tanpaSuara: boolean, url: string, u: any } | null} */ (null));
 	/** @type {AbortController | null} */ let batal = null;
 	let bingkai = 0, sebelum = 0, jamAI = 0;
 	/** @type {{ ac: AudioContext, s: AudioBufferSourceNode } | null} */ let bunyi = null;

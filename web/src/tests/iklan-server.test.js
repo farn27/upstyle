@@ -202,6 +202,10 @@ describe.skipIf(!TEST_DB)('Pusat Iklan', () => {
 			await isi('facebook', 'promo-teh', 100000); await isi('instagram', '', 70000); await isi('facebook', 'endorse', 50000);
 			const l = await L.labaIklan(id.nA, rentang()); expect(l.manualAbai).toBe(2); expect(l.total.biaya).toBe(162500); expect(l.baris.find((/** @type {any} */ x) => x.nama === 'endorse')).toMatchObject({ biaya: 50000, id: null }); await q('DELETE FROM lp_biaya WHERE unit_id = ?', [id.nA]);
 		});
+		it('halaman Analisis memakai biaya yang sama', async () => {
+			const { laporan } = await import('../lib/server/analisisLanding.js'), r = { dari: hari(-14), sampai: hari(-1), hari: 14 }, muatA = async () => (await laporan(id.nA, r, { daftarHalaman: [{ id: id.lpA, title: 'x' }] })).ringkas.biaya;
+			expect(await muatA()).toBe(112500); await q('INSERT INTO lp_biaya (unit_id, sumber, kampanye, mulai, sampai, biaya, dibuat) VALUES (?,?,?,?,?,?,NOW())', [id.nA, 'facebook', 'promo-teh', hari(-2), hari(-1), 100000]); expect(await muatA()).toBe(112500); await q('DELETE FROM lp_biaya WHERE unit_id = ?', [id.nA]);
+		});
 		it('dua iklan berkode sama tidak dibagi asal-asalan', async () => {
 			const c = await kampanye('1003'); await q('INSERT INTO ads_harian (kampanye_id, tanggal, unit_id, biaya, klik) VALUES (?,?,?,5000,10)', [c.id, hari(-1), id.nA]); await aksi('kaitkan', { id: c.id, utm: 'Promo Teh', produk: '' });
 			const l = await L.labaIklan(id.nA, rentang()); for (const x of ['1001', '1003']) expect(l.baris.find((/** @type {any} */ b) => b.luarId === x)).toMatchObject({ pesanan: 0, putusan: 'belum-terlacak' }); expect(l.total.pesanan).toBe(12);
@@ -281,6 +285,7 @@ describe.skipIf(!TEST_DB)('Pusat Iklan', () => {
 			expect((await unggah(new File([new Uint8Array(4.05 * 1024 * 1024)], 'a.jpg'))).message).toMatch(/4 MB/);
 			const mp4 = Buffer.alloc(2000); mp4.write('ftypisom', 4, 'latin1'); expect((await unggah(new File([new Uint8Array(mp4)], 'x.html', { type: 'text/html' }))).data.url).toMatch(/\.mp4$/);
 		});
+		it('hapus dari situs lain ditolak', async () => { const h = (/** @type {any} */ asal) => media.DELETE({ url: new URL(`https://app.id/x?unit=${id.sA}&id=${id.foto}`), cookies: kue(), request: new Request('https://app.id/x', { method: 'DELETE', headers: asal ? { origin: asal } : {} }) }); expect((await h('https://jahat.contoh')).status).toBe(403); expect((await h(null)).status).toBe(403); expect(await M.isiFoto(id.nA, id.foto)).toBeTruthy(); });
 		it('unit lain tidak bisa membaca, memakai, atau menghapus berkas', async () => {
 			await expect(M.isiFoto(id.nB, id.foto)).rejects.toThrow(); await expect(M.hapusMedia(id.nB, id.foto)).rejects.toMatchObject({ status: 404 }); saya.id = id.uB; expect((await media.GET({ url: new URL(`http://x/?unit=${id.sA}&isi=${id.foto}`), cookies: kue() })).status).toBe(404); expect((await media.GET({ url: new URL(`http://x/?unit=${id.sB}&isi=${id.foto}`), cookies: kue() })).status).toBe(400); expect((await unggah(await foto({ File: true }), id.sA)).success).toBe(false);
 		});

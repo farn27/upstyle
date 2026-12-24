@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import { verifyState } from '$lib/server/crypto.js';
 import { log } from '$lib/server/logger';
 import { adapter } from '$lib/server/iklan/platform.js';
-import { alamatBalik, simpanIzin } from '$lib/server/iklan/koneksi.js';
+import { alamatBalik, simpanIzin, JALUR_KEMBALI } from '$lib/server/iklan/koneksi.js';
 import { IklanError, kueri } from '$lib/server/iklan/tabel.js';
 
 const amankan = (/** @type {string} */ s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -12,7 +12,7 @@ const halaman = (judul, pesan, tujuan, status) => new Response(`<!doctype html><
 /** Kembali dari halaman izin platform. */
 export async function GET({ url, params, cookies }) {
 	const s = verifyState(url.searchParams.get('state') || ''), sidik = cookies.get('iklan_izin') || '';
-	cookies.delete('iklan_izin', { path: '/api/iklan/kembali' }); // sekali pakai
+	cookies.delete('iklan_izin', { path: JALUR_KEMBALI }); // sekali pakai
 	const sama = typeof s?.n === 'string' && s.n.length === sidik.length && sidik.length > 20 && crypto.timingSafeEqual(Buffer.from(s.n), Buffer.from(sidik));
 	if (!s || s.j !== 'iklan' || s.p !== params.platform || !sama) return halaman('Izin tidak bisa dipakai', 'Mulai lagi dari tombol Hubungkan di Pusat Iklan, di peramban yang sama.', null, 403);
 	const tujuan = `/ecommerce/${encodeURIComponent(String(s.slug))}/iklan?tab=koneksi`;

@@ -26,6 +26,7 @@
 	const rp = (/** @type {number | null} */ n) => (n == null ? '–' : rupiah(n));
 	const labaAda = $derived(t.modalLengkap || t.omzet === 0);
 	const kolom = $derived(lengkap ? 12 : 5);
+	/** @type {Record<string, string>} */ const STATUS = { AKTIF: 'aktif', JEDA: 'dijeda', CSV: 'dari CSV', HILANG: 'sudah dihapus' };
 </script>
 
 <div class="baris">
@@ -43,10 +44,10 @@
 {:else}
 	<div class="halus rapi" class:muat={!!navigating.to}>
 		<dl class="kotak">
-			<div><dt>Laba setelah iklan</dt>{#if labaAda}<dd class:naik={t.laba > 0} class:turun={t.laba < 0} title={rupiah(t.laba)}>{ringkasAngka(t.laba, true)}</dd><dd class="ket">Laba barang dikurangi biaya iklan</dd>{:else}<dd>–</dd><dd class="ket">Isi harga beli produk dulu</dd>{/if}</div>
-			<div><dt>Biaya iklan</dt><dd title={rupiah(t.biaya)}>{ringkasAngka(t.biaya, true)}</dd><dd class="ket">{t.balik == null ? 'Semua platform' : `Kembali ${angka(t.balik, 1)}x menjadi omzet`}</dd></div>
+			<div><dt>Laba setelah iklan</dt>{#if labaAda}<dd class:naik={t.biaya > 0 && t.laba > 0} class:turun={t.laba < 0} title={rupiah(t.laba)}>{ringkasAngka(t.laba, true)}</dd><dd class="ket">{t.biaya ? 'Laba barang dikurangi biaya iklan' : 'Belum dikurangi biaya iklan'}</dd>{:else}<dd>–</dd><dd class="ket">Isi harga beli produk dulu</dd>{/if}</div>
+			<div><dt>Biaya iklan</dt><dd title={rupiah(t.biaya)}>{t.biaya || !t.pesanan ? ringkasAngka(t.biaya, true) : '–'}</dd><dd class="ket">{!t.biaya && t.pesanan ? 'Belum tercatat. Hubungkan akun atau unggah laporannya di Koneksi' : t.balik == null ? 'Semua platform' : `Kembali ${angka(t.balik, 1)}x menjadi omzet`}</dd></div>
 			<div><dt>Omzet dari iklan</dt><dd title={rupiah(t.omzet)}>{ringkasAngka(t.omzet, true)}</dd><dd class="ket">{angka(t.pesanan)} pesanan lunas</dd></div>
-			<div><dt>Biaya per pesanan</dt><dd>{t.biayaPerPesanan == null ? '–' : ringkasAngka(t.biayaPerPesanan, true)}</dd><dd class="ket">{t.batasBiaya == null ? 'Belum ada batasnya' : `Impas di ${rupiah(t.batasBiaya)}`}</dd></div>
+			<div><dt>Biaya per pesanan</dt><dd>{!t.biayaPerPesanan ? '–' : ringkasAngka(t.biayaPerPesanan, true)}</dd><dd class="ket">{t.batasBiaya == null ? 'Belum ada batasnya' : `Impas di ${rupiah(t.batasBiaya)}`}</dd></div>
 		</dl>
 		{#if l.usaha.rasio == null && t.omzet > 0}<p class="kabar awas"><span>Modal barangnya belum diketahui karena harga beli produk masih kosong. <a href="/finance/{data.unit.slug}/produk">Isi harga beli</a> supaya laba bisa dihitung.</span></p>{/if}
 		{#if data.saran?.some((/** @type {any} */ s) => s.status !== 'jalan')}{@const n = data.saran.filter((/** @type {any} */ s) => s.status !== 'jalan')}<p class="kabar"><span><b>{n.length} saran menunggu.</b> {n[0].nama}: {n[0].alasan} <a href="{dasar}?tab=autopilot">Lihat semua</a></span></p>{/if}
@@ -58,7 +59,7 @@
 				<thead><tr><th>Iklan</th><th>Biaya</th><th>Pesanan</th>{#if lengkap}<th>Tayang</th><th>Klik</th><th>Rasio klik</th><th>Biaya per klik</th><th>Kunjungan</th><th>Omzet</th><th>Biaya per pesanan</th>{/if}<th>Laba setelah iklan</th><th>Kesimpulan</th></tr></thead>
 				<tbody>{#each baris as b (b.kunci)}
 					<tr>
-						<td><button type="button" class="nama" aria-expanded={buka === b.kunci} onclick={() => (buka = buka === b.kunci ? '' : b.kunci)}>{b.nama}</button><small>{namaP(b.platform)}{b.status ? `, ${{ AKTIF: 'aktif', JEDA: 'dijeda', CSV: 'dari CSV', HILANG: 'sudah dihapus' }[b.status]}` : ''}</small></td>
+						<td><button type="button" class="nama" aria-expanded={buka === b.kunci} onclick={() => (buka = buka === b.kunci ? '' : b.kunci)}>{b.nama}</button><small>{namaP(b.platform)}{b.status ? `, ${STATUS[b.status]}` : ''}</small></td>
 						<td>{b.tanpaBiaya ? '–' : rp(b.biaya)}</td><td>{angka(b.pesanan)}</td>
 						{#if lengkap}<td>{angka(b.tayang)}</td><td>{angka(b.klik)}</td><td>{persen(b.rasioKlik)}</td><td>{rp(b.biayaPerKlik)}</td><td>{angka(b.kunjungan)}</td><td>{rp(b.omzet)}</td><td>{rp(b.biayaPerPesanan)}</td>{/if}
 						<td class:naik={b.modalLengkap && b.laba > 0} class:turun={b.modalLengkap && b.laba < 0}>{b.modalLengkap ? rp(b.laba) : '–'}{#if b.modalTaksir}<small>modal ditaksir</small>{/if}</td>
@@ -67,7 +68,7 @@
 					{#if buka === b.kunci}<tr class="rinci"><td colspan={kolom}>
 						<p>{b.ganda ? 'Kode promo iklan ini dipakai lebih dari satu iklan, jadi pesanannya tidak bisa dibagi. Bedakan kodenya di tab Kampanye.' : PUTUSAN[b.putusan].ket}</p>
 						<p class="catat">Omzet {rp(b.omzet)}, modal barang {b.modalLengkap ? rp(b.modal) : 'belum diketahui'}, {angka(b.klik)} klik, {angka(b.kunjungan)} kunjungan tercatat.{b.batasBiaya != null && b.batasBiaya > 0 ? ` Paling mahal ${rp(b.batasBiaya)} per pesanan supaya tidak rugi${b.biayaPerPesanan != null ? `, sekarang ${rp(b.biayaPerPesanan)}` : ''}.` : ''}{b.konversi > 0 ? ` ${namaP(b.platform)} mengaku menghasilkan ${angka(b.konversi)} konversi; angka itu tidak dipakai di sini.` : ''}</p>
-						{#if b.versi?.length}<table class="versi"><thead><tr><th>Versi</th><th>Kunjungan</th><th>Pesanan</th><th>Jadi pesanan</th></tr></thead><tbody>{#each b.versi as v (v.nama)}<tr><td>{v.nama}</td><td>{angka(v.kunjungan)}</td><td>{angka(v.pesanan)}</td><td>{v.kunjungan ? persen(v.pesanan / v.kunjungan) : '–'}</td></tr>{/each}</tbody></table>
+						{#if b.versi?.length}<ul class="versi">{#each b.versi as v (v.nama)}<li><b>{v.nama}</b><span>{angka(v.kunjungan)} kunjungan, {angka(v.pesanan)} pesanan{v.kunjungan ? `, ${persen(v.pesanan / v.kunjungan)} jadi pesanan` : ''}</span></li>{/each}</ul>
 							{#if b.banding}<p class="catat">{!b.banding.cukup ? 'Belum cukup data untuk memilih versi terbaik. Tunggu sampai tiap versi punya 100 kunjungan.' : b.banding.menang ? `${b.banding.menang} lebih baik, dan bedanya bukan kebetulan (keyakinan ${persen(b.banding.yakin, 0)}).` : 'Bedanya masih bisa kebetulan. Belum ada pemenang.'}</p>{/if}{/if}
 					</td></tr>{/if}
 				{/each}</tbody>
@@ -96,7 +97,7 @@
 
 <style>
 	.rapi { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; } .tengah { justify-content: center; margin-top: 6px; } .kabar a, .rinci a { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
-	.nama { text-align: left; font-weight: 600; overflow-wrap: anywhere; } .nama::after { content: ' ▾'; color: var(--pudar); font-size: 11px; } .nama[aria-expanded=true]::after { content: ' ▴'; } .rinci td { background: var(--redam); white-space: normal; text-align: left; padding: 13px 14px; line-height: 1.6; } .versi { max-width: 520px; margin-top: 8px; } .versi td { background: none; padding: 7px 10px; text-align: right; } .versi :is(th, td):first-child { padding-left: 0; text-align: left; } .jarak { margin-top: 12px; }
+	.nama { text-align: left; font-weight: 600; overflow-wrap: anywhere; } .nama::after { content: ' ▾'; color: var(--pudar); font-size: 11px; } .nama[aria-expanded=true]::after { content: ' ▴'; } .rinci td { background: var(--redam); white-space: normal; text-align: left; padding: 13px 14px; line-height: 1.6; } .versi { max-width: 520px; margin: 8px 0 0; padding: 0; list-style: none; } .versi li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; padding: 7px 0; border-top: 1px solid var(--kisi); } .versi span { color: var(--pudar); } .jarak { margin-top: 12px; }
 	.produk { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; } .produk :is(img, .tanpa) { width: 44px; height: 44px; border-radius: 9px; object-fit: cover; background: var(--jalur); } .produk b { font-size: 14px; } .produk small { display: block; font-size: 12.5px; color: var(--pudar); line-height: 1.5; }
 	.cara summary { cursor: pointer; font-size: 13.5px; font-weight: 600; color: var(--pudar); } .cara ul { margin: 12px 0 0; padding-left: 18px; list-style: disc; font-size: 13.5px; color: var(--pudar); line-height: 1.65; display: grid; gap: 6px; max-width: 90ch; }
 </style>

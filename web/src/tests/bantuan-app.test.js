@@ -64,7 +64,7 @@ describe('Pusat Bantuan app', () => {
 
 	it('angka batas di FAQ sama dengan yang dijalankan server', async () => {
 		const { FAQS } = await import('../lib/bantuanKonten.js');
-		const { getPlanLimits, batasAsistenHalaman } = await import('../lib/server/planLimits.js');
+		const { getPlanLimits, batasAsistenHalaman, batasMediaAI } = await import('../lib/server/planLimits.js');
 		const { LOGIN_LIMIT, AI_LIMIT_MENIT, AI_LIMIT_HARI } = await import('../lib/server/rateLimit.js');
 		const { PLAN_PRICES } = await import('../lib/server/payment.js');
 		const jawab = (/** @type {string} */ awal) => FAQS.find((f) => f.q.startsWith(awal))?.a || '';
@@ -73,6 +73,7 @@ describe('Pusat Bantuan app', () => {
 		for (const p of ['pro', 'enterprise']) expect(paket).toContain(`Rp ${PLAN_PRICES[p].amount.toLocaleString('id-ID')} per bulan`);
 		const f = batasAsistenHalaman('free'), pro = batasAsistenHalaman('pro'), ent = batasAsistenHalaman('enterprise');
 		expect(jawab('Berapa kali AI landing')).toContain(`${f.buat} kali membuat halaman dan ${f.ubah} kali mengubah. Pro: ${pro.buat} dan ${pro.ubah}. Enterprise: ${ent.buat} dan ${ent.ubah}`);
+		const m = ['free', 'pro', 'enterprise'].map((p) => batasMediaAI(p)); expect(jawab('Berapa kali foto dan video AI')).toContain(`Free: ${m[0].foto} foto dan ${m[0].video} video. Pro: ${m[1].foto} foto dan ${m[1].video} video. Enterprise: ${m[2].foto} foto dan ${m[2].video} video`);
 		expect(jawab('Kenapa AI menolak')).toContain(`${AI_LIMIT_MENIT.limit} permintaan per menit dan ${AI_LIMIT_HARI.limit} per hari`);
 		expect(jawab('Muncul "Terlalu banyak')).toContain(`${LOGIN_LIMIT.limit} kali per ${LOGIN_LIMIT.windowSec / 60} menit`);
 	});

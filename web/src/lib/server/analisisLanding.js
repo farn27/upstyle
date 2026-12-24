@@ -265,7 +265,7 @@ export async function laporan(unitId, r, { halaman = null, daftarHalaman }) {
 		kueri(`SELECT HOUR(waktu) jam, COUNT(*) n ${DARI} GROUP BY HOUR(waktu)`, kini),
 		kueri(`SELECT perangkat, ${JML} ${DARI} GROUP BY perangkat`, kini)
 	]);
-	const [klik, hlmK, hlmP, biaya, pertama] = await Promise.all([
+	const [klik, hlmK, hlmP, biayaManual, pertama] = await Promise.all([
 		kueri(`SELECT landing_page_id p, elemen, rinci, SUM(jumlah) n FROM lp_klik WHERE unit_id = ? AND tanggal BETWEEN ? AND ?${H} GROUP BY landing_page_id, elemen, rinci ORDER BY n DESC LIMIT 60`, kini),
 		kueri(`SELECT landing_page_id p, ${JML} ${DARI} GROUP BY landing_page_id`, kini),
 		kueri(`SELECT p.landing_page_id p, ${PSN} ${PESANAN}${HP} GROUP BY p.landing_page_id`, kini),
@@ -273,6 +273,8 @@ export async function laporan(unitId, r, { halaman = null, daftarHalaman }) {
 		kueri('SELECT MIN(tanggal) t FROM lp_kunjungan WHERE unit_id = ?', [unitId])
 	]);
 
+	// Biaya dari akun iklan yang terhubung ikut dihitung; catatan manual untuk iklan yang sama tidak dijumlahkan dua kali
+	const { biayaAkun, saringManual } = await import('./iklan/laba.js'), akun = halaman ? [] : await biayaAkun(unitId, String(lalu[1]), r.sampai), biaya = [...saringManual(biayaManual, akun).pakai, ...akun];
 	// Biaya iklan berlaku untuk semua halaman, jadi tidak ditampilkan saat disaring per halaman
 	const pakaiBiaya = !halaman, total = (/** @type {string} */ x, /** @type {string} */ y) => (pakaiBiaya ? biaya.reduce((/** @type {number} */ n, /** @type {any} */ b) => n + biayaDalam(b, x, y), 0) : 0);
 	/** @type {(a: any, b: any, c: number) => any} */

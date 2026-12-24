@@ -15,7 +15,7 @@
 	const tampil = $derived(semua.filter((/** @type {any} */ b) => (!status || b.status === status) && b.nama.toLowerCase().includes(cari.trim().toLowerCase())));
 	const batas = $derived(data.setelan.batasHarian), pakai = $derived(data.aktif.total), meta = $derived(data.koneksi.some((/** @type {any} */ k) => k.platform === 'meta' && k.status === 'AKTIF'));
 	/** @type {HTMLDialogElement} */ let dialog;
-	/** @type {{ b: any, apa: 'jeda' | 'aktif' | 'anggaran' | 'kaitkan' } | null} */ let buka = $state(null);
+	let buka = $state(/** @type {{ b: any, apa: 'jeda' | 'aktif' | 'anggaran' | 'kaitkan' } | null} */ (null));
 	let nilai = $state(0), yakin = $state(false), sibuk = $state(false), utm = $state(''), produk = $state('');
 	const tanya = (/** @type {any} */ b, /** @type {any} */ apa) => { buka = { b, apa }; nilai = b.anggaran || 0; yakin = false; utm = b.utm || ''; produk = b.produkId || ''; dialog.showModal(); };
 	const naik = $derived(buka?.apa === 'anggaran' && buka.b.anggaran ? (nilai / buka.b.anggaran - 1) * 100 : 0), besar = $derived(naik > data.setelan.batasNaik + 0.01);
@@ -26,7 +26,7 @@
 </script>
 
 <section class="kartu batas">
-	<div><h2>Anggaran harian yang sedang aktif</h2><p class="besar">{rupiah(pakai)}{#if batas != null}<span> dari batas {rupiah(batas)}</span>{/if}</p>{#if data.aktif.takDiketahui}<p class="catat">{data.aktif.takDiketahui} iklan aktif tidak ikut terhitung karena anggarannya diatur di platform.</p>{/if}</div>
+	<div><h2>Anggaran harian yang sedang aktif</h2><p class="besar">{rupiah(pakai)}{#if batas != null}<span>&nbsp;dari batas {rupiah(batas)}</span>{/if}</p>{#if data.aktif.takDiketahui}<p class="catat">{data.aktif.takDiketahui} iklan aktif tidak ikut terhitung karena anggarannya diatur di platform.</p>{/if}</div>
 	{#if batas != null}<div class="jalur" role="meter" aria-label="Pemakaian batas harian" aria-valuemin="0" aria-valuemax={batas} aria-valuenow={Math.min(pakai, batas)}><i style="width:{Math.min(100, (pakai / batas) * 100)}%" class:lewat={pakai > batas}></i></div>{:else}<p class="kabar"><span>Batas harian belum ditetapkan, jadi mengaktifkan iklan dan menaikkan anggaran masih dikunci. <a href="{dasar}?tab=autopilot">Tetapkan batas</a></span></p>{/if}
 </section>
 

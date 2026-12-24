@@ -21,4 +21,8 @@ export const POST = ({ request, cookies }) => balasJson('unggah', async () => {
 	const isi = Buffer.from(await berkas.arrayBuffer()), o = { judul: f.get('judul'), asal: /** @type {'unggah' | 'studio'} */ (f.get('asal') === 'unggah' ? 'unggah' : 'studio') };
 	return jenisVideo(isi) ? simpanVideo(unit.id, isi, { ...o, lebar: f.get('lebar'), tinggi: f.get('tinggi'), detik: f.get('detik') }) : simpanFoto(unit.id, isi, o);
 });
-export const DELETE = ({ url, cookies }) => balasJson('hapus media', async () => hapusMedia((await unitMilikSaya(cookies, url.searchParams.get('unit'))).id, url.searchParams.get('id')));
+/** Penjaga CSRF di hooks hanya memeriksa kiriman formulir, jadi asal permintaan DELETE diperiksa di sini. */
+export const DELETE = ({ url, cookies, request }) => balasJson('hapus media', async () => {
+	if (request.headers.get('origin') !== url.origin) throw new IklanError('Permintaan dari situs lain ditolak.', 403);
+	return hapusMedia((await unitMilikSaya(cookies, url.searchParams.get('unit'))).id, url.searchParams.get('id'));
+});

@@ -14,6 +14,7 @@
 	const pilih = (/** @type {PointerEvent & { currentTarget: SVGElement }} */ e) => { const r = e.currentTarget.getBoundingClientRect(); aktif = Math.max(0, Math.min(data.length - 1, Math.round(((e.clientX - r.left - KIRI) / Math.max(1, lebar - KIRI - KANAN)) * (data.length - 1)))); };
 	const tombol = (/** @type {KeyboardEvent} */ e) => { const a = { ArrowLeft: Math.max(0, (aktif < 0 ? data.length : aktif) - 1), ArrowRight: Math.min(data.length - 1, aktif + 1), Home: 0, End: data.length - 1 }[e.key]; if (a != null) { e.preventDefault(); aktif = a; } else if (e.key === 'Escape') aktif = -1; };
 	const d = $derived(aktif >= 0 && aktif < data.length ? data[aktif] : null);
+	/** @type {('biaya' | 'laba')[]} */ const GARIS = ['biaya', 'laba'];
 </script>
 
 <div class="kepala"><h2>Laba barang dan biaya iklan per hari</h2><p class="kunci"><span><i style="background:var(--data)"></i>Laba barang</span><span><i style="background:var(--biaya)"></i>Biaya iklan</span></p></div>
@@ -23,7 +24,7 @@
 		{#each [...new Set([dasar, 0, ujung / 2, ujung])] as g (g)}<line x1={KIRI} x2={lebar - KANAN} y1={y(g)} y2={y(g)} class="kisi" class:nol={g === 0} /><text x={KIRI - 8} y={y(g) + 4} text-anchor="end">{ringkasAngka(g)}</text>{/each}
 		{#each label as i (i)}<text x={x(i)} y={T - 6} text-anchor={i === 0 && data.length > 1 ? 'start' : i === data.length - 1 && data.length > 1 ? 'end' : 'middle'}>{tanggal(data[i].tanggal)}</text>{/each}
 		{#if d}<line x1={x(aktif)} x2={x(aktif)} y1={ATAS} y2={T - BAWAH} class="silang" />{/if}
-		{#each /** @type {const} */ (['biaya', 'laba']) as k (k)}<path d={garis(k)} style="stroke:var(--{k === 'laba' ? 'data' : 'biaya'})" />{#if berjalan}<path d={ekor(k)} class="putus" style="stroke:var(--{k === 'laba' ? 'data' : 'biaya'})" />{/if}{#if d || data.length === 1}<circle cx={x(d ? aktif : 0)} cy={y((d || data[0])[k])} r="5" style="fill:var(--{k === 'laba' ? 'data' : 'biaya'})" />{/if}{/each}
+		{#each GARIS as k (k)}<path d={garis(k)} style="stroke:var(--{k === 'laba' ? 'data' : 'biaya'})" />{#if berjalan}<path d={ekor(k)} class="putus" style="stroke:var(--{k === 'laba' ? 'data' : 'biaya'})" />{/if}{#if d || data.length === 1}<circle cx={x(d ? aktif : 0)} cy={y((d || data[0])[k])} r="5" style="fill:var(--{k === 'laba' ? 'data' : 'biaya'})" />{/if}{/each}
 	</svg>
 	{#if d}<div class="petunjuk" role="status" style="left:{Math.max(0, Math.min(lebar - 196, x(aktif) + (x(aktif) > lebar / 2 ? -208 : 12)))}px"><small>{HARI[hariKe(d.tanggal)]}, {tanggal(d.tanggal, true)}{d.tanggal === hariIni ? ' (belum selesai)' : ''}</small><p><b>{rupiah(d.laba)}</b> laba barang</p><p><b>{rupiah(d.biaya)}</b> biaya iklan</p><p><b>{rupiah(d.laba - d.biaya)}</b> bersih</p></div>{/if}
 </div>

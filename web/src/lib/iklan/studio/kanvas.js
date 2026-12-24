@@ -16,7 +16,7 @@ const rgb = (/** @type {string} */ h) => [1, 3, 5].map((i) => parseInt(h.slice(i
 const terang = (/** @type {string} */ h) => { const [r, g, b] = rgb(h).map((v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
 export const kontras = (/** @type {string} */ a, /** @type {string} */ b) => { const [x, y] = [terang(a), terang(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 /** Hitam atau putih, mana yang lebih terbaca di atas warna ini. @param {string} w */
-export const tinta = (w) => (kontras(w, '#ffffff') >= kontras(w, '#16201c') ? '#ffffff' : '#16201c');
+export const tinta = (w) => (kontras(w, '#ffffff') >= kontras(w, '#0a0f0d') ? '#ffffff' : '#0a0f0d');
 
 /** @param {string | Blob} dari @returns {Promise<HTMLImageElement>} */
 export function muatGambar(dari) {
@@ -218,7 +218,7 @@ export function gambarIklan(c, W, H, o) {
 export const siapkanHuruf = (huruf) => (document.fonts ? Promise.all([500, 600, 700, 800].map((t) => document.fonts.load(`${t} 40px "${huruf}"`))).catch(() => []) : Promise.resolve([]));
 /** @param {Blob} b @param {string} nama */
 export function unduh(b, nama) { const u = URL.createObjectURL(b), a = document.createElement('a'); a.href = u; a.download = nama; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
-export const namaBerkas = (/** @type {string} */ s) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'iklan';
+export const namaBerkas = (/** @type {string} */ s) => s.toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'iklan';
 /** @param {string} alamat @param {FormData} [f] @param {string} [metode] @returns {Promise<any>} */
 export async function panggilApi(alamat, f, metode = f ? 'POST' : 'GET') {
 	let r; try { r = await fetch(alamat, { method: metode, ...(f ? { body: f } : {}) }); } catch { throw new Error('Internet terputus. Coba lagi.'); }

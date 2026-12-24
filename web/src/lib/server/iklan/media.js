@@ -29,7 +29,7 @@ export async function bersihkanGambar(isi) {
 /** @param {Buffer} isi @param {string} ext @param {string} mime */
 async function taruh(isi, ext, mime) {
 	const nama = `iklan-${Date.now()}-${crypto.randomBytes(10).toString('hex')}.${ext}`;
-	if (isSupabaseConfigured()) return { berkas: nama, url: (await uploadToSupabase(isi, nama, mime, 'products')).url };
+	if (isSupabaseConfigured()) return { berkas: nama, url: (await uploadToSupabase(isi, nama, mime, 'products').catch((/** @type {Error} */ e) => { console.error('simpan media iklan:', String(e.message).slice(0, 200)); throw new IklanError('Penyimpanan server menolak berkas ini. Unduh dulu hasilnya ke perangkatmu, lalu beri tahu pengelola aplikasi.', 502); })).url };
 	await mkdir(FOLDER(), { recursive: true });
 	await writeFile(join(FOLDER(), nama), isi);
 	return { berkas: nama, url: `/uploads/products/${nama}` };
