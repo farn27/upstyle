@@ -3,7 +3,12 @@
 	import { onMount, untrack } from 'svelte';
 	import Unduh from 'lucide-svelte/icons/download';
 	import Kilau from 'lucide-svelte/icons/sparkles';
-	import { RASIO_AI, TATA, UKURAN, gambarIklan, jadiBerkas, kecilkan, muatGambar, namaBerkas, olahFoto, panggilApi, setelanOtomatis, siapkanHuruf, unduh } from './kanvas.js';
+	import { gambarDesain, siapkanDesain } from './desain.js';
+	import { RASIO_AI, TATA, UKURAN, jadiBerkas, kecilkan, muatGambar, namaBerkas, olahFoto, panggilApi, setelanOtomatis, unduh } from './kanvas.js';
+	import { siapkanProduk } from './lapisan.js';
+	import { potong } from './mesinPotong.js';
+	import { POSTER } from './poster.js';
+	import { warnaProduk } from './warna.js';
 	import PilihFoto from './PilihFoto.svelte';
 	import Warna from './Warna.svelte';
 
@@ -11,20 +16,26 @@
 	let { data, d = $bindable(), kabar } = $props();
 	/** @type {HTMLCanvasElement} */ let kanvas;
 	/** @type {HTMLCanvasElement | null} */ let olahan = $state.raw(null);
-	let dibuang = $state(0), sibuk = $state(''), versi = $state(0), latar = $state('studio'), catatan = $state(''), jam = 0, umur = 0;
+	let produk = $state.raw(/** @type {any} */ (untrack(() => d.produk) || null)), memotong = $state(false), sibuk = $state(''), versi = $state(0), latar = $state('studio'), catatan = $state(''), jam = 0, umur = 0;
 	/** @type {ReturnType<typeof setTimeout> | undefined} */ let tunda;
-	const u = $derived(UKURAN.find((x) => x[0] === d.ukuran) || UKURAN[0]), polosGagal = $derived(d.buang && d.asli && (dibuang < 0.08 || dibuang > 0.95));
+	const u = $derived(UKURAN.find((x) => x[0] === d.ukuran) || UKURAN[0]), butuh = $derived(d.buang || !!POSTER.find((x) => x[0] === d.tata)?.[2]);
 
 	// Pengolahan piksel berat, jadi ditunda sampai penggeser berhenti
-	$effect(() => { const g = d.asli, o = { cahaya: d.cahaya, kontras: d.kontras, warna: d.jenuh, buang: d.buang, toleransi: d.toleransi }; clearTimeout(tunda); if (!g) { olahan = null; return; } tunda = setTimeout(() => { try { const h = olahFoto(g, o); olahan = h.kanvas; dibuang = h.dibuang; } catch { kabar({ error: 'Foto ini tidak bisa diolah. Unggah ulang dari perangkatmu.' }); } }, untrack(() => olahan) ? 90 : 0); });
-	$effect(() => { siapkanHuruf(d.huruf).then(() => versi++); });
-	const desain = $derived({ gambar: olahan, bening: d.buang && !polosGagal, tata: d.tata, warna: d.warna, aksen: d.aksen, huruf: d.huruf, judul: d.judul, sub: d.sub, harga: d.harga, coret: d.coret, tombol: d.tombol, merek: d.merek, zoom: d.zoom, gx: d.gx, gy: d.gy });
-	$effect(() => { void versi; if (!kanvas) return; kanvas.width = u[2]; kanvas.height = u[3]; gambarIklan(/** @type {CanvasRenderingContext2D} */ (kanvas.getContext('2d')), u[2], u[3], desain); });
+	$effect(() => { const g = d.asli, o = { cahaya: d.cahaya, kontras: d.kontras, warna: d.jenuh }; clearTimeout(tunda); if (!g) { olahan = null; return; } tunda = setTimeout(() => { try { olahan = olahFoto(g, o).kanvas; } catch { kabar({ error: 'Foto ini tidak bisa diolah. Unggah ulang dari perangkatmu.' }); } }, untrack(() => olahan) ? 90 : 0); });
+	// Pemotong hanya jalan bila tata letaknya memerlukan produk tanpa latar
+	$effect(() => { const g = olahan; if (!g || !butuh) return; let hidup = true; const j = setTimeout(async () => { memotong = true; const p = await potong(g); if (hidup) { produk = siapkanProduk(g, p); memotong = false; } }, untrack(() => produk) ? 350 : 0); return () => { hidup = false; memotong = false; clearTimeout(j); }; });
+	$effect(() => { siapkanDesain({ huruf: d.huruf, tata: d.tata }).then(() => versi++); });
+	// Warna mengikuti produknya, kecuali pemilik sudah memilih warna sendiri
+	const poster = $derived(POSTER.some((x) => x[0] === d.tata));
+	const saran = $derived(produk ? /** @type {const} */ (['berani', 'elegan', 'ceria']).map((x) => { const w = warnaProduk(produk.sifat, x)[0]; return [w.ladang, w.aksen]; }) : []);
+	$effect(() => { const s = saran[d.tata === 'jendela' ? 1 : d.tata === 'stiker' ? 2 : 0]; if (!s) return; untrack(() => { if (d.warna + d.aksen !== d.otomatis) return; [d.warna, d.aksen] = s; d.otomatis = s[0] + s[1]; }); });
+	const desain = $derived({ gambar: d.buang && produk && !produk.kartu ? produk.g : olahan, bening: d.buang && !!produk && !produk.kartu, produk, tata: d.tata, warna: d.warna, aksen: d.aksen, huruf: d.huruf, judul: d.judul, sub: d.sub, harga: d.harga, coret: d.coret, tombol: d.tombol, merek: d.merek, zoom: d.zoom, gx: d.gx, gy: d.gy });
+	$effect(() => { void versi; if (!kanvas) return; kanvas.width = u[2]; kanvas.height = u[3]; gambarDesain(/** @type {CanvasRenderingContext2D} */ (kanvas.getContext('2d')), u[2], u[3], desain); });
 	onMount(() => () => { clearTimeout(tunda); clearInterval(jam); });
 
-	const pakai = (/** @type {HTMLImageElement} */ g, /** @type {any} */ i) => { d.asli = kecilkan(g, 2200); d.nama = i.nama || 'iklan'; Object.assign(d, { cahaya: 0, kontras: 0, jenuh: 0, zoom: 1, gx: 0, gy: 0, buang: false }); if (i.produk) { if (!d.judul) d.judul = i.produk.nama; if (!d.harga && i.produk.harga) d.harga = `Rp ${i.produk.harga.toLocaleString('id-ID')}`; } kabar(null); };
+	const pakai = (/** @type {HTMLImageElement} */ g, /** @type {any} */ i) => { d.asli = kecilkan(g, 2200); d.nama = i.nama || 'iklan'; produk = null; Object.assign(d, { cahaya: 0, kontras: 0, jenuh: 0, zoom: 1, gx: 0, gy: 0, buang: false }); if (i.produk) { if (!d.judul) d.judul = i.produk.nama; if (!d.harga && i.produk.harga) d.harga = `Rp ${i.produk.harga.toLocaleString('id-ID')}`; } kabar(null); };
 	const rapikan = () => { const c = kecilkan(d.asli, 400), s = setelanOtomatis(/** @type {CanvasRenderingContext2D} */ (c.getContext('2d')).getImageData(0, 0, c.width, c.height).data); d.cahaya = s.cahaya; d.kontras = s.kontras; d.jenuh = s.warna; };
-	const buat = async (/** @type {any} */ x) => { await siapkanHuruf(d.huruf); const k = document.createElement('canvas'); k.width = x[2]; k.height = x[3]; gambarIklan(/** @type {CanvasRenderingContext2D} */ (k.getContext('2d')), x[2], x[3], desain); return jadiBerkas(k); };
+	const buat = async (/** @type {any} */ x) => { await siapkanDesain(d); const k = document.createElement('canvas'); k.width = x[2]; k.height = x[3]; gambarDesain(/** @type {CanvasRenderingContext2D} */ (k.getContext('2d')), x[2], x[3], desain); return jadiBerkas(k); };
 	const kerja = async (/** @type {string} */ apa, /** @type {() => Promise<void>} */ f) => { sibuk = apa; kabar(null); try { await f(); } catch (e) { kabar({ error: /** @type {Error} */ (e).message }); } sibuk = ''; };
 	const satu = () => kerja('unduh', async () => unduh(await buat(u), `${namaBerkas(d.judul || d.nama)}-${u[2]}x${u[3]}.jpg`));
 	const semua = () => kerja('semua', async () => { for (const x of UKURAN) { unduh(await buat(x), `${namaBerkas(d.judul || d.nama)}-${x[2]}x${x[3]}.jpg`); await new Promise((r) => setTimeout(r, 400)); } });
@@ -52,12 +63,12 @@
 		<section class="kartu isi"><h2>Foto</h2><PilihFoto {data} onpilih={pakai} />
 			{#if d.asli}
 				<div class="baris"><button type="button" class="biasa kecil" onclick={rapikan}>Perbaiki cahaya otomatis</button><button type="button" class="biasa kecil" onclick={() => Object.assign(d, { cahaya: 0, kontras: 0, jenuh: 0, zoom: 1, gx: 0, gy: 0 })}>Kembalikan</button></div>
-				<div class="geseran">{#each /** @type {const} */ ([['cahaya', 'Cahaya', -60, 60, 1], ['kontras', 'Kontras', -40, 60, 1], ['jenuh', 'Kekuatan warna', -100, 60, 1], ['zoom', 'Perbesar', 0.6, 3, 0.05], ['gx', 'Posisi mendatar', -1, 1, 0.02], ['gy', 'Posisi tegak', -1, 1, 0.02]]) as [k, n, a, b, s] (k)}<label>{n}<input type="range" min={a} max={b} step={s} bind:value={d[k]} /></label>{/each}</div>
-				<label class="centang"><input type="checkbox" bind:checked={d.buang} /><span>Hapus latar polos<small class="catat blok">Untuk foto berlatar satu warna, misalnya tembok atau kertas. Kalau latarnya ramai, pakai foto AI.</small></span></label>
-				{#if d.buang}<label class="geser1">Seberapa banyak yang dihapus<input type="range" min="8" max="60" bind:value={d.toleransi} /></label>{#if polosGagal}<p class="turun catat">Latarnya tidak cukup polos untuk dihapus. Coba geser angkanya, atau foto ulang di depan kertas polos.</p>{/if}{/if}
+				<div class="geseran">{#each /** @type {const} */ ([['cahaya', 'Cahaya', -60, 60, 1], ['kontras', 'Kontras', -40, 60, 1], ['jenuh', 'Kekuatan warna', -100, 60, 1], ['zoom', 'Perbesar', 0.6, 3, 0.05], ['gx', 'Posisi mendatar', -1, 1, 0.02], ['gy', 'Posisi tegak', -1, 1, 0.02]]).filter((x) => !poster || !/^(zoom|gx|gy)$/.test(String(x[0]))) as [k, n, a, b, s] (k)}<label>{n}<input type="range" min={a} max={b} step={s} bind:value={d[k]} /></label>{/each}</div>
+				<label class="centang"><input type="checkbox" bind:checked={d.buang} /><span>Hapus latar<small class="catat blok">Produknya dipisahkan di perangkatmu, tanpa memakai jatah AI.</small></span></label>
+				{#if memotong}<p class="catat" aria-live="polite">Memisahkan produk dari latarnya…</p>{:else if butuh && produk?.kartu}<p class="turun catat">Produknya sulit dipisahkan dari latar foto ini, jadi fotonya dipakai utuh. Coba foto satu produk yang tidak terpotong.</p>{/if}
 			{/if}
 		</section>
-		<section class="kartu isi"><h2>Tampilan</h2><div class="pilihan" role="group" aria-label="Tata letak">{#each TATA as [k, n] (k)}<button type="button" aria-pressed={d.tata === k} onclick={() => (d.tata = k)}>{n}</button>{/each}</div><Warna bind:d /></section>
+		<section class="kartu isi"><h2>Tampilan</h2><div class="pilihan" role="group" aria-label="Tata letak">{#each [...POSTER, ...TATA] as [k, n] (k)}<button type="button" aria-pressed={d.tata === k} onclick={() => (d.tata = k)}>{n}</button>{/each}</div><Warna {saran} huruf={!poster} bind:d /></section>
 		{#if d.tata !== 'polos'}<section class="kartu isi"><h2>Tulisan</h2>
 			<label class="kolom">Judul<input maxlength="80" bind:value={d.judul} placeholder="Misalnya: Es teh yang tehnya terasa" /></label><label class="kolom">Keterangan<input maxlength="140" bind:value={d.sub} /></label>
 			<div class="dua rapat2"><label class="kolom">Harga<input maxlength="24" bind:value={d.harga} placeholder="Rp 15.000" /></label><label class="kolom">Harga sebelum diskon<input maxlength="24" bind:value={d.coret} /><small>Isi hanya bila memang pernah dijual seharga itu.</small></label><label class="kolom">Tombol<input maxlength="24" bind:value={d.tombol} /></label><label class="kolom">Nama usaha<input maxlength="40" bind:value={d.merek} /></label></div>
@@ -72,5 +83,5 @@
 </div>
 
 <style>
-	.geseran { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 18px; } .geseran label, .geser1 { font-size: 13px; font-weight: 600; } .blok { display: block; } .rapat2 { gap: 12px; } canvas.bisa { cursor: grab; touch-action: none; } canvas.bisa:active { cursor: grabbing; } .ikon { display: flex; align-items: center; gap: 7px; }
+	.geseran { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 18px; } .geseran label { font-size: 13px; font-weight: 600; } .blok { display: block; } .rapat2 { gap: 12px; } canvas.bisa { cursor: grab; touch-action: none; } canvas.bisa:active { cursor: grabbing; } .ikon { display: flex; align-items: center; gap: 7px; }
 </style>

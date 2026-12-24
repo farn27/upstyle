@@ -61,48 +61,14 @@ export function setelanOtomatis(d) {
 	return { cahaya: batas(80 * Math.log2(Math.log(tengah / 255) / Math.log(0.52)), 45) || 0, kontras: batas((200 - bentang) / 4, 25), warna: 8 };
 }
 /**
- * Buang latar polos: dimulai dari tepi foto, menjalar selama warnanya mirip. Tidak menebak bentuk benda,
- * jadi hanya tepat untuk foto berlatar rata, dan itu dikatakan apa adanya di halaman.
- * @param {ImageData} im @param {number} toleransi 5 sampai 60 @returns {number} bagian foto yang dibuang (0..1)
- */
-export function buangLatar(im, toleransi) {
-	const { data: d, width: w, height: h } = im, n = w * h, buang = new Uint8Array(n), antre = new Int32Array(n), t2 = (toleransi * 2.2) ** 2, dekat2 = (toleransi * 0.55 + 3) ** 2;
-	let r = 0, g = 0, b = 0, m = 0;
-	/** @type {number[]} */ const tepi = []; for (let x = 0; x < w; x++) tepi.push(x, (h - 1) * w + x); for (let y = 1; y < h - 1; y++) tepi.push(y * w, y * w + w - 1);
-	// Warna latar = nilai tengah tepi foto, supaya benda yang menyentuh tepi tidak ikut menentukan
-	const med = [0, 1, 2].map((k) => { const a = tepi.map((p) => d[p * 4 + k]).sort((x, y) => x - y); return a[a.length >> 1]; }); [r, g, b] = med;
-	const mirip = (/** @type {number} */ i) => (d[i] - r) ** 2 + (d[i + 1] - g) ** 2 + (d[i + 2] - b) ** 2 <= t2;
-	let awal = 0, akhir = 0;
-	for (const p of tepi) if (!buang[p] && mirip(p * 4)) { buang[p] = 1; antre[akhir++] = p; }
-	while (awal < akhir) {
-		const p = antre[awal++], i = p * 4, x = p % w; m++;
-		for (const q of [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, p - w, p + w]) {
-			if (q < 0 || q >= n || buang[q]) continue;
-			const j = q * 4; if (mirip(j) && (d[i] - d[j]) ** 2 + (d[i + 1] - d[j + 1]) ** 2 + (d[i + 2] - d[j + 2]) ** 2 <= dekat2) { buang[q] = 1; antre[akhir++] = q; }
-		}
-	}
-	// Tepinya dilembutkan satu piksel supaya tidak bergerigi
-	for (let p = 0; p < n; p++) { if (buang[p]) { d[p * 4 + 3] = 0; continue; } const x = p % w; let k = 0; if (x > 0) k += buang[p - 1]; if (x < w - 1) k += buang[p + 1]; if (p >= w) k += buang[p - w]; if (p < n - w) k += buang[p + w]; if (k) d[p * 4 + 3] = Math.round(d[p * 4 + 3] * (1 - k * 0.22)); }
-	return m / n;
-}
-/** Potong tepi bening supaya produk mengisi bidangnya. @param {HTMLCanvasElement} c */
-function rapatkan(c) {
-	const x = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d')), { data: d } = x.getImageData(0, 0, c.width, c.height); let a = c.width, b = c.height, e = -1, f = -1;
-	for (let y = 0; y < c.height; y++) for (let k = 0; k < c.width; k++) if (d[(y * c.width + k) * 4 + 3] > 40) { if (k < a) a = k; if (k > e) e = k; if (y < b) b = y; if (y > f) f = y; }
-	if (e < a || f < b) return c;
-	const o = kanvas(e - a + 1, f - b + 1); /** @type {CanvasRenderingContext2D} */ (o.getContext('2d')).drawImage(c, -a, -b);
-	return o;
-}
-/**
- * Foto mentah menjadi foto siap pakai. @param {any} g @param {{ cahaya?: number, kontras?: number, warna?: number, buang?: boolean, toleransi?: number }} o @param {number} [maks]
- * @returns {{ kanvas: HTMLCanvasElement, dibuang: number }}
+ * Foto mentah menjadi foto siap pakai. @param {any} g @param {{ cahaya?: number, kontras?: number, warna?: number}} o @param {number} [maks]
+ * @returns {{ kanvas: HTMLCanvasElement }}
  */
 export function olahFoto(g, o, maks = 1600) {
-	const c = kecilkan(g, maks), x = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d', { willReadFrequently: true })), im = x.getImageData(0, 0, c.width, c.height); let dibuang = 0;
-	if (o.buang) dibuang = buangLatar(im, o.toleransi ?? 22);
+	const c = kecilkan(g, maks), x = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d', { willReadFrequently: true })), im = x.getImageData(0, 0, c.width, c.height);
 	if (o.cahaya || o.kontras || o.warna) sesuaikan(im.data, o);
 	x.putImageData(im, 0, 0);
-	return { kanvas: o.buang && dibuang > 0.02 && dibuang < 0.98 ? rapatkan(c) : c, dibuang };
+	return { kanvas: c };
 }
 
 /** @param {CanvasRenderingContext2D} c @param {Desain} o @param {Kotak} k @param {boolean} [muat] true = seluruh produk terlihat */

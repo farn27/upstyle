@@ -50,13 +50,19 @@ export const lajuVideo = (/** @type {number} */ detik, /** @type {number} */ pik
  * @returns {Promise<HasilVideo>}
  */
 export async function buatVideo(r, o) {
-	const detik = lamaVideo(r), { lebar: W, tinggi: H } = o, k = document.createElement('canvas'); k.width = W; k.height = H; const c = /** @type {CanvasRenderingContext2D} */ (k.getContext('2d', { alpha: false }));
-	await siapkanHuruf(r.huruf);
-	const suara = r.musik ? await potongMusik(r.musik, detik, r.keras) : null, laju = lajuVideo(detik, W * H, o.muat);
-	if (typeof VideoEncoder === 'undefined') return rekam(r, o, k, c, detik, suara, laju);
+	const detik = lamaVideo(r); await siapkanHuruf(r.huruf);
+	return kodekan({ detik, suara: r.musik ? await potongMusik(r.musik, detik, r.keras) : null, sebelum: (t) => majukanKlip(r, t), gambar: (c, W, H, t) => gambarBingkai(c, W, H, r, t) }, o);
+}
+/** @typedef {{ detik: number, suara: AudioBuffer | null, sebelum?: (t: number) => Promise<void> | void, gambar: (c: CanvasRenderingContext2D, W: number, H: number, t: number) => void }} Film */
+/** @typedef {{ lebar: number, tinggi: number, muat: boolean, laju?: number, batal: AbortSignal, kemajuan: (n: number) => void }} Keluaran */
+/** Satu film apa pun menjadi berkas video. @param {Film} f @param {Keluaran} o @returns {Promise<HasilVideo>} */
+export async function kodekan(f, o) {
+	const { detik, suara } = f, { lebar: W, tinggi: H } = o, k = document.createElement('canvas'); k.width = W; k.height = H; const c = /** @type {CanvasRenderingContext2D} */ (k.getContext('2d', { alpha: false }));
+	const laju = o.muat || !o.laju ? lajuVideo(detik, W * H, o.muat) : o.laju;
+	if (typeof VideoEncoder === 'undefined') return rekam(f, o, k, c, detik, suara, laju);
 	const M = await import('mediabunny'), mp4 = new M.Mp4OutputFormat({ fastStart: 'in-memory' }), webm = new M.WebMOutputFormat();
 	const h264 = await M.getFirstEncodableVideoCodec(['avc'], { width: W, height: H, bitrate: laju }), lain = h264 ? null : await M.getFirstEncodableVideoCodec(webm.getSupportedVideoCodecs(), { width: W, height: H, bitrate: laju });
-	if (!h264 && !lain) return rekam(r, o, k, c, detik, suara, laju);
+	if (!h264 && !lain) return rekam(f, o, k, c, detik, suara, laju);
 	const format = h264 ? mp4 : webm, hasil = new M.Output({ format, target: new M.BufferTarget() }), gambar = new M.CanvasSource(k, { codec: /** @type {any} */ (h264 || lain), bitrate: laju, keyFrameInterval: 2 }); hasil.addVideoTrack(gambar, { frameRate: FPS });
 	// Firefox dan sebagian Chromium tidak punya pengolah AAC bawaan; pengganti ini hanya diunduh saat dibutuhkan
 	if (suara && h264 && !(await M.canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: 48000, bitrate: 128000 }))) await import('@mediabunny/aac-encoder').then((a) => a.registerAacEncoder()).catch(() => {});
@@ -67,15 +73,15 @@ export async function buatVideo(r, o) {
 		const n = Math.round(detik * FPS);
 		for (let i = 0; i < n; i++) {
 			if (o.batal.aborted) throw new DOMException('Dibatalkan', 'AbortError');
-			await majukanKlip(r, i / FPS); gambarBingkai(c, W, H, r, i / FPS); await gambar.add(i / FPS, 1 / FPS);
+			await f.sebelum?.(i / FPS); f.gambar(c, W, H, i / FPS); await gambar.add(i / FPS, 1 / FPS);
 			if (i % 6 === 0) { o.kemajuan(i / n); await new Promise((y) => setTimeout(y)); }
 		}
 		gambar.close(); await hasil.finalize(); o.kemajuan(1);
 	} catch (e) { await hasil.cancel().catch(() => {}); throw e; }
 	return { berkas: new Blob([/** @type {ArrayBuffer} */ (hasil.target.buffer)], { type: h264 ? 'video/mp4' : 'video/webm' }), akhiran: h264 ? 'mp4' : 'webm', h264: !!h264, tanpaSuara: !!suara && !bunyi };
 }
-/** Peramban lama: video direkam langsung sambil diputar. @param {Rancangan} r @param {any} o @param {HTMLCanvasElement} k @param {CanvasRenderingContext2D} c @param {number} detik @param {AudioBuffer | null} suara @param {number} laju @returns {Promise<HasilVideo>} */
-async function rekam(r, o, k, c, detik, suara, laju) {
+/** Peramban lama: video direkam langsung sambil diputar. @param {Film} f @param {Keluaran} o @param {HTMLCanvasElement} k @param {CanvasRenderingContext2D} c @param {number} detik @param {AudioBuffer | null} suara @param {number} laju @returns {Promise<HasilVideo>} */
+async function rekam(f, o, k, c, detik, suara, laju) {
 	const tipe = typeof MediaRecorder === 'undefined' || !k.captureStream ? null : ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t));
 	if (!tipe) throw new Error('Peramban ini belum bisa membuat video. Pakai Chrome, Edge, atau Safari versi terbaru.');
 	const s = k.captureStream(FPS); /** @type {AudioContext | null} */ let ac = null;
@@ -83,7 +89,7 @@ async function rekam(r, o, k, c, detik, suara, laju) {
 	/** @type {Blob[]} */ const bagian = []; const m = new MediaRecorder(s, { mimeType: tipe, videoBitsPerSecond: laju }); m.ondataavailable = (e) => { if (e.data.size) bagian.push(e.data); };
 	const usai = new Promise((y) => { m.onstop = y; }), awal = performance.now(); m.start(1000);
 	try {
-		await /** @type {Promise<void>} */ (new Promise((y, t) => { const satu = () => { const d = (performance.now() - awal) / 1000; if (o.batal.aborted) return t(new DOMException('Dibatalkan', 'AbortError')); gambarBingkai(c, k.width, k.height, r, Math.min(d, detik - 0.001)); o.kemajuan(Math.min(1, d / detik)); d >= detik ? y() : setTimeout(satu, 1000 / FPS); }; satu(); }));
+		await /** @type {Promise<void>} */ (new Promise((y, t) => { const satu = () => { const d = (performance.now() - awal) / 1000; if (o.batal.aborted) return t(new DOMException('Dibatalkan', 'AbortError')); f.gambar(c, k.width, k.height, Math.min(d, detik - 0.001)); o.kemajuan(Math.min(1, d / detik)); d >= detik ? y() : setTimeout(satu, 1000 / FPS); }; satu(); }));
 	} finally { m.stop(); await usai; s.getTracks().forEach((t) => t.stop()); await ac?.close(); }
 	const mp4 = tipe.startsWith('video/mp4'); return { berkas: new Blob(bagian, { type: mp4 ? 'video/mp4' : 'video/webm' }), akhiran: mp4 ? 'mp4' : 'webm', h264: mp4, tanpaSuara: false };
 }

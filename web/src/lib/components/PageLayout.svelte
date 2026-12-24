@@ -59,7 +59,7 @@
     $: aktif = navItems.map((i) => i.path).filter((p) => currentPath === p || currentPath.startsWith(p + '/')).sort((a, b) => b.length - a.length)[0];
 </script>
 
-<div class="max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-8 mb-10 font-sans min-h-screen text-slate-600 dark:text-slate-300 relative bg-slate-50/30 dark:bg-slate-900/30 overflow-x-hidden">
+<div class="max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-8 mb-10 font-sans min-h-screen text-slate-600 dark:text-slate-300 relative bg-slate-50/30 dark:bg-slate-900/30 flow-root overflow-x-clip">
     
     <div class="pt-3"></div>
 
