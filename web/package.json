@@ -52,6 +52,7 @@
     "svelte"
   ],
   "dependencies": {
+    "@mediabunny/aac-encoder": "1.66.8",
     "@supabase/supabase-js": "^2.117.2",
     "@upstash/redis": "^1.36.2",
     "@zxing/library": "^0.23.0",
@@ -71,7 +72,9 @@
     "jspdf-autotable": "^5.0.2",
     "lucide-svelte": "^1.0.1",
     "mathjs": "^15.1.0",
+    "mediabunny": "1.66.8",
     "mysql2": "^3.16.3",
+    "onnxruntime-web": "1.31.1",
     "pdf-lib": "^1.17.1",
     "pino": "^10.3.1",
     "pino-pretty": "^13.1.3",

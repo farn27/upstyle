@@ -5,6 +5,7 @@ import {
     salesOrderStatusChanged, csTicketCreated, autoCloseResolvedTickets, expireOldVouchers
 } from "$lib/server/inngest/functions";
 import { shopeeTokenRefresh } from "$lib/server/inngest/shopeeSync";
+import { iklanTiapJam } from "$lib/server/inngest/iklan";
 import { env } from "$env/dynamic/private";
 import { log } from "$lib/server/logger";
 
@@ -19,7 +20,8 @@ const handler = serve({
     csTicketCreated,
     autoCloseResolvedTickets,
     expireOldVouchers,
-    shopeeTokenRefresh
+    shopeeTokenRefresh,
+    iklanTiapJam
   ],
   isDev: env.INNGEST_DEV === "1"
 });
