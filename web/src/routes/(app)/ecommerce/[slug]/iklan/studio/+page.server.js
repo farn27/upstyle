@@ -10,7 +10,7 @@ import { unitMilikSaya } from '$lib/server/iklan/unit.js';
 export const load = async ({ params, cookies, url, depends }) => {
 	depends('iklan:media');
 	try {
-		const unit = await unitMilikSaya(cookies, params.slug), tab = ['foto', 'video', 'teks', 'pustaka'].includes(url.searchParams.get('tab') || '') ? String(url.searchParams.get('tab')) : 'foto';
+		const unit = await unitMilikSaya(cookies, params.slug), tab = ['otomatis', 'foto', 'video', 'teks', 'pustaka'].includes(url.searchParams.get('tab') || '') ? String(url.searchParams.get('tab')) : 'otomatis';
 		const [media, produk, foto, video] = await Promise.all([daftarMedia(unit.id), produkUnit(db, unit.id), sisaMediaAI(unit.userId, 'foto'), sisaMediaAI(unit.userId, 'video')]);
 		return { unit: { id: unit.id, slug: unit.slug, namaUnit: unit.namaUnit }, tab, media, produk: produk.map((p) => ({ id: String(p.id), nama: p.nama, harga: Number(p.hargaJual) || 0, foto: p.foto || '' })), latar: Object.entries(LATAR).map(([k, v]) => [k, v.nama]), ai: { foto: { aktif: bisaFotoAI(), ...foto }, video: { aktif: bisaVideoAI(), ...video } } };
 	} catch (e) {

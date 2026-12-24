@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buangLatar, bungkus, kontras, namaBerkas, sesuaikan, setelanOtomatis, tinta } from '../lib/iklan/studio/kanvas.js';
+import { paletDari, susunPaket } from '../lib/iklan/studio/otomatis.js';
+import { PALET } from '../lib/iklan/studio/kanvas.js';
 import { lajuVideo, lamaVideo } from '../lib/iklan/studio/video.js';
 
 /** Foto kecil: latar satu warna dengan kotak di tengah. @param {number[]} latar @param {number[]} benda */
@@ -23,6 +25,14 @@ describe('Studio Iklan', () => {
 	it('video: lama dihitung dengan penutup, dan lajunya muat di pustaka', () => {
 		const r = /** @type {any} */ ({ adegan: [{ detik: 2 }, { detik: 3 }], penutup: { aktif: true, detik: 2.5 } }); expect(lamaVideo(r)).toBe(7.5); r.penutup.aktif = false; expect(lamaVideo(r)).toBe(5);
 		for (const d of [3, 10, 30, 60]) expect(((lajuVideo(d, 720 * 1280, true) + 128000) * d) / 8).toBeLessThanOrEqual(3.5 * 1024 * 1024 + 1); expect(lajuVideo(60, 720 * 1280, true)).toBeGreaterThan(300000);
+	});
+	it('warna iklan mengikuti fotonya', () => {
+		expect(paletDari(foto([200, 200, 200], [120, 120, 120]).data)).toEqual(PALET[5]); expect(paletDari(foto([240, 240, 240], [30, 120, 90]).data)[0]).toMatch(/#1d4d40|#dfe9e2|#f5efe6/); expect(paletDari(foto([240, 240, 240], [150, 50, 30]).data)[0]).toMatch(/#8c2f1b|#f7d9d3|#ffffff/); expect(PALET).toContain(paletDari(new Uint8ClampedArray(0)));
+	});
+	it('paket otomatis: tiga desain berbeda dan video tiga adegan, juga saat fotonya hanya satu', () => {
+		const t = [{ judul: 'a', sub: '' }, { judul: 'b', sub: '' }, { judul: 'c', sub: '' }], k = { harga: 9000, foto: t, video: t, penutup: 'Pesan' }, b = (/** @type {string} */ n, bening = false) => ({ gambar: n, asli: n, bening, setelan: {} }), o = { merek: 'M', palet: PALET[0] };
+		const satu = susunPaket(k, [b('x')], o); expect(satu.foto.map((/** @type {any} */ x) => x.tata)).toEqual(['penuh', 'panel', 'majalah']); expect(satu.foto[0].harga).toBe('Rp 9.000'); expect(satu.video.adegan.map((/** @type {any} */ x) => x.zoom)).toEqual([1, 1.4, 1.75]); expect(lamaVideo(satu.video)).toBeCloseTo(10.4);
+		const tiga = susunPaket({ ...k, harga: 0 }, [b('x'), b('y'), b('z')], o); expect(tiga.video.adegan.map((/** @type {any} */ x) => [x.gambar, x.zoom])).toEqual([['x', 1], ['y', 1], ['z', 1]]); expect(tiga.video.penutup).toMatchObject({ gambar: 'x', harga: '' }); expect(susunPaket(k, [b('x', true)], o).foto.map((/** @type {any} */ x) => x.tata)).toEqual(['sorot', 'promo', 'panel']);
 	});
 	it('nama berkas aman', () => { expect(namaBerkas('../../Es Téh <Jumbo>')).toBe('es-teh-jumbo'); expect(namaBerkas('🍜')).toBe('iklan'); });
 });

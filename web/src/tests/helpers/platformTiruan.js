@@ -10,7 +10,7 @@ export async function platformTiruan({ rahasiaMeta = 'rahasia-meta', port = 0 } 
 		/** @type {any[]} */ catatan: [], /** @type {Record<string, any>} */ gangguan: {}, tokenMeta: 'EAAtoken-meta-panjang', tokenTiktok: 'tt-token', tokenGoogle: 'ya29.google', segarGoogle: '1//segar',
 		/** @type {Record<string, any>} */ meta: {}, /** @type {Record<string, any>} */ metaSet: {}, /** @type {any[]} */ metaHarian: [], /** @type {any[]} */ metaBaru: [], /** @type {any} */ metaAkun: [{ account_id: '111', name: 'Akun Rupiah', currency: 'IDR', timezone_name: 'Asia/Jakarta', account_status: 1 }, { account_id: '222', name: 'Akun Dolar', currency: 'USD', timezone_name: 'Asia/Jakarta', account_status: 1 }, { account_id: '333', name: 'Akun Mati', currency: 'IDR', timezone_name: 'Asia/Jakarta', account_status: 2 }],
 		/** @type {Record<string, any>} */ tiktok: {}, /** @type {any[]} */ tiktokHarian: [], /** @type {Record<string, any>} */ google: {}, /** @type {any[]} */ googleHarian: [],
-		/** @type {string} */ gambar: '', /** @type {any} */ gemini: null, /** @type {any} */ video: { status: 'in_progress' }, /** @type {Buffer | null} */ isiVideo: null, /** @type {any} */ groq: null, asal: ''
+		/** @type {string} */ gambar: '', /** @type {any} */ gemini: null, /** @type {any} */ video: { status: 'in_progress' }, /** @type {Buffer | null} */ isiVideo: null, /** @type {any} */ groq: null, /** Jawaban khusus menurut isi perintahnya. @type {{ lihat?: any, konsep?: any }} */ ai: {}, /** @type {string[]} */ gambarUrut: [], urut: 0, asal: ''
 	};
 	const server = http.createServer(async (q, s) => {
 		const potong = []; for await (const c of q) potong.push(c);
@@ -27,6 +27,7 @@ export async function platformTiruan({ rahasiaMeta = 'rahasia-meta', port = 0 } 
 		if (p[0] === 'google') return google(p.slice(1).join('/'));
 		if (p[0] === 'token') return isi.client_secret !== 'rahasia-google' ? kirim(401, { error: 'invalid_client' }) : isi.grant_type === 'refresh_token' ? (isi.refresh_token === T.segarGoogle ? kirim(200, { access_token: T.tokenGoogle, expires_in: 3600 }) : kirim(400, { error: 'invalid_grant', error_description: 'Token has been expired or revoked.' })) : kirim(200, { access_token: T.tokenGoogle, refresh_token: T.segarGoogle, expires_in: 3600 });
 		if (p[0] === 'v1beta') return gemini(p.slice(1));
+		if (p.at(-1) === 'completions') { const c = String(isi.messages?.[0]?.content), k = /fotografer produk/.test(c) ? 'lihat' : /satu paket iklan/.test(c) ? 'konsep' : ''; if (k) { const j = T.ai[/** @type {'lihat'} */ (k)]; return j ? kirim(200, { choices: [{ message: { content: JSON.stringify(j) } }], usage: {} }) : kirim(400, { error: { message: 'model tidak menerima image' } }); } }
 		if (p.at(-1) === 'completions') return kirim(200, { choices: [{ message: { content: typeof T.groq === 'string' ? T.groq : JSON.stringify(T.groq) } }], usage: {} });
 		if (p.at(-1) === 'models') return kirim(200, { data: [{ id: 'llama-3.3-70b-versatile' }, { id: 'openai/gpt-oss-120b' }, { id: 'openai/gpt-oss-20b' }] });
 		return kirim(404, {});
@@ -93,7 +94,7 @@ export async function platformTiruan({ rahasiaMeta = 'rahasia-meta', port = 0 } 
 		}
 		function gemini(/** @type {string[]} */ j) {
 			if (q.headers['x-goog-api-key'] !== 'kunci-gemini') return kirim(403, { error: { code: 403, message: 'kunci' } });
-			if (/:generateContent$/.test(j.join('/'))) return kirim(200, T.gemini ?? { candidates: [{ content: { parts: [{ text: 'ok' }, { inlineData: { mimeType: 'image/png', data: T.gambar } }] }, finishReason: 'STOP' }] });
+			if (/:generateContent$/.test(j.join('/'))) return kirim(200, T.gemini ?? { candidates: [{ content: { parts: [{ text: 'ok' }, { inlineData: { mimeType: 'image/png', data: T.gambarUrut.length ? T.gambarUrut[T.urut++ % T.gambarUrut.length] : T.gambar } }] }, finishReason: 'STOP' }] });
 			if (j[0] === 'interactions' && q.method === 'POST') return isi.input?.[0]?.type === 'image' && isi.response_format?.type === 'video' ? kirim(200, { id: 'v1_abc-DEF', status: 'in_progress' }) : kirim(400, { error: { message: 'x' } });
 			if (j[0] === 'interactions') return kirim(200, { id: j[1], ...T.video });
 			if (j[0] === 'files') { s.writeHead(200, { 'content-type': 'video/mp4' }); return s.end(T.isiVideo); }

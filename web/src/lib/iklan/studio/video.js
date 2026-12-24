@@ -3,14 +3,14 @@
  * Meta dan TikTok menerima MP4 H.264; bila peramban tidak bisa membuatnya, hasilnya dikatakan terus terang.
  */
 import { gambarIklan, siapkanHuruf } from './kanvas.js';
-/** @typedef {{ gambar: any, bening?: boolean, judul: string, sub: string, detik: number }} Adegan */
-/** @typedef {{ adegan: Adegan[], penutup: { aktif: boolean, judul: string, sub: string, harga: string, coret: string, tombol: string, detik: number }, tata: string, alih: 'halus' | 'geser' | 'potong', warna: string, aksen: string, huruf: string, merek: string, musik: AudioBuffer | null, keras: number }} Rancangan */
+/** @typedef {{ gambar: any, bening?: boolean, judul: string, sub: string, detik: number, zoom?: number, klip?: import('./klip.js').Klip | null }} Adegan */
+/** @typedef {{ adegan: Adegan[], penutup: { aktif: boolean, judul: string, sub: string, harga: string, coret: string, tombol: string, detik: number, gambar?: any }, tata: string, alih: 'halus' | 'geser' | 'potong', warna: string, aksen: string, huruf: string, merek: string, musik: AudioBuffer | null, keras: number }} Rancangan */
 /** @typedef {{ berkas: Blob, akhiran: 'mp4' | 'webm', h264: boolean, tanpaSuara: boolean }} HasilVideo */
 
 export const UKURAN_VIDEO = /** @type {[string, string, number, number][]} */ ([['9:16', 'Story, Reels, TikTok', 720, 1280], ['4:5', 'Feed tegak', 720, 900], ['1:1', 'Persegi', 720, 720], ['16:9', 'Mendatar', 1280, 720]]);
 export const FPS = 30, ALIH = 0.45, MAKS_DETIK = 60;
 // Penutup memakai foto adegan pertama, karena harganya juga harga produk pertama
-const potongan = (/** @type {Rancangan} */ r) => [...r.adegan.map((a) => ({ ...a, akhir: false })), ...(r.penutup.aktif ? [{ gambar: r.adegan[0]?.gambar, bening: r.adegan[0]?.bening, judul: r.penutup.judul, sub: r.penutup.sub, detik: r.penutup.detik, akhir: true }] : [])];
+const potongan = (/** @type {Rancangan} */ r) => [...r.adegan.map((a) => ({ ...a, akhir: false })), ...(r.penutup.aktif ? [{ gambar: r.penutup.gambar || r.adegan[0]?.gambar, bening: r.adegan[0]?.bening, judul: r.penutup.judul, sub: r.penutup.sub, detik: r.penutup.detik, akhir: true }] : [])];
 export const lamaVideo = (/** @type {Rancangan} */ r) => potongan(r).reduce((n, a) => n + a.detik, 0);
 
 /** @param {CanvasRenderingContext2D} c @param {number} W @param {number} H @param {Rancangan} r @param {number} t detik */
@@ -21,7 +21,7 @@ export function gambarBingkai(c, W, H, r, t) {
 		// Tulisan lama hilang sebelum tulisan baru muncul, supaya tidak pernah bertumpuk
 		const a = p[j], arah = j % 2 ? 1 - d / a.detik : d / a.detik, halus = r.alih !== 'potong', masuk = Math.max(0, Math.min((d - (halus && j > 0 ? ALIH * 0.6 : 0)) / 0.9, halus && j < p.length - 1 ? (a.detik - d) / 0.35 : 1));
 		gambarIklan(x, W, H, a.akhir ? { gambar: a.gambar, bening: a.bening, tata: r.tata === 'polos' ? 'sorot' : r.tata === 'penuh' ? 'panel' : r.tata, warna: r.warna, aksen: r.aksen, huruf: r.huruf, merek: r.merek, judul: a.judul, sub: a.sub, harga: r.penutup.harga, coret: r.penutup.coret, tombol: r.penutup.tombol, masuk }
-			: { gambar: a.gambar, bening: a.bening, tata: r.tata, warna: r.warna, aksen: r.aksen, huruf: r.huruf, merek: j === 0 ? r.merek : '', judul: a.judul, sub: a.sub, gerak: Math.max(0, Math.min(1, arah)), masuk });
+			: { gambar: a.gambar, bening: a.bening, tata: r.tata, warna: r.warna, aksen: r.aksen, huruf: r.huruf, merek: j === 0 ? r.merek : '', judul: a.judul, sub: a.sub, zoom: a.zoom, gerak: Math.max(0, Math.min(1, arah)), masuk });
 	};
 	const d = t - mulai, lewat = i > 0 && d < ALIH && r.alih !== 'potong' ? d / ALIH : 1;
 	if (lewat >= 1) return satu(i, d);
@@ -33,6 +33,9 @@ export function gambarBingkai(c, W, H, r, t) {
 }
 /** @type {HTMLCanvasElement | null} */ let _lapis = null;
 const lapis = (/** @type {number} */ W, /** @type {number} */ H) => { _lapis ||= document.createElement('canvas'); if (_lapis.width !== W || _lapis.height !== H) { _lapis.width = W; _lapis.height = H; } return _lapis; };
+
+/** Klip AI dimajukan ke waktu yang sama dengan bingkai yang akan digambar, termasuk saat ia sedang memudar. @param {Rancangan} r @param {number} t */
+async function majukanKlip(r, t) { let m = 0; for (const a of r.adegan) { if (a.klip && t >= m && t < m + a.detik + ALIH) await a.klip.ke(t - m); m += a.detik; } }
 
 /** Musik dipotong sepanjang video, dikecilkan sesuai pilihan, dan memudar di ujungnya. @param {AudioBuffer} m @param {number} detik @param {number} keras */
 export async function potongMusik(m, detik, keras) {
@@ -64,7 +67,7 @@ export async function buatVideo(r, o) {
 		const n = Math.round(detik * FPS);
 		for (let i = 0; i < n; i++) {
 			if (o.batal.aborted) throw new DOMException('Dibatalkan', 'AbortError');
-			gambarBingkai(c, W, H, r, i / FPS); await gambar.add(i / FPS, 1 / FPS);
+			await majukanKlip(r, i / FPS); gambarBingkai(c, W, H, r, i / FPS); await gambar.add(i / FPS, 1 / FPS);
 			if (i % 6 === 0) { o.kemajuan(i / n); await new Promise((y) => setTimeout(y)); }
 		}
 		gambar.close(); await hasil.finalize(); o.kemajuan(1);

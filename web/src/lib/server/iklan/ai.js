@@ -66,9 +66,9 @@ export const LATAR = /** @type {Record<string, { nama: string, isi: string }>} *
 });
 export const RASIO = ['1:1', '4:5', '9:16', '16:9'];
 const catatanAman = (/** @type {unknown} */ v) => String(v ?? '').replace(/[\u0000-\u001f`<>{}]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
-const perintahFoto = (/** @type {string} */ latar, /** @type {string} */ catatan) => `Edit this product photo into a professional advertising photograph. Place the exact same product ${LATAR[latar].isi}. Keep the product itself unchanged: same shape, proportions, colors, packaging, logo and every printed word. Do not add any text, watermark, logo, price, people or extra products. Photorealistic, sharp focus on the product, leave some empty space around it.${catatan ? ` Additional scene wish from the seller, follow it only if it does not change the product: "${catatan}"` : ''}`;
+const perintahFoto = (/** @type {string} */ latar, /** @type {string} */ catatan, ruang = false) => `Edit this product photo into a professional advertising photograph. Place the exact same product ${LATAR[latar].isi}. Keep the product itself unchanged: same shape, proportions, colors, packaging, logo and every printed word. Do not add any text, watermark, logo, price, people or extra products. Photorealistic, sharp focus on the product. ${ruang ? 'The whole product is centered slightly above the middle and takes up at most 60 percent of the frame width, with a calm uncluttered area in the lower third for a headline that will be added later.' : 'Leave some empty space around it.'}${catatan ? ` Additional scene wish from the seller, follow it only if it does not change the product: "${catatan}"` : ''}`;
 
-/** @param {{ userId: number, unitId: number, foto: Buffer, latar: unknown, rasio: unknown, catatan: unknown }} d */
+/** @param {{ userId: number, unitId: number, foto: Buffer, latar: unknown, rasio: unknown, catatan: unknown, ruang?: boolean }} d */
 export async function buatFotoAI(d) {
 	if (!bisaFotoAI()) throw new IklanError('Foto AI belum diaktifkan di server ini.', 503);
 	if (!Object.hasOwn(LATAR, String(d.latar))) throw new IklanError('Pilih suasana fotonya.');
@@ -76,7 +76,7 @@ export async function buatFotoAI(d) {
 	const g = await bersihkanGambar(d.foto), id = await pesanJatah(d.userId, d.unitId, 'foto');
 	try {
 		const model = String(env.GEMINI_IMAGE_MODEL || 'gemini-nano-banana-3').replace(/[^\w.-]/g, '');
-		const r = await panggil(`${dasar()}/v1beta/models/${model}:generateContent`, { kepala: kepala(), galat: galatGemini, batas: 55000, json: { contents: [{ role: 'user', parts: [{ text: perintahFoto(String(d.latar), catatanAman(d.catatan)) }, { inlineData: { mimeType: 'image/jpeg', data: g.isi.toString('base64') } }] }], generationConfig: { responseModalities: ['IMAGE'], imageConfig: { aspectRatio: String(d.rasio), imageSize: '1K' } } } });
+		const r = await panggil(`${dasar()}/v1beta/models/${model}:generateContent`, { kepala: kepala(), galat: galatGemini, batas: 55000, json: { contents: [{ role: 'user', parts: [{ text: perintahFoto(String(d.latar), catatanAman(d.catatan), d.ruang) }, { inlineData: { mimeType: 'image/jpeg', data: g.isi.toString('base64') } }] }], generationConfig: { responseModalities: ['IMAGE'], imageConfig: { aspectRatio: String(d.rasio), imageSize: '1K' } } } });
 		const b = (r.candidates?.[0]?.content?.parts || []).find((/** @type {any} */ p) => p.inlineData?.data && !p.thought)?.inlineData;
 		if (!b) throw new IklanError('AI menolak membuat foto dari gambar ini. Jatahmu tidak berkurang. Coba foto lain.', 422);
 		const m = await simpanFoto(d.unitId, Buffer.from(String(b.data), 'base64'), { judul: `Foto AI - ${LATAR[String(d.latar)].nama}`, asal: 'ai' });
@@ -136,6 +136,9 @@ async function unduh(uri) {
 /** Video yang masih dibuat saat pemiliknya menutup halaman. */
 export const videoTertunda = async () => { await pastikanTabelIklan(); return (await kueri("SELECT id, unit_id FROM ads_pakai_ai WHERE jenis = 'video' AND status = 'proses' AND ref <> '' LIMIT 50")).map((/** @type {any} */ p) => ({ id: p.id, unitId: p.unit_id })); };
 
+export const rapiTeks = (/** @type {unknown} */ v, /** @type {number} */ n) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+/** Dipotong di batas kata, bukan di tengah kata. */
+export const potongTeks = (/** @type {unknown} */ v, /** @type {number} */ n) => { const s = rapiTeks(v, 2000); if (s.length <= n) return s; const x = s.slice(0, n + 1).replace(/\s+\S*$/, ''); return x.length > n * 0.5 ? x.replace(/[,;:\s-]+$/, '') : s.slice(0, n); };
 /**
  * Teks iklan dalam lima sudut pandang. Angka yang tidak pernah diberikan pemilik dibuang, bukan ditampilkan.
  * @param {{ userId: number, unitId: number, tempat: unknown, produkId: unknown, cerita: unknown, promo: unknown, gaya: unknown, fetchFn?: typeof fetch }} d
@@ -143,7 +146,7 @@ export const videoTertunda = async () => { await pastikanTabelIklan(); return (a
 export async function buatTeks(d) {
 	const t = Object.hasOwn(TEMPAT_TEKS, String(d.tempat)) ? TEMPAT_TEKS[String(d.tempat)] : null;
 	if (!t) throw new IklanError('Pilih tempat iklannya.');
-	const rapi = (/** @type {unknown} */ v, /** @type {number} */ n) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+	const rapi = rapiTeks, potong = potongTeks;
 	const cerita = rapi(d.cerita, 800), promo = rapi(d.promo, 200), gaya = { santai: 'santai dan akrab', rapi: 'rapi dan profesional', semangat: 'bersemangat tetapi tidak berlebihan' }[String(d.gaya)] || 'santai dan akrab';
 	const [p] = d.produkId ? await kueri('SELECT nama, harga_jual harga FROM products WHERE id = ? AND unit_id = ? AND deleted_at IS NULL', [String(d.produkId).slice(0, 50), d.unitId]) : [];
 	if (!p && cerita.length < 8) throw new IklanError('Pilih produk, atau ceritakan sedikit apa yang diiklankan.');
@@ -159,7 +162,6 @@ export async function buatTeks(d) {
 		] });
 		j = bacaJsonAI(r?.choices?.[0]?.message?.content);
 	} catch (e) { if (e instanceof GroqError) throw new IklanError(pesanGalatAI(e), e.status === 429 ? 429 : 503); throw e; }
-	const potong = (/** @type {unknown} */ v, /** @type {number} */ n) => { const s = rapi(v, 2000); if (s.length <= n) return s; const x = s.slice(0, n + 1).replace(/\s+\S*$/, ''); return x.length > n * 0.5 ? x.replace(/[,;:\s-]+$/, '') : s.slice(0, n); };
 	const versi = (Array.isArray(j?.versi) ? j.versi : []).slice(0, 6).map((/** @type {any} */ v) => ({ sudut: rapi(v?.sudut, 40), judul: potong(v?.judul, t.judul), teks: potong(v?.teks, t.teks), deskripsi: t.deskripsi ? potong(v?.deskripsi, t.deskripsi) : '' })).filter((/** @type {any} */ v) => v.judul && v.teks);
 	const jujur = versi.filter((/** @type {any} */ v) => !angkaKarangan(`${v.judul} ${v.teks} ${v.deskripsi}`, fakta).length);
 	if (!jujur.length) throw new IklanError('Hasil AI kali ini tidak bisa dipakai karena memuat angka yang tidak kamu berikan. Coba lagi.', 502);
