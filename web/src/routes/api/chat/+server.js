@@ -22,7 +22,7 @@ import {
 	jadikanPerintahCatat,
 	perintahAksi,
 	bukanOmzetBiaya,
-	pecahTransaksi, pecahKejadian, tanggalMustahil,
+	pecahTransaksi, pecahKejadian, tanggalMustahil, waktuSamar,
 	perintahModal,
 	perintahPiutang,
 	kalimatTanya,
@@ -144,8 +144,20 @@ async function pratinjauTransaksi(unitId, pesan, tanggal) {
 	// Ungkapan tanggal dibuang dulu: "11 november 2026" bukan nominal atau jumlah barang
 	// "jual 8 es teh plus ongkir 10rb": ongkir ditagih ke pembeli atau dibayar sendiri? Jangan ditebak.
 	if (/\b(jual|laku|terjual)\b/i.test(pesan) && /\b(ongkir|ongkos\s+kirim)\b/i.test(pesan) && jumlahNominal(hapusTanggal(pesan)) === 1) return [];
+	const daftarProduk = arahDariTeks(hapusTanggal(pesan)) === 'Masuk'
+		? await db
+			.select({ id: products.id, nama: products.nama, hargaJual: products.hargaJual })
+			.from(products)
+			.where(and(eq(products.unitId, unitId), isNull(products.deletedAt)))
+			.limit(300)
+		: [];
 	const kejadian = pecahKejadian(pesan, tanggal);
-	if (kejadian) {
+	// Dua waktu disebut tetapi tidak bisa dipisah dengan pasti → ditanyakan, jangan ada bagian yang hilang
+	if (!kejadian && /\bkemarin\b/i.test(pesan) && /\bhari\s+ini\b/i.test(pesan)) return [];
+	// "jual 2 es teh sama 1 bubur total 25rb": semuanya produk sendiri dan satu nominal → itu total penjualannya
+	const semuaBarang = kejadian ? barangTerjual(hapusTanggal(pesan), daftarProduk) : null;
+	const satuPenjualan = kejadian && semuaBarang && jumlahNominal(hapusTanggal(pesan)) === 1 && kejadian.every((x) => x.tanggal === kejadian[0].tanggal && arahDariTeks(x.teks) === 'Masuk') && semuaBarang.length >= kejadian.length && jumlahBarangLain(hapusTanggal(pesan), daftarProduk) === semuaBarang.length;
+	if (kejadian && !satuPenjualan) {
 		const kartu = [];
 		for (const x of kejadian) {
 			const satu = await pratinjauTransaksi(unitId, x.teks, x.tanggal);
@@ -162,11 +174,13 @@ async function pratinjauTransaksi(unitId, pesan, tanggal) {
 	// "laku 3 es teh manis 2 bubur ayam": satu kartu per produk dengan harga dari daftar produk, supaya stok dan
 	// totalnya benar. Bila totalnya disebut dan berbeda dari daftar harga, satu kartu tanpa memotong stok.
 	if (jumlahNominal(bersih) <= 1 && arahDariTeks(bersih) === 'Masuk') {
-		const daftarProduk = await db
-			.select({ id: products.id, nama: products.nama, hargaJual: products.hargaJual })
-			.from(products)
-			.where(and(eq(products.unitId, unitId), isNull(products.deletedAt)))
-			.limit(300);
+		// Jumlah yang tidak masuk akal ("0", "-3", "2,5", "1000 es teh" seharga 5.000) → ditanyakan
+		const sebut = produkDisebut(bersih, /** @type {any[]} */ (daftarProduk), 5);
+		if (sebut.length) {
+			if (nominalDariTeks(bersih) === 0 && /(?:^|\s)-\s?\d|(?<![\d.,])0(?![\d.,])|(?<![\d.,])\d{1,3}[.,]\d{1,2}(?!\d)(?!\s*(?:kg|kilo|liter|ons|gr|gram|ml|l)\b)/.test(bersih)) return [];
+			const polos = /(?<![\d.,@]|rp\s?|rp\.\s?)(\d{4,})\s+([a-z]+)/i.exec(bersih);
+			if (polos && sebut.some((/** @type {any} */ p) => String(p.nama).toLowerCase().startsWith(polos[2].toLowerCase()) && Number(polos[1]) < Number(p.hargaJual) / 2)) return [];
+		}
 		const barang = barangTerjual(bersih, daftarProduk);
 		// "es teh sama teh tarik 5": jumlah tiap produk tidak jelas → ditanyakan, jangan dianggap satu produk
 		if (!barang && nominalDariTeks(bersih) === 0 && (produkUtuh(bersih, daftarProduk) > 1 || (produkUtuh(bersih, daftarProduk) === 1 && jumlahBarangLain(bersih, daftarProduk) > 1))) return [];
@@ -178,7 +192,8 @@ async function pratinjauTransaksi(unitId, pesan, tanggal) {
 				const u = await uraikanTransaksi(db, unitId, `jual ${b.qty} ${b.produk.nama}`, { tanpaAI: true });
 				kartu.push({ kategori: 'Masuk', nominal: b.qty * Number(b.produk.hargaJual), keterangan: `Penjualan ${b.produk.nama} (${b.qty}x)`, tanggal, metode: LABEL_METODE[/** @type {keyof typeof LABEL_METODE} */ (metodeDariTeks(bersih) || 'TUNAI')] || 'Tunai', coa_id: u.coa_id, kas_coa_id: u.kas_coa_id, product_id: String(b.produk.id), qty: b.qty });
 			}
-			if (disebut === 0 || disebut === total) return kartu;
+			// "dibayar 50rb" lebih besar dari harganya = uang yang disodorkan, selebihnya kembalian
+			if (disebut === 0 || disebut === total || (disebut > total && /\b(dibayar|bayar|uangnya|pakai\s+uang)\s+(rp\.?\s*)?\d/i.test(bersih))) return kartu;
 			return [{ ...kartu[0], nominal: disebut, keterangan: `Penjualan ${barang.map((b) => `${b.qty} ${b.produk.nama}`).join(', ')}`.slice(0, 120), product_id: null, qty: 1 }];
 		}
 	}
@@ -447,6 +462,14 @@ export async function POST({ request, cookies }) {
 			const tolak = await cekKuota();
 			if (tolak) return tolak;
 			const disebut = tanggalDariTeks(pesanN);
+			const samar = waktuSamar(pesanN);
+			if (samar || (disebut && disebut > kal.hariIni)) {
+				return balas({
+					reply: `${samar ? `**${samar.replace(/^./, (c) => c.toUpperCase())}** itu tanggal berapa kak?` : 'Tanggalnya masih di masa depan kak.'} Belum saya catat, supaya tidak masuk ke tanggal yang salah.\n\nTulis ulang dengan tanggalnya, misalnya *"tanggal 5"*, *"senin lalu"*, atau *"3 hari lalu"*.${dibaca}`,
+					suggestions: samar ? [pesanN.replace(samar, 'hari ini'), pesanN.replace(samar, 'kemarin')] : [],
+					intent: 'klarifikasi:tanggal'
+				});
+			}
 			const tanggal = disebut && disebut <= kal.hariIni ? disebut : /\b(kemarin|kmrn|kemaren)\b/i.test(pesanN) ? kal.kemarin : kal.hariIni;
 			// Arah uang tidak jelas ("transfer 100rb", "setor 500rb") → tanya balik dengan dua pilihan
 			const inti = hapusTanggal(pesanN).replace(/^(tolong\s+)?(catat(kan)?|input|masukkan)\s+/i, '').trim();

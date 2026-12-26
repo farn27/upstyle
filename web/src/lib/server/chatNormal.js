@@ -176,11 +176,14 @@ function hitungDeret(deret) {
 	let total = 0;
 	let grup = 0;
 	let kecil = 0;
+	let akhir = 0;
 	let ada = false;
 	const kata = deret.flatMap((w) => (w === 'seratus' ? ['se', 'ratus'] : w === 'seribu' ? ['se', 'ribu'] : w === 'sejuta' ? ['se', 'juta'] : [w]));
 	for (const x of kata) {
 		if (x === 'setengah') {
-			kecil = 0.5;
+			// "satu setengah juta" = 1,5 juta; "satu juta setengah" = 1,5 juta
+			if (akhir && !grup && !kecil) total += akhir / 2;
+			else kecil += 0.5;
 			ada = true;
 		} else if (x in ANGKA_KATA) {
 			kecil = ANGKA_KATA[/** @type {keyof typeof ANGKA_KATA} */ (x)];
@@ -196,11 +199,15 @@ function hitungDeret(deret) {
 			kecil = 0;
 		} else if (x === 'ribu' || x === 'juta' || x === 'miliar') {
 			total += (grup + kecil || 1) * PENGALI[x];
+			akhir = PENGALI[x];
 			grup = 0;
 			kecil = 0;
 		} else return null;
 	}
-	return ada ? Math.round(total + grup + kecil) : null;
+	// "sejuta dua ratus" = 1.200.000; "sejuta dua" rancu → biarkan ditanyakan
+	const sisa = grup + kecil;
+	if (akhir === 1e6 && sisa > 0) return sisa >= 100 && sisa % 50 === 0 ? total + sisa * 1000 : null;
+	return ada ? Math.round(total + sisa) : null;
 }
 
 const BULAN_POLA = '(januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember|jan|feb|mar|apr|jun|jul|agu|sep|okt|nov|des)';
@@ -245,7 +252,7 @@ function satukanBentuk(teks) {
 		.replace(/(\d)\s*(?:jeti|jutaan)\b/g, '$1jt')
 		// "Rp 24.000,00" → 24.000; "24,000" → 24.000 (tetapi "1,250 kg" tetap ukuran); "2 rts" → 200 ribu
 		.replace(/(\d{1,3}(?:\.\d{3})+),(?:00|-)(?!\d)/g, '$1')
-		.replace(/\b(\d{1,3}(?:,000)+|\d{1,3}(?:,\d{3}){2,}|(?<=rp\.?\s*)\d{1,3},\d{3})\b(?!\s*(?:kg|kilo|gr|gram|liter|l|ml|ton|meter|rb|ribu|k|jt|juta)\b)/g, (x) => x.replace(/,/g, '.'))
+		.replace(/(?<![\d.,])(\d{1,3}(?:,\d{3})+)\b(?![.,]\d|\s*(?:kg|kilo|gr|gram|liter|l|ml|ton|meter|rb|ribu|k|jt|juta)\b)/g, (x) => x.replace(/,/g, '.'))
 		.replace(/\b(\d)\s*(?:rts|ratus)\s*(?:rb|ribu)\b/g, (_x, a) => `${a}00rb`)
 		.replace(/\brebu\b/g, 'ribu')
 		.replace(/\b(?:tgl|tanggal)\.?\s*(?=\d)/g, 'tanggal ')
@@ -264,8 +271,23 @@ function satukanBentuk(teks) {
 		.replace(/\brata\s+rata\b/g, 'rata-rata')
 		// "laku 10 sate harga 3500an" → "@3500"
 		.replace(new RegExp(`\\bharga(?:nya)?\\s+(${UANG_K})\\s*-?an\\b`, 'g'), '@$1')
+		// "2.489jt" = 2,489 juta, bukan 2.489 juta
+		.replace(/(?<![\d.,])(\d{1,2})\.(\d{3})\s*(?:jt|juta)\b/g, '$1,$2jt')
+		// "1/2 juta", "1 juta setengah", "1 setengah juta", "1jt200"
+		.replace(/\b1\/2\s*(?:juta|jt)\b/g, '500rb')
+		.replace(/\b1\/2\s+(?=(?:ribu|rb)\b)/g, '0,5 ')
+		.replace(/\b(\d{1,3})\s*(?:juta|jt)\s+setengah\b/g, '$1,5jt')
+		.replace(/\b(\d{1,3})\s+setengah\s+(?:juta|jt)\b/g, '$1,5jt')
+		.replace(/\b(\d{1,3})(?:jt|\s*juta)(\d{3})\b(?!\s*(?:rb|ribu|k)\b|[.,]\d)/g, (_x, a, b) => `${Number(a) * 1000 + Number(b)}rb`)
+		.replace(/\b(\d{1,3})\s*(?:jt|juta)\s+(\d00|\d50)(?=\s*(?:$|,))/g, (_x, a, b) => `${Number(a) * 1000 + Number(b)}rb`)
+		// "jual es teh 3 kembalian 5rb": kembalian bukan nilai penjualannya
+		.replace(new RegExp(`^((?:catat\\s+)?(?:jual|laku|terjual)\\b(?!.*\\b(?:bayar|dibayar|uang)).*?)[\\s,]+kembali(?:an)?(?:nya)?\\s+(?:${UANG_K})\\s*$`), '$1')
 		// "12rb x 2" → "2 x 12rb"
 		.replace(new RegExp(`(${UANG_K})\\s*(?:x|×|kali)\\s*(\\d{1,3})\\b(?!\\s*(?:rb|ribu|k|jt|juta)\\b|[.,]\\d)`, 'g'), '$2 x $1')
+		// "parkir 2rb 3x" → "3 x 2rb"; "gaji 50rb per hari 6 hari" → "6 x 50rb"
+		.replace(new RegExp(`(${UANG_K})\\s+(\\d{1,2})\\s*(?:x|kali)\\b(?!\\s*\\d)`, 'g'), '$2 x $1')
+		.replace(new RegExp(`(${UANG_K})\\s*(?:\\/|(?:se)?tiap\\s+|per\\s*|se)(hari|minggu|bulan|orang)\\s*(?:x\\s*|kali\\s+|untuk\\s+|selama\\s+|,\\s*)?(\\d{1,3})\\s*\\2\\b(?!\\s+(?:lalu|terakhir))`, 'g'), '$3 x $1')
+		.replace(new RegExp(`\\b(\\d{1,3})\\s*(hari|minggu|bulan|orang)\\s*(?:x\\s*|@\\s*|,\\s*)?(${UANG_K})\\s*(?:\\/|per\\s*|se)\\2\\b`, 'g'), '$1 x $3')
 		// "2 kg sekilonya 12rb", "2kg per kg 12rb", "2kg a 12rb" → "2 kg @12rb"
 		.replace(new RegExp(`(\\b\\d+(?:[.,]\\d+)?\\s*(?:${UKURAN})\\b.*?)\\s(?:harga(?:nya)?\\s+)?(?:per\\s*(?:${UKURAN})|se(?:${UKURAN})|a)(?:nya)?\\s+(?:harga(?:nya)?\\s+)?(?=${UANG_K})`, 'g'), '$1 @')
 		// "tadi ada yang beli es teh 2" = penjualan

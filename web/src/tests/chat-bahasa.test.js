@@ -24,7 +24,7 @@ describe('arah uang', () => {
 		['bu siti bayar utang 50rb', 'Masuk'], ['utang pak budi 50rb lunas', 'Masuk'], ['terjual 15 kerupuk @2rb bayar qris', 'Masuk'],
 		['kejual 5 es teh', 'Masuk'], ['dapet 200rb dari jualan', 'Masuk'], ['bayar utang ke agen 200rb', 'Keluar'],
 		['saya bayar utang 100rb', 'Keluar'], ['parkir 5rb', 'Keluar'], ['token listrik 100rb', 'Keluar'],
-		['balikin uang pelanggan 20rb', 'Keluar'], ['refund 15rb', 'Keluar'], ['beli gula 50rb bayar qris', 'Keluar'], ['hai kak 88ribu untuk beli bawang 3 kg', 'Keluar'], ['kak Rp15.000 untuk beli tisu', 'Keluar'], ['kak sari beli kerupuk 10rb', 'Masuk']
+		['balikin uang pelanggan 20rb', 'Keluar'], ['refund 15rb', 'Keluar'], ['beli gula 50rb bayar qris', 'Keluar'], ['hai kak 88ribu untuk beli bawang 3 kg', 'Keluar'], ['kak Rp15.000 untuk beli tisu', 'Keluar'], ['kak sari beli kerupuk 10rb', 'Masuk'], ['kak kang haji umar bayar 64rb', 'Masuk']
 	])('%s → %s', (t, arah) => {
 		expect(perintahTransaksi(n(t))).toBe(true);
 		expect(arahDariTeks(n(t))).toBe(arah);

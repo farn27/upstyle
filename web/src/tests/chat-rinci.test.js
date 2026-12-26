@@ -73,4 +73,17 @@ describe.skipIf(!TEST_DB)('jawaban rinci', () => {
 		expect(r.intent, r.reply).toMatch(/^instan:/);
 		for (const x of isi) expect(r.reply).toContain(x);
 	});
+
+	it.each([
+		['jual 2 es teh uji sama 1 bubur uji total 25rb', [10000, 15000]],
+		['jual 2 es teh uji sama 1 bubur uji total 22rb', [22000]],
+		['jual 2 es teh uji dan 1 bubur uji dibayar 50rb', [10000, 15000]],
+		['jual 2 es teh uji, beli gula 20rb', [10000, 20000]],
+		['jual es teh uji 0', []],
+		['jual 1000 es teh uji', []],
+		['kemarin jual bubur uji 2 total 30rb, hari ini es teh uji 3', []]
+	])('kartu: %s', async (q, nominal) => {
+		const r = await tanya(q);
+		expect((r.transactionPreviews || []).map((/** @type {any} */ x) => Number(x.nominal)), r.reply).toEqual(nominal);
+	});
 });
