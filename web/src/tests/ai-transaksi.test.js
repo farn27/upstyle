@@ -70,11 +70,31 @@ describe('aturan metode bayar & nominal', () => {
 });
 
 describe('uraikanTransaksi', () => {
-	it('memakai keluaran model yang valid; akun kas mengikuti metode bayar', async () => {
-		const h = await uraikanTransaksi(dbPalsu(), 1, 'jual 2 es teh lemon bayar qris', {
-			panggilAI: jawab({ kategori: 'Masuk', product_id: 'p-lemon', qty: 2, coa_id: 10, nominal: 16000, catatan: 'jual es teh' })
-		});
-		expect(h).toMatchObject({ kategori: 'Masuk', product_id: 'p-lemon', qty: 2, coa_id: 10, kas_coa_id: 2, nominal: 16000, sumber: 'ai' });
+	it('arah, produk, dan nominal sudah jelas → model tidak dipanggil', async () => {
+		const panggilAI = vi.fn();
+		const izinAI = vi.fn(async () => true);
+		const jual = await uraikanTransaksi(dbPalsu(), 1, 'jual 2 es teh lemon bayar qris', { panggilAI, izinAI });
+		expect(jual).toMatchObject({ kategori: 'Masuk', product_id: 'p-lemon', qty: 2, coa_id: 10, kas_coa_id: 2, nominal: 16000, sumber: 'aturan', pasti: true });
+		const biaya = await uraikanTransaksi(dbPalsu(), 1, 'bayar listrik 120rb via transfer', { panggilAI, izinAI });
+		expect(biaya).toMatchObject({ kategori: 'Keluar', coa_id: 21, nominal: 120000, catatan: 'Bayar listrik', pasti: true });
+		expect(panggilAI).not.toHaveBeenCalled();
+		expect(izinAI).not.toHaveBeenCalled();
+	});
+
+	it('barang tidak dikenali → model hanya memilih nomor akun, sekali saja', async () => {
+		const panggilAI = vi.fn(jawab({ no: 3 }));
+		for (const t of ['beli kompor 400rb', 'beli kompor 450rb kemarin']) {
+			expect(await uraikanTransaksi(dbPalsu(), 901, t, { panggilAI: /** @type {any} */ (panggilAI) })).toMatchObject({ coa_id: 22, pasti: true });
+		}
+		expect(panggilAI).toHaveBeenCalledTimes(1);
+		expect(JSON.stringify(/** @type {any} */ (panggilAI.mock.calls[0])[0].messages).length).toBeLessThan(400);
+	});
+
+	it('kuota habis atau model mati → tetap terisi, ditandai belum pasti', async () => {
+		const panggilAI = vi.fn();
+		const h = await uraikanTransaksi(dbPalsu(), 902, 'beli etalase 400rb', { panggilAI, izinAI: async () => false });
+		expect(h).toMatchObject({ coa_id: 22, nominal: 400000, pasti: false });
+		expect(panggilAI).not.toHaveBeenCalled();
 	});
 
 	it('A-1: keluaran kosong / bukan JSON → tetap terisi dari aturan, tidak melempar galat', async () => {

@@ -190,7 +190,7 @@
           if (h.kas_coa_id) selectedKasCoa = h.kas_coa_id.toString();
           keteranganInput = (h.catatan || "").toUpperCase();
           if (!h.coa_id || !h.kas_coa_id || !(Number(h.nominal) > 0)) addNotif("Lengkapi akun / nominal yang belum terisi", "info");
-          addNotif(h.sumber === 'aturan' ? "AI sedang sibuk — formulir diisi otomatis, mohon dicek" : "AI Sinkron!", "success");
+          addNotif(h.pasti ? "Formulir terisi otomatis" : "Formulir diisi otomatis, mohon cek akunnya", "success");
         }
       } else {
         addNotif((result.type === 'success' && result.data?.error) || "Gagal memproses teks AI", "error");

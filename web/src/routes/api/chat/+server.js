@@ -38,6 +38,7 @@ import {
 import { kumpulkanData, produkDisebut } from '$lib/server/chatData';
 import { jawabInstan } from '$lib/server/chatInstan';
 import { analisisUnit } from '$lib/server/analitik';
+import { balasSapaan, butuhKeputusan, cariBantuan, jawabBanding, jawabBantuan, jawabHitungan, jawabModul, mintaNasihat, pilihTemuan } from '$lib/server/chatTanpaAI';
 import { kunciCache, ambilCache, simpanCache } from '$lib/server/aiCache';
 import { normalisasi, tebakMaksud, tidakDikenali, ambilPilihan } from '$lib/server/chatNormal';
 import { unitBisnis, chartOfAccounts, products } from '$lib/server/schema';
@@ -56,25 +57,21 @@ const balas = (data, init) => json(data, init);
 // ─── Prompt ─────────────────────────────────────────────────────────────────
 
 /**
- * Prompt sistem ringkas. Aturan inti dijaga pendek karena dikirim di setiap pertanyaan.
- * @param {{ waktu: string, unit: string, data: string, halaman: {label: string, path: string}[], memori: string, umum: boolean }} p
+ * Aturan tetap untuk model. Selalu di awal dan tidak pernah berubah, supaya potongan harga token yang sama
+ * (prompt caching penyedia) terpakai; bagian yang berubah (waktu, data) ditaruh di belakang.
+ */
+const ATURAN = `Kamu Bizgrow AI, penasihat usaha UMKM. Bahasa Indonesia santai-sopan, sapa "kak". Maksimal 120 kata.
+1. Kalimat pertama = jawaban/keputusanmu untuk pertanyaan TERAKHIR, lalu maksimal 3 poin alasan dengan angka, lalu 1 langkah konkret untuk usaha kecil.
+2. Semua angka sudah dihitung di DATA: kutip persis (Rp1.250.000), jangan dihitung ulang, jangan mengarang angka, nama, atau produk. Data tidak ada → katakan terus terang.
+3. Jangan menulis tautan; server yang menambahkan.
+4. Kamu tidak bisa mengubah data; mencatat lewat ketikan seperti "beli gula 50rb".
+5. Pesan sering salah ketik: ambil maksud paling mungkin. Kalau benar-benar ragu, ajukan 1 pertanyaan dan akhiri dengan baris "PILIHAN: opsi 1 | opsi 2".`;
+
+/**
+ * @param {{ waktu: string, unit: string, data: string, memori: string }} p
  */
 function promptSistem(p) {
-	const aturan = p.umum
-		? 'Kamu Bizgrow AI, asisten aplikasi Bizgrow untuk pemilik UMKM. Balas singkat, ramah, Bahasa Indonesia, sapa "kak". Jangan menyebut angka usaha apa pun karena data tidak disertakan; tawarkan bantuan (cek omzet, stok, mencatat transaksi lewat chat seperti "catat beli gula 50rb").'
-		: `Kamu Bizgrow AI, asisten bisnis untuk pemilik UMKM. Bahasa Indonesia santai-sopan, sapa "kak".
-ATURAN:
-1. Jawab pertanyaan TERAKHIR secara langsung di kalimat pertama, lalu maksimal 3 poin pendukung. Riwayat hanya untuk memahami maksud.
-2. Angka HANYA dari DATA di bawah, tulis persis (format Rp1.250.000). Jangan menjumlah ulang angka yang sudah tersedia. Persentase/selisih boleh dihitung dari angka DATA.
-3. Jika data yang dibutuhkan tidak ada di DATA, katakan terus terang dan arahkan ke halaman yang tepat. Jangan mengarang produk, nama, tanggal, atau angka.
-4. Bila relevan beri 1 saran tindakan yang konkret dan masuk akal untuk usaha kecil.
-5. Tautan hanya dari HALAMAN, format [Label](/path), maksimal 2, di akhir jawaban.
-6. Kamu tidak bisa mengubah data. Untuk mencatat transaksi, minta pengguna mengetik perintah seperti "catat beli gula 50rb".
-7. Pesan pengguna sering salah ketik, disingkat, atau tanpa tanda baca — tafsirkan maksud yang paling mungkin. Bila tetap ragu (mis. periode atau unit tidak jelas), jangan menebak: ajukan 1 pertanyaan singkat, lalu tulis baris terakhir persis "PILIHAN: opsi 1 | opsi 2 | opsi 3" (2–4 opsi berupa kalimat lengkap yang bisa langsung dikirim).
-Widget opsional (maks 3): :::metric{label:"Omzet",value:"Rp1.250.000",trend:"+8%",color:"green"}::: :::alert{type:"warning",title:"Judul",msg:"Isi"}:::`;
-	const hal = p.halaman.length ? `\nHALAMAN: ${p.halaman.map((h) => `${h.label}=${h.path}`).join('; ')}` : '';
-	const data = p.umum ? '' : `\nDATA:\n${p.data || '(tidak ada data relevan untuk pertanyaan ini)'}`;
-	return `${aturan}\n\nWAKTU: ${p.waktu} WIB\nUNIT: ${p.unit}${p.memori}${data}${hal}`;
+	return `${ATURAN}\n\nUNIT: ${p.unit}${p.memori}\nWAKTU: ${p.waktu} WIB\nDATA:\n${p.data || '(tidak ada data relevan untuk pertanyaan ini)'}`;
 }
 
 /** Memori pengguna sebagai baris ringkas. */
@@ -156,11 +153,12 @@ function caraBayarUjung(pesan, tanggal) {
  * @param {number} unitId
  * @param {string} pesan
  * @param {string} tanggal  YYYY-MM-DD
+ * @param {() => Promise<boolean>} izin  cek kuota, dipanggil hanya bila model benar-benar dibutuhkan
  * @returns {Promise<any[]>}
  */
-async function pratinjauTransaksi(unitId, pesan, tanggal) {
+async function pratinjauTransaksi(unitId, pesan, tanggal, izin) {
 	const bayar = caraBayarUjung(pesan, tanggal);
-	const kartu = await uraiKartu(unitId, bayar?.inti ?? pesan, tanggal);
+	const kartu = await uraiKartu(unitId, bayar?.inti ?? pesan, tanggal, izin);
 	if (!bayar || !kartu.length) return kartu;
 	const akhir = kartu[kartu.length - 1];
 	const kas = pilihAkunKas(/** @type {any} */ (await daftarAkun(unitId)), bayar.metode);
@@ -176,9 +174,10 @@ async function pratinjauTransaksi(unitId, pesan, tanggal) {
  * @param {number} unitId
  * @param {string} pesan
  * @param {string} tanggal  YYYY-MM-DD
+ * @param {() => Promise<boolean>} izin  cek kuota, dipanggil hanya bila model benar-benar dibutuhkan
  * @returns {Promise<any[]>}
  */
-async function uraiKartu(unitId, pesan, tanggal) {
+async function uraiKartu(unitId, pesan, tanggal, izin) {
 	// Ungkapan tanggal dibuang dulu: "11 november 2026" bukan nominal atau jumlah barang
 	// "jual 8 es teh plus ongkir 10rb": ongkir ditagih ke pembeli atau dibayar sendiri? Jangan ditebak.
 	if (/\b(jual|laku|terjual)\b/i.test(pesan) && /\b(ongkir|ongkos\s+kirim)\b/i.test(pesan) && jumlahNominal(hapusTanggal(pesan)) === 1) return [];
@@ -199,7 +198,7 @@ async function uraiKartu(unitId, pesan, tanggal) {
 	if (kejadian && !satuPenjualan) {
 		const kartu = [];
 		for (const x of kejadian) {
-			const satu = await uraiKartu(unitId, x.teks, x.tanggal);
+			const satu = await uraiKartu(unitId, x.teks, x.tanggal, izin);
 			// Satu bagian saja tidak jelas → jangan menampilkan kartu yang tidak lengkap
 			if (!satu.length) return [];
 			kartu.push(...satu);
@@ -238,7 +237,7 @@ async function uraiKartu(unitId, pesan, tanggal) {
 		}
 	}
 	if (jumlahNominal(bersih) <= 1) {
-		const u = await uraikanTransaksi(db, unitId, bersih, { panggilAI: panggilDanCatat('transaksi') });
+		const u = await uraikanTransaksi(db, unitId, bersih, { panggilAI: panggilDanCatat('transaksi'), izinAI: izin });
 		if (!(u.nominal > 0)) return [];
 		// "3 es teh extra gula 1rb": total jauh di bawah harga daftar → ada kata yang belum dipahami, tanyakan
 		const resmi = u.kategori === 'Masuk' && u.product_id && u.qty >= 2 ? Number(daftarProduk.find((p) => String(p.id) === String(u.product_id))?.hargaJual || 0) : 0;
@@ -256,7 +255,8 @@ async function uraiKartu(unitId, pesan, tanggal) {
 			kas_coa_id: u.kas_coa_id,
 			product_id: rinci ? null : u.product_id,
 			qty: rinci ? 1 : u.qty,
-			ragu: u.sumber !== 'ai' && !arahDariTeks(bersih)
+			ragu: u.sumber !== 'ai' && !arahDariTeks(bersih),
+			pasti: u.pasti
 		}];
 	}
 
@@ -267,15 +267,15 @@ async function uraiKartu(unitId, pesan, tanggal) {
 	if (bagian) {
 		const kartu = [];
 		for (const b of bagian) {
-			const u = await uraikanTransaksi(db, unitId, b.teks, { tanpaAI: true, arah: b.arah });
-			kartu.push({ kategori: u.kategori, nominal: u.nominal, keterangan: u.catatan, tanggal, metode: LABEL_METODE[/** @type {keyof typeof LABEL_METODE} */ (metodeDariTeks(b.teks) || metodeDariTeks(bersih) || 'TUNAI')] || 'Tunai', coa_id: u.coa_id, kas_coa_id: pilihAkunKas(/** @type {any} */ (coa), metodeDariTeks(b.teks) || metodeDariTeks(bersih)), product_id: u.product_id, qty: u.qty });
+			const u = await uraikanTransaksi(db, unitId, b.teks, { arah: b.arah, panggilAI: panggilDanCatat('transaksi'), izinAI: izin });
+			kartu.push({ kategori: u.kategori, nominal: u.nominal, keterangan: u.catatan, tanggal, metode: LABEL_METODE[/** @type {keyof typeof LABEL_METODE} */ (metodeDariTeks(b.teks) || metodeDariTeks(bersih) || 'TUNAI')] || 'Tunai', coa_id: u.coa_id, kas_coa_id: pilihAkunKas(/** @type {any} */ (coa), metodeDariTeks(b.teks) || metodeDariTeks(bersih)), product_id: u.product_id, qty: u.qty, pasti: u.pasti });
 		}
 		if (kartu.every((x) => x.nominal > 0)) return kartu;
 	}
 
 	/** @type {any[]} */
 	let daftar = [];
-	try {
+	if (await izin()) try {
 		const res = await panggilDanCatat('transaksi-multi')({
 			model: 'openai/gpt-oss-20b',
 			messages: [
@@ -502,8 +502,6 @@ export async function POST({ request, cookies }) {
 			if (!unitId) {
 				return balas({ reply: 'Transaksi ini mau dicatat ke unit bisnis yang mana kak? Pilih unitnya dulu di atas kolom chat, lalu kirim ulang perintahnya ya.', suggestions: [], needsUnit: true });
 			}
-			const tolak = await cekKuota();
-			if (tolak) return tolak;
 			const disebut = tanggalDariTeks(pesanN);
 			const samar = waktuSamar(pesanN);
 			if (samar || (disebut && disebut > kal.hariIni)) {
@@ -524,10 +522,11 @@ export async function POST({ request, cookies }) {
 					intent: 'klarifikasi:arah'
 				});
 			if (arahMeragukan(inti) && jumlahNominal(inti) <= 1 && !pecahKejadian(pesanN, tanggal)) return tanyaArah();
-			const pratinjau = await pratinjauTransaksi(unitId, pesanN, tanggal);
+			const pratinjau = await pratinjauTransaksi(unitId, pesanN, tanggal, async () => (await cekKuotaAI(userId)).allowed);
 			// Model tidak tersedia dan kalimatnya tidak menyebut arah → tanyakan, jangan ditebak
 			if (pratinjau.length === 1 && pratinjau[0].ragu) return tanyaArah();
-			const previews = pratinjau.map(({ ragu: _ragu, ...x }) => x);
+			const previews = pratinjau.map(({ ragu: _ragu, pasti: _pasti, ...x }) => x);
+			const cekAkun = pratinjau.some((x) => x.pasti === false) ? ' **Akun biayanya belum pasti, tolong dicek.**' : '';
 			if (!previews.length && (jumlahNominal(inti) > 1 || HARGA_RANCU.test(inti))) {
 				return balas({
 					reply: `Ada beberapa angka uang di kalimat ini dan saya belum yakin mana transaksinya, jadi **belum ada yang saya catat**.\n\nPisahkan dengan koma, misalnya *"beli gula 50rb, bayar parkir 5rb"*, atau tulis satu per satu.${dibaca}`,
@@ -559,8 +558,8 @@ export async function POST({ request, cookies }) {
 			return balas({
 				reply:
 					previews.length > 1
-						? `✅ **${previews.length} transaksi** terdeteksi kak. Periksa akun dan tanggal di setiap kartu, lalu simpan ya 👇${dibaca}`
-						: `${satu.kategori === 'Masuk' ? '💰 **Pemasukan' : '💸 **Pengeluaran'} Rp${Number(satu.nominal).toLocaleString('id-ID')}** terdeteksi kak${satu.tanggal !== kal.hariIni ? ` (tanggal ${satu.tanggal.slice(8, 10)}/${satu.tanggal.slice(5, 7)}/${satu.tanggal.slice(0, 4)})` : ''}. Akun sudah saya pilihkan sesuai metode bayar — periksa lalu simpan ya 👇${dibaca}`,
+						? `✅ **${previews.length} transaksi** terdeteksi kak. Periksa akun dan tanggal di setiap kartu, lalu simpan ya.${cekAkun} 👇${dibaca}`
+						: `${satu.kategori === 'Masuk' ? '💰 **Pemasukan' : '💸 **Pengeluaran'} Rp${Number(satu.nominal).toLocaleString('id-ID')}** terdeteksi kak${satu.tanggal !== kal.hariIni ? ` (tanggal ${satu.tanggal.slice(8, 10)}/${satu.tanggal.slice(5, 7)}/${satu.tanggal.slice(0, 4)})` : ''}. Akun sudah saya pilihkan sesuai metode bayar — periksa lalu simpan ya.${cekAkun} 👇${dibaca}`,
 				transactionPreviews: previews,
 				suggestions: ['Input transaksi lain', 'Lihat riwayat transaksi'],
 				intent: 'transaksi'
@@ -602,6 +601,8 @@ export async function POST({ request, cookies }) {
 		// ── 5. Pertanyaan → kumpulkan data yang relevan saja ──
 		const basaBasi = !lanjutan && (sapaan(pesan) || sapaan(pesanN));
 		let topik = basaBasi ? [] : deteksiTopik(pesanN);
+		// "gimana cara naikin omzet" = minta nasihat usaha, bukan cara memakai aplikasi
+		if (topik.includes('bantuan') && mintaNasihat(pesanN)) topik = [...new Set([...deteksiTopik(pesanN.replace(/\bcara(nya)?\b/g, ' ')).filter((x) => x !== 'bantuan'), 'keuangan', 'produk'])].slice(0, 3);
 		let periode = periodeDariTeks(pesanN);
 		let susulan = false;
 		if (!basaBasi && (!topik.length || !periode.length)) {
@@ -647,19 +648,24 @@ export async function POST({ request, cookies }) {
 
 		// Nama produk yang disebut ("sisa es teh berapa", "omzet es teh kemarin") → sertakan data produk
 		let sebutProduk = false;
+		/** @type {string[]} */
+		let namaDisebut = [];
 		if (!basaBasi && topik[0] !== 'bantuan') {
 			const nama = await db
 				.select({ nama: products.nama })
 				.from(products)
 				.where(and(unit ? eq(products.unitId, unit.id) : inArray(products.unitId, semuaUnit.map((u) => u.id)), isNull(products.deletedAt)))
 				.limit(300);
-			sebutProduk = produkDisebut(pesanN, nama, 1).length > 0;
+			namaDisebut = produkDisebut(pesanN, nama, 5).map((p) => String(p.nama));
+			sebutProduk = namaDisebut.length > 0;
 			if (sebutProduk && !topik.includes('produk')) topik = ['produk', ...topik].slice(0, 3);
 		}
 		const hanyaBantuan = topik.length === 1 && topik[0] === 'bantuan';
 
 		// Pesan tidak dikenali sama sekali (mis. "asdf qwer") → tanya balik dengan pilihan, tanpa memanggil model
 		if (!basaBasi && !susulan && !topik.length && !sebutProduk && !periode.length && tidakDikenali(pesanN)) {
+			const bantuan = jawabBantuan(pesanN);
+			if (bantuan) return balas({ ...bantuan, reply: bantuan.reply + dibaca });
 			const pilihan = tebakMaksud(pesanN);
 			return balas({
 				reply: `Maaf kak, saya belum yakin maksud *"${pesan.slice(0, 60)}"* 🙏\n\nMungkin salah satu ini?\n${pilihan.map((p, i) => `${i + 1}. ${p}`).join('\n')}\n\nKetuk pilihannya, atau ketik ulang dengan kata lain ya.`,
@@ -667,19 +673,24 @@ export async function POST({ request, cookies }) {
 				intent: 'klarifikasi:maksud'
 			});
 		}
-		const umum = basaBasi;
+		// Sapaan → balasan siap pakai, 0 token
+		if (basaBasi) return balas(balasSapaan(pesanRapi, { jam: kal.jam, unit: unit?.nama_unit ?? null }));
 
 		// ── 6. Jawaban instan dari basis data (0 token) untuk pertanyaan fakta sederhana ──
-		if (!umum && !susulan) {
+		if (!susulan) {
 			const instan = await jawabInstan({ pesan: pesanN, unit, unitIds: semuaUnit.map((u) => u.id), topik, periode });
 			if (instan) {
 				log.ai.info({ jenis: instan.intent, prompt: 0, completion: 0, total: 0 }, '[Chat] Jawaban instan tanpa model');
 				return balas({ reply: saringTautan(instan.reply, unit?.slug ?? null) + dibaca, suggestions: instan.suggestions, chartData: instan.chartData ?? null, transactionPreviews: null, intent: instan.intent });
 			}
+			// Cara memakai aplikasi → Pusat Bantuan; hitungan dan data modul → langsung dari basis data
+			const caraPakai = hanyaBantuan || (!periode.length && /^(?:kenapa|mengapa|bagaimana|gimana|cara|apa\s+(?:itu|bedanya|arti)|apakah|di\s*mana)\b/.test(pesanN));
+			const siap = (caraPakai && !mintaNasihat(pesanN) && jawabBantuan(pesanN, hanyaBantuan)) || (!hanyaBantuan && ((await jawabBanding({ pesan: pesanN, unit, periode })) || (await jawabHitungan({ pesan: pesanN, unit, unitIds: semuaUnit.map((u) => u.id), userId, topik, periode })) || (await jawabModul({ pesan: pesanN, unit, unitIds: semuaUnit.map((u) => u.id), userId, topik, periode }))));
+			if (siap) return balas({ reply: saringTautan(siap.reply, unit?.slug ?? null) + dibaca, suggestions: siap.suggestions, transactionPreviews: null, intent: siap.intent });
 		}
 
 		const [{ data, saran, grafik: grafikData }, memori] = await Promise.all([
-			umum || hanyaBantuan
+			hanyaBantuan
 				? Promise.resolve({ data: '', saran: [], grafik: null })
 				: kumpulkanData({ unit, unitIds: semuaUnit.map((u) => u.id), userId, pesan: susulan && !sebutProduk ? `${normalisasi(riwayat.filter((h) => h.role === 'user').slice(-1)[0]?.content || '').teks} ${pesanN}` : pesanN, topik, periode }),
 			getAiMemories(unitId, userId)
@@ -688,34 +699,32 @@ export async function POST({ request, cookies }) {
 		// Pertanyaan "kenapa / saran / strategi": sertakan temuan mesin analisis statistik (sudah dihitung,
 		// cache per sidik data) supaya jawaban AI berdasar penyebab nyata — tambahan token kecil (±150)
 		let temuan = '';
-		if (unit && !umum && !hanyaBantuan && /\b(kenapa|mengapa|knp|penyebab|saran|sarankan|strategi|tips|rekomendasi|evaluasi|analisis|analisa|tingkatkan|naikkan|meningkatkan|perbaiki|harus\s+apa|lakukan\s+apa|prioritas)\b/i.test(susulan ? `${riwayat.filter((h) => h.role === 'user').slice(-1)[0]?.content || ''} ${pesanN}` : pesanN)) {
+		if (unit && !hanyaBantuan && butuhKeputusan(susulan ? `${riwayat.filter((h) => h.role === 'user').slice(-1)[0]?.content || ''} ${pesanN}` : pesanN)) {
 			try {
 				const a = await analisisUnit(unit);
-				temuan = `\nTEMUAN ANALISIS STATISTIK (sudah dihitung; boleh dikutip):\n- ${a.ringkasan}\n${a.wawasan.slice(0, 6).map((/** @type {any} */ w) => `- ${w.judul}: ${w.isi}${w.aksi ? ` Saran: ${w.aksi}` : ''}`).join('\n')}`;
+				temuan = pilihTemuan(/** @type {any[]} */ (a.wawasan), pesanN, namaDisebut).map((w) => `\n- ${w.judul}: ${w.isi}${w.aksi ? ` Saran: ${w.aksi}` : ''}`).join('');
+				if (temuan) temuan = `\nTEMUAN ANALISIS (sudah dihitung):${temuan}`;
 			} catch {
 				/* pelengkap */
 			}
 		}
 
-		const panduan = hanyaBantuan
-			? '\nPANDUAN: Catat transaksi → halaman Catat Transaksi (tombol "Tambah Transaksi" di Dasbor) atau ketik di chat, mis. "catat beli gula 50rb". Jualan → halaman Kasir. Tambah produk → halaman Tambah Produk. Karyawan → halaman SDM. Tambah unit usaha → menu Operasional, tombol "Unit Baru". Laporan laba rugi → Laporan Keuangan.'
-			: '';
+		// Panduan yang mirip dari Pusat Bantuan, supaya model tidak mengarang nama menu
+		const panduan = hanyaBantuan ? `\nPANDUAN:\n${cariBantuan(pesanN, 3).map((f) => `- ${f.q} ${f.a.replace(/\s*\n+\s*/g, ' ').slice(0, 320)}`).join('\n') || '- Tidak ada panduan yang cocok; arahkan ke halaman Pusat Bantuan (/help).'}` : '';
 		const sistem = promptSistem({
 			waktu: `${namaHari(kal.hariKe)}, ${kal.hariIni} ${kal.jam}`,
 			unit: unit ? `${unit.nama_unit}${unit.kategori ? ` (${unit.kategori})` : ''}` : `belum dipilih — data gabungan ${semuaUnit.length} unit: ${semuaUnit.map((u) => u.nama_unit).join(', ')}`,
 			// satu sumber proyeksi: bila temuan mesin disertakan, buang proyeksi linier sederhana
 			data: (temuan ? data.replace(/\n- Proyeksi akhir bulan \(laju[^\n]*/, '') : data) + temuan + panduan,
-			halaman: umum ? [] : halamanRelevan(unit?.slug ?? null, topik),
-			memori: teksMemori(memori),
-			umum
+			memori: teksMemori(memori)
 		});
 
 		const permintaan = {
-			// Sapaan & panduan cukup model kecil (batas token per menit dihitung per model → beban terbagi)
-			model: umum || hanyaBantuan ? 'llama-3.1-8b-instant' : 'llama-3.3-70b-versatile',
-			messages: [{ role: 'system', content: sistem }, ...(umum ? riwayat.slice(-2) : riwayat), { role: 'user', content: kataDikoreksi.length || lanjutan ? `${pesan}\n(kemungkinan maksud: ${pesanN})` : pesan }],
+			// Panduan cukup model kecil (batas token per menit dihitung per model → beban terbagi)
+			model: hanyaBantuan ? 'llama-3.1-8b-instant' : 'llama-3.3-70b-versatile',
+			messages: [{ role: 'system', content: sistem }, ...riwayat.slice(susulan ? -4 : -2), { role: 'user', content: kataDikoreksi.length || lanjutan ? `${pesan}\n(kemungkinan maksud: ${pesanN})` : pesan }],
 			temperature: 0.3,
-			max_tokens: umum ? 200 : 600
+			max_tokens: 450
 		};
 		// Pertanyaan yang sama dengan data yang sama (prompt identik) → pakai jawaban sebelumnya, tanpa token.
 		// Waktu dalam prompt dibulatkan ke jam supaya kunci tidak berubah tiap menit.
@@ -726,9 +735,9 @@ export async function POST({ request, cookies }) {
 		} else {
 			const tolak = await cekKuota();
 			if (tolak) return tolak;
-			const res = await panggilDanCatat(umum ? 'sapaan' : hanyaBantuan ? 'bantuan' : 'analitis')(permintaan);
+			const res = await panggilDanCatat(hanyaBantuan ? 'bantuan' : 'analitis')(permintaan);
 			isiJawaban = String(res?.choices?.[0]?.message?.content || '').trim();
-			if (isiJawaban) await simpanCache(kunci, isiJawaban, 600);
+			if (isiJawaban) await simpanCache(kunci, isiJawaban, 3600);
 		}
 
 		let reply = isiJawaban || 'Maaf kak, AI sedang sibuk. Coba lagi sebentar ya! 😊';
@@ -750,6 +759,8 @@ export async function POST({ request, cookies }) {
 		// Model ragu → baris "PILIHAN: a | b" menjadi tombol pilihan
 		const { teks: tanpaPilihan, pilihan } = ambilPilihan(reply);
 		reply = saringTautan(tanpaPilihan, unit?.slug ?? null);
+		// Tautan halaman ditambahkan server: selalu benar dan tidak memakan token
+		if (isiJawaban && unit && !pilihan.length && !/\]\(\//.test(reply)) reply += `\n\n${hanyaBantuan ? '[Pusat Bantuan](/help)' : halamanRelevan(unit.slug, topik).slice(0, 2).map((h) => `[${h.label}](${h.path})`).join(' · ')}`;
 
 		return balas({
 			reply,
@@ -757,7 +768,7 @@ export async function POST({ request, cookies }) {
 			// Grafik dibuat server dari data (tren, rincian) bila model tidak membuatnya — tanpa token
 			chartData: chartData || grafikData || null,
 			transactionPreviews: null,
-			intent: umum ? 'sapaan' : topik.join(',') || 'umum'
+			intent: topik.join(',') || 'umum'
 		});
 	} catch (err) {
 		log.ai.error({ err }, '[Chat API]');

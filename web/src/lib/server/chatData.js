@@ -39,7 +39,7 @@ import {
 	accountingContacts
 } from '$lib/server/schema';
 import { hitungSaldoKas } from '$lib/financeDashboard';
-import { kalender } from '$lib/server/chatKonteks';
+import { geserHari, kalender, periodeSebelumnya } from '$lib/server/chatKonteks';
 import { log } from '$lib/server/logger';
 
 /** Rp1.250.000 */
@@ -79,6 +79,19 @@ export function produkDisebut(teks, daftar, maks = 5) {
 	const jumlah = new Map();
 	for (const d of daftar) for (const k of new Set(kata(d))) jumlah.set(k, (jumlah.get(k) || 0) + 1);
 	return daftar.filter((d) => kata(d).some((k) => k.length >= 5 && !KATA_LEMAH.has(k) && jumlah.get(k) === 1 && t.includes(` ${k} `))).slice(0, maks);
+}
+
+/**
+ * "bubur ayam biasa atau spesial" → Bubur Ayam Spesial: berawalan sama dengan yang disebut, akhirannya ada di kalimat.
+ * @template {{ nama: string | null }} T
+ * @param {string} teks @param {T} utama @param {T[]} daftar
+ * @returns {T[]}
+ */
+export function pasanganProduk(teks, utama, daftar) {
+	const kata = (/** @type {T} */ d) => String(d.nama || '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+	const awal = kata(utama).slice(0, -1).join(' ');
+	const sisa = ` ${teks.toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(kata(utama).join(' '), ' ')} `;
+	return awal ? daftar.filter((d) => d !== utama && kata(d).slice(0, -1).join(' ') === awal && sisa.includes(` ${kata(d).at(-1)} `)).slice(0, 4) : [];
 }
 
 const MASUK = sql`${transaksi.kategoriTrx} = 'MASUK'`;
@@ -142,6 +155,9 @@ export async function kumpulkanData(k) {
 			})
 		);
 	}
+
+	// ── Belanja yang disebut ("dampaknya kalau harga gula naik") ──
+	tugas.push(belanjaTerkait(kondisiTrx, t, kal).then((b) => blok.push(b)));
 
 	// ── Tren bulanan ──
 	if (ada('tren') || /\bbulan\s+(ke\s+)?bulan\b/.test(t)) {
@@ -250,10 +266,17 @@ async function ringkasanKeuangan(kondisi, kal, periode) {
 	for (const p of periode) {
 		if (!jendela.some((j) => j.mulai === p.mulai && j.akhir === p.akhir)) jendela.push({ label: p.label.charAt(0).toUpperCase() + p.label.slice(1), mulai: p.mulai, akhir: p.akhir });
 	}
-	const angka = await angkaJendela(kondisi, jendela);
+	// Bulan berjalan belum penuh: bandingkan dengan tanggal yang sama bulan lalu, dihitung di sini supaya model tidak keliru
+	const kini = kal.d > 1 ? { label: '', mulai: kal.awalBulan, akhir: kal.hariIni } : null;
+	const dulu = kini && periodeSebelumnya(kini, kal);
+	const semua = await angkaJendela(kondisi, [...jendela, ...(kini && dulu ? [kini, { label: '', mulai: dulu.mulai, akhir: dulu.akhir }] : [])]);
+	const angka = semua.slice(0, jendela.length);
+	const [a, b] = semua.slice(jendela.length);
+	const beda = (/** @type {number} */ x, /** @type {number} */ y) => (y > 0 ? `${x >= y ? 'naik' : 'turun'} ${Math.abs(Math.round(((x - y) / y) * 100))}%` : 'belum ada pembanding').replace(/^(naik|turun) 0%$/, 'hampir sama');
 	const baris = angka.map((j) => `- ${j.label}: masuk ${rp(j.masuk)} | keluar ${rp(j.keluar)} | selisih ${rp(j.masuk - j.keluar)} | ${j.n} trx`);
 	const pr = proyeksiBulan(angka[2], kal);
 	if (kal.d < pr.totalHari && angka[2].n > 0) baris.push(`- Proyeksi akhir bulan (laju ${pr.hariBerjalan}/${pr.totalHari} hari): masuk ±${rp(pr.masuk)} | keluar ±${rp(pr.keluar)}`);
+	if (a && b && b.n > 0) baris.push(`- PERBANDINGAN SETARA tanggal 1–${kal.d - 1} bulan ini vs tanggal yang sama bulan lalu: masuk ${rp(a.masuk)} vs ${rp(b.masuk)} (${beda(a.masuk, b.masuk)}), keluar ${rp(a.keluar)} vs ${rp(b.keluar)} (${beda(a.keluar, b.keluar)})`);
 	return `RINGKASAN KEUANGAN (dari basis data; masuk = pemasukan/omzet, keluar = pengeluaran):\n${baris.join('\n')}`;
 }
 
@@ -400,7 +423,7 @@ async function transaksiTerakhir(/** @type {any} */ kondisi) {
  */
 async function dataProduk(kondisiTrx, kondisiProduk, t, periode, kal) {
 	const daftar = await db
-		.select({ id: products.id, nama: products.nama, stok: products.stok, minStok: products.minStok, harga: products.hargaJual })
+		.select({ id: products.id, nama: products.nama, stok: products.stok, minStok: products.minStok, harga: products.hargaJual, beli: products.hargaBeli })
 		.from(products)
 		.where(and(kondisiProduk, isNull(products.deletedAt)))
 		.orderBy(asc(products.nama))
@@ -421,14 +444,17 @@ async function dataProduk(kondisiTrx, kondisiProduk, t, periode, kal) {
 	const namaDari = (/** @type {unknown} */ id) => daftar.find((d) => String(d.id) === String(id))?.nama || 'Produk terhapus';
 
 	// Produk yang disebut di pesan ("mie goreng spesial laku berapa?")
-	const disebut = produkDisebut(t, daftar);
+	const utuh = produkDisebut(t, daftar);
+	// "bubur ayam biasa atau spesial": nama lengkapnya cuma satu, pembandingnya disebut dengan satu kata khas
+	const saudara = utuh.length === 1 && /\b(atau|dan|sama|vs|banding\w*)\b/.test(t) ? pasanganProduk(t, utuh[0], daftar) : [];
+	const disebut = [...utuh, ...saudara];
 	if (disebut.length) {
 		const jual = await terjual(disebut.map((d) => String(d.id)), 5);
 		out.push(
 			`PRODUK DISEBUT (terjual ${p.label}):\n${disebut
 				.map((d) => {
 					const j = jual.find((x) => String(x.id) === String(d.id));
-					return `- ${d.nama}: terjual ${Number(j?.qty || 0)} (${rp(j?.total)}), stok ${d.stok}, harga ${rp(d.harga)}`;
+					return `- ${d.nama}: terjual ${Number(j?.qty || 0)} (${rp(j?.total)}), stok ${d.stok}, harga jual ${rp(d.harga)}${Number(d.beli) > 0 ? `, modal ${rp(d.beli)}, untung ${rp(Number(d.harga) - Number(d.beli))} per barang (margin ${Number(d.harga) > 0 ? Math.round(((Number(d.harga) - Number(d.beli)) / Number(d.harga)) * 100) : 0}%)` : ', modal belum diisi'}`;
 				})
 				.join('\n')}`
 		);
@@ -446,7 +472,7 @@ async function dataProduk(kondisiTrx, kondisiProduk, t, periode, kal) {
 	}
 
 	const menipis = daftar.filter((d) => Number(d.stok) <= Number(d.minStok || 0)).sort((a, b) => Number(a.stok) - Number(b.stok));
-	if (/\b(stok|stock|habis|menipis|sisa|persediaan|restock|kurang|kapan)\b/.test(t) || menipis.length) {
+	if (/\b(stok|stock|habis|menipis|sisa|persediaan|restock|kurang|kapan)\b/.test(t) || (menipis.length && !disebut.length)) {
 		out.push(menipis.length ? `STOK MENIPIS (stok ≤ minimum): ${menipis.slice(0, 10).map((d) => `${d.nama} ${d.stok}/${d.minStok}`).join(', ')}` : 'STOK MENIPIS: tidak ada');
 		const prediksi = await prediksiHabis(kondisiTrx, daftar, kal);
 		const segera = prediksi.filter((x) => x.hari !== null && x.hari <= 7);
@@ -487,6 +513,31 @@ export async function prediksiHabis(kondisiTrx, daftar, kal) {
 		.sort((a, b) => (a.hari ?? 9999) - (b.hari ?? 9999));
 }
 
+/**
+ * Pengeluaran 30 hari terakhir yang barangnya disebut di pertanyaan.
+ * @param {any} kondisi @param {string} t @param {ReturnType<typeof kalender>} kal
+ */
+async function belanjaTerkait(kondisi, t, kal) {
+	const kata = new Set(t.split(/[^a-z]+/).filter((k) => k.length >= 3 && !/^(beli|bayar|belanja|untuk|yang|dari|bulan|hari|harga|biaya|uang|toko|dan|ayam)$/.test(k)));
+	if (!kata.size) return '';
+	const rows = await db
+		.select({ ket: transaksi.keterangan, total: sql`SUM(${transaksi.nominal})`, n: sql`COUNT(*)` })
+		.from(transaksi)
+		.where(and(kondisi, KELUAR, gte(transaksi.tanggal, geserHari(kal.hariIni, -29) + ' 00:00:00')))
+		.groupBy(transaksi.keterangan)
+		.orderBy(desc(sql`SUM(${transaksi.nominal})`))
+		.limit(60);
+	const cocok = rows.filter((r) => String(r.ket || '').toLowerCase().split(/[^a-z]+/).some((k) => kata.has(k))).slice(0, 4);
+	return cocok.length ? `BELANJA TERKAIT 30 hari terakhir: ${cocok.map((r) => `${r.ket} ${rp(r.total)} (${Number(r.n)}x)`).join('; ')}` : '';
+}
+
+/** Data satu modul sebagai teks ringkas. @param {string} topik @param {Lingkup} l */
+export async function dataModul(topik, l) {
+	const fn = MODUL[topik];
+	if (!fn || !(l.unitId || ['karyawan', 'kpi', 'penggajian'].includes(topik))) return null;
+	return fn(l);
+}
+
 // ─── Kasir ──────────────────────────────────────────────────────────────────
 
 async function dataKasir(/** @type {number} */ unitId, /** @type {ReturnType<typeof kalender>} */ kal) {
@@ -512,7 +563,7 @@ async function dataKasir(/** @type {number} */ unitId, /** @type {ReturnType<typ
 /** @typedef {(l: Lingkup) => Promise<{ teks: string, saran: string[] }>} Pemuat */
 
 /** Karyawan milik unit aktif (atau semua unit pemilik). Dulu memakai employees.userId → bisa kosong / campur unit. */
-const kondisiKaryawan = (/** @type {Lingkup} */ l) => (l.unitId ? eq(employees.companyId, l.unitId) : inArray(employees.companyId, l.unitIds.length ? l.unitIds : [-1]));
+export const kondisiKaryawan = (/** @type {Lingkup} */ l) => (l.unitId ? eq(employees.companyId, l.unitId) : inArray(employees.companyId, l.unitIds.length ? l.unitIds : [-1]));
 
 /**
  * Piutang yang belum lunas beserta nama pelanggan dan SISA tagihan (nominal dikurangi yang sudah dibayar).

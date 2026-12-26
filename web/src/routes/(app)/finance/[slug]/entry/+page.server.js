@@ -115,9 +115,6 @@ export const actions = {
 	prosesAI: async ({ request, params, cookies }) => {
 		const userId = await getCurrentUserId(cookies);
 		if (!userId) return { success: false, error: 'Silakan login ulang' };
-		const kuota = await cekKuotaAI(userId);
-		if (!kuota.allowed) return { success: false, error: kuota.pesan };
-
 		const { slug } = params;
 		const formData = await request.formData();
 		const teksInput = formData.get('teksInput') || '';
@@ -128,7 +125,7 @@ export const actions = {
 			});
 			if (!unit) return { success: false, error: 'Unit tidak ditemukan' };
 
-			const hasil = await uraikanTransaksi(db, unit.id, String(teksInput));
+			const hasil = await uraikanTransaksi(db, unit.id, String(teksInput), { izinAI: async () => (await cekKuotaAI(userId)).allowed });
 			return { success: true, hasil };
 		} catch (err) {
 			log.ai.error({ err: err instanceof Error ? err.message : String(err) }, '[Entry] prosesAI');

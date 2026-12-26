@@ -16,6 +16,8 @@ import { products, chartOfAccounts } from '$lib/server/schema';
 import { groqChatCompletion, bacaJsonAI } from '$lib/server/groq';
 import { log } from '$lib/server/logger';
 import { arahDariTeks } from '$lib/server/chatKonteks';
+import { akunPengeluaran, kunciBarang, rapikanCatatan } from '$lib/server/akunBiaya';
+import { ambilCache, kunciCache, simpanCache } from '$lib/server/aiCache';
 
 const TIPE_MASUK = new Set(['PENDAPATAN', 'PENDAPATAN_LAINNYA']);
 const TIPE_KELUAR = new Set(['BEBAN_OPERASIONAL', 'BEBAN_LAINNYA', 'HPP', 'ASET_TETAP']);
@@ -220,34 +222,59 @@ export function akunLawanDefault(coa, kategori, teks) {
 		const pend = coa.filter((a) => a.tipeAkun === 'PENDAPATAN');
 		return (pend.find((a) => /penjualan/i.test(a.namaAkun)) || pend[0] || coa.find((a) => a.tipeAkun === 'PENDAPATAN_LAINNYA'))?.id ?? null;
 	}
-	const beban = coa.filter((a) => a.tipeAkun === 'BEBAN_OPERASIONAL');
-	const t = String(teks || '').toLowerCase();
-	/** @type {[RegExp, RegExp][]} */
-	const peta = [
-		[/listrik|air|pdam|pln/, /listrik|air/i],
-		[/sewa|kontrak/, /sewa/i],
-		[/gaji|upah|honor|bonus|thr/, /gaji|upah/i],
-		[/iklan|promo|ads|marketing/, /pemasaran|iklan|promosi/i],
-		[/bahan|belanja|kulakan|restock|stok|beli/, /bahan|persediaan|pembelian/i],
-		[/internet|wifi|pulsa|kuota/, /internet|telepon|komunikasi/i],
-		[/bensin|bbm|ongkir|ongkos|transport|parkir|ojek/, /transport|kirim|ongkir|bensin/i]
-	];
-	for (const [kata, akun] of peta) {
-		if (kata.test(t)) {
-			const ketemu = beban.find((a) => akun.test(a.namaAkun));
-			if (ketemu) return ketemu.id;
-		}
-	}
-	return (beban.find((a) => /lain/i.test(a.namaAkun)) || beban[0] || coa.find((a) => a.tipeAkun === 'BEBAN_LAINNYA'))?.id ?? null;
+	return akunPengeluaran(coa, teks).id;
 }
 
 /**
+ * Barang yang tidak dikenali aturan ("beli kompor", "iuran rt") → model memilih SATU nomor akun dari daftar nama akun.
+ * Jawabannya diingat 60 hari per unit dan barang, jadi barang yang sama tidak ditanyakan lagi.
+ * @param {number} unitId @param {{ id: number, namaAkun: string, tipeAkun: string }[]} coa @param {string} teks
+ * @param {typeof groqChatCompletion} panggilAI @param {(() => Promise<boolean>) | undefined} izinAI
+ * @returns {Promise<number | null>}
+ */
+async function pilihAkunAI(unitId, coa, teks, panggilAI, izinAI) {
+	const calon = coa.filter((c) => TIPE_KELUAR.has(c.tipeAkun)).slice(0, 40);
+	const barang = kunciBarang(teks);
+	if (calon.length < 2 || !barang) return null;
+	const kunci = kunciCache({ jenis: 'akun-barang', unitId, barang, calon: calon.map((c) => `${c.id}${c.namaAkun}`) });
+	const simpanan = await ambilCache(kunci);
+	if (simpanan === '0') return null;
+	const ingat = Number(simpanan);
+	if (ingat && calon.some((c) => Number(c.id) === ingat)) return ingat;
+	if (izinAI && !(await izinAI())) return null;
+	try {
+		const hasil = await panggilAI({
+			model: 'openai/gpt-oss-20b',
+			messages: [
+				{ role: 'system', content: `Pilih akun paling cocok untuk pengeluaran usaha. Balas HANYA JSON {"no":1}; {"no":0} bila tidak ada yang cocok.\n${calon.map((c, i) => `${i + 1} ${c.namaAkun}`).join('\n')}` },
+				{ role: 'user', content: rapikanCatatan(teks).slice(0, 80) }
+			],
+			temperature: 0,
+			max_tokens: 60,
+			response_format: { type: 'json_object' }
+		});
+		const no = Number(bacaJsonAI(hasil?.choices?.[0]?.message?.content)?.no);
+		const pilih = calon[no - 1];
+		if (no === 0) await simpanCache(kunci, '0', 60 * 86_400);
+		if (!pilih) return null;
+		await simpanCache(kunci, String(pilih.id), 60 * 86_400);
+		return Number(pilih.id);
+	} catch (err) {
+		log.ai.warn({ err: err instanceof Error ? err.message : String(err) }, '[AI Transaksi] pilih akun gagal, pakai cadangan');
+		return null;
+	}
+}
+
+/**
+ * Urai satu kalimat. Arah, nominal, jumlah, produk, dan akun yang sudah jelas dari kalimat dan data usaha dihitung
+ * dengan aturan (0 token). Model hanya dipanggil untuk yang benar-benar perlu diputuskan: arah uang yang tidak
+ * tertulis, atau akun untuk barang yang tidak dikenali.
  * @param {any} db
  * @param {number} unitId
  * @param {string} teksInput
- * @param {{ panggilAI?: typeof groqChatCompletion, tanpaAI?: boolean, arah?: 'Masuk' | 'Keluar' }} [opsi]  tanpaAI = aturan saja; arah = arah yang sudah pasti
+ * @param {{ panggilAI?: typeof groqChatCompletion, tanpaAI?: boolean, arah?: 'Masuk' | 'Keluar', izinAI?: () => Promise<boolean> }} [opsi]  tanpaAI = aturan saja; arah = arah yang sudah pasti; izinAI = cek kuota tepat sebelum model dipanggil
  * @returns {Promise<{ product_id: string | null, qty: number, kategori: 'Masuk' | 'Keluar', coa_id: number | null,
- *   kas_coa_id: number | null, nominal: number, catatan: string, metode: string, sumber: 'ai' | 'aturan' }>}
+ *   kas_coa_id: number | null, nominal: number, catatan: string, metode: string, sumber: 'ai' | 'aturan', pasti: boolean }>}  pasti = tidak ada yang ditebak; tidak perlu dicek ulang karena AI
  */
 export async function uraikanTransaksi(db, unitId, teksInput, opsi = {}) {
 	const panggilAI = opsi.panggilAI || groqChatCompletion;
@@ -272,14 +299,22 @@ export async function uraikanTransaksi(db, unitId, teksInput, opsi = {}) {
 
 	/** @type {any} */
 	let ai = null;
-	if (!opsi.tanpaAI)
+	const arahTertulis = opsi.arah ?? arahDariTeks(teks);
+	const adaNominal = nominalDariTeks(teks) > 0;
+	// Tanpa angka uang dan tanpa produk, nominal tidak boleh dikarang → model tidak akan mengubah hasilnya
+	const perluArah = !arahTertulis && (adaNominal || !!produkDariTeks(produkList, teks));
+	if (!opsi.tanpaAI && perluArah && (!opsi.izinAI || (await opsi.izinAI())))
 		try {
+		// Hanya produk yang ada katanya di kalimat, tanpa harga (nominal dihitung server)
+		const kataKalimat = new Set(teks.toLowerCase().split(/[^a-z0-9]+/).filter((k) => k.length >= 3));
 		const produkStr = produkList
-			.map((/** @type {any} */ p) => `- id=${p.id} | ${p.nama} | harga_jual=${Number(p.hargaJual) || 0}`)
+			.filter((/** @type {any} */ p) => String(p.nama).toLowerCase().split(/[^a-z0-9]+/).some((k) => kataKalimat.has(k)))
+			.slice(0, 12)
+			.map((/** @type {any} */ p) => `- id=${p.id} | ${p.nama}`)
 			.join('\n');
 		const coaStr = coaList
 			.filter((/** @type {any} */ c) => TIPE_MASUK.has(c.tipeAkun) || TIPE_KELUAR.has(c.tipeAkun))
-			.map((/** @type {any} */ c) => `- id=${c.id} | ${c.kodeAkun} ${c.namaAkun} | ${c.tipeAkun}${c.deskripsi ? ` | ${c.deskripsi}` : ''}`)
+			.map((/** @type {any} */ c) => `- id=${c.id} | ${c.namaAkun} | ${c.tipeAkun}`)
 			.join('\n');
 		const sistem = `Kamu mengurai SATU kalimat transaksi UMKM Indonesia menjadi JSON.
 
@@ -346,9 +381,17 @@ Balas HANYA JSON: {"kategori":"Masuk","product_id":null,"qty":1,"coa_id":null,"n
 	if (produk && kategori === 'Keluar') produk = null;
 
 	let coaId = Number(ai?.coa_id);
+	let akunPasti = true;
 	const akun = coaById.get(coaId);
 	const tipeCocok = kategori === 'Masuk' ? TIPE_MASUK : TIPE_KELUAR;
-	if (!akun || !tipeCocok.has(akun.tipeAkun)) coaId = /** @type {number} */ (akunLawanDefault(coaList, kategori, teks));
+	if (!akun || !tipeCocok.has(akun.tipeAkun)) {
+		if (kategori === 'Keluar') {
+			const a = akunPengeluaran(coaList, teks);
+			const dariAI = !a.pasti && !a.kenal && !opsi.tanpaAI && adaNominal ? await pilihAkunAI(unitId, coaList, teks, panggilAI, opsi.izinAI) : null;
+			coaId = /** @type {number} */ (dariAI ?? a.id);
+			akunPasti = a.pasti || dariAI != null;
+		} else coaId = /** @type {number} */ (akunLawanDefault(coaList, kategori, teks));
+	}
 
 	// Tanpa angka uang di kalimat, nominal tidak boleh dikarang model (0 = ditanyakan ke pengguna)
 	let nominal = 0;
@@ -384,7 +427,7 @@ Balas HANYA JSON: {"kategori":"Masuk","product_id":null,"qty":1,"coa_id":null,"n
 
 	let catatan = typeof ai?.catatan === 'string' && ai.catatan.trim() ? ai.catatan.trim() : '';
 	if (produk) catatan = `Penjualan ${produk.nama} (${qty}x)`;
-	if (!catatan) catatan = teks;
+	if (!catatan) catatan = rapikanCatatan(teks);
 
 	return {
 		product_id: produk ? String(produk.id) : null,
@@ -395,6 +438,7 @@ Balas HANYA JSON: {"kategori":"Masuk","product_id":null,"qty":1,"coa_id":null,"n
 		nominal: Math.max(0, Math.round(nominal || 0)),
 		catatan: catatan.slice(0, 120),
 		metode: metode || 'TUNAI',
-		sumber: ai ? 'ai' : 'aturan'
+		sumber: ai ? 'ai' : 'aturan',
+		pasti: !!ai || (!perluArah && akunPasti)
 	};
 }

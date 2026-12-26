@@ -313,7 +313,7 @@ async function kasirPerCara(unitId, p, cara) {
 }
 
 /** @param {any} kondisiProduk */
-async function daftarProdukLengkap(kondisiProduk) {
+export async function daftarProdukLengkap(kondisiProduk) {
 	const rows = await db
 		.select({ id: products.id, nama: products.nama, stok: products.stok, minStok: products.minStok, harga: products.hargaJual, beli: products.hargaBeli, jenis: products.jenis })
 		.from(products)
