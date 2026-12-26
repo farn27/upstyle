@@ -8,6 +8,7 @@ import { like, and, asc, desc, eq, gte, inArray, isNull, lt, sql } from 'drizzle
 import { transaksi, products, receivables } from '$lib/server/schema';
 import { kalender, kalimatTanya, periodeSebelumnya, hariPenuh, geserHari, selisihHari, namaHari, tanpaPeriode, AWAL_CATATAN } from '$lib/server/chatKonteks';
 import { angkaJendela, angkaSaldoKas, proyeksiBulan, prediksiHabis, rincianAngka, grafikBatang, daftarPiutang, produkDisebut, rp } from '$lib/server/chatData';
+import { miripKetik } from '$lib/server/chatNormal';
 import { jawabRinci } from '$lib/server/chatRinci';
 import { analisisUnit } from '$lib/server/analitik';
 
@@ -32,6 +33,25 @@ const KATA_DIKENAL = new Set(
 /** Kata yang mengubah maksud pertanyaan (bukan nama barang/biaya): serahkan ke model. */
 const PENGUBAH_MAKSUD =
 	/^(ter[a-z]+|paling|cabang|weekend|rata.*|per|tiap.*|setiap|kategori|akun|metode|cara|pertama|kedua|ketiga|akhir|awal|setelah|sebelum.*|tanpa|selain|kecuali|dikurangi|dibagi|ditambah|persen.*|kalau|jika|bandingkan|lebih|kurang|sama|harian|mingguan|bulanan|antara|lawan|vs|versus|depan|besok|nanti|biasanya|kecil|besar.*|sedikit|tinggi|rendah|normal|wajar|bagus|jelek|orang|siapa|kapan|mana|gimana|bagaimana|kenapa|grafik|detail|rinci.*|daftar|q[1-4]|minggu|bulan|tahun|semester|kuartal|triwulan|pekan|pagi|siang|sore|malam|jam|pukul|qris|tunai|cash|transfer|gopay|ovo|dana|shopeepay|grabfood|gofood|shopeefood|online|offline|juga|sebulan|seminggu|setahun|sehari|senin|selasa|rabu|kamis|jumat|sabtu|januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember|.*\d.*)$/;
+
+/**
+ * Nama produk yang salah ketik di pertanyaan penjualan, stok, atau harga ("teh tarki laku berapa" → "teh tarik").
+ * Pertanyaan pengeluaran dibiarkan: bahan belanja sering mirip nama produk ("bubuk" ≠ "bubur").
+ * @param {any} m @param {string} t
+ */
+async function betulkanProduk(m, t) {
+	if (!/\b(laku|terjual|kejual|penjualan|omzet|omset|stok|sisa|harga)\b/.test(t) || /\b(pengeluaran|beli|belanja|biaya|bayar)\b/.test(t)) return t;
+	const asing = kataAsing(t).filter((k) => k.length >= 4 && !/\d/.test(k));
+	if (!asing.length || asing.length > 6) return t;
+	const daftar = await daftarProduk(m.unit ? eq(products.unitId, m.unit.id) : inArray(products.unitId, m.unitIds.length ? m.unitIds : [-1]));
+	const kata = [...new Set(daftar.flatMap((/** @type {any} */ p) => String(p.nama).toLowerCase().split(/[^a-z0-9]+/)))].filter((k) => k.length >= 4);
+	for (const k of asing) {
+		if (kata.includes(k)) continue;
+		const cocok = kata.filter((v) => miripKetik(k, v));
+		if (cocok.length === 1) t = t.replace(new RegExp(`\\b${k}\\b`, 'g'), cocok[0]);
+	}
+	return t;
+}
 
 /** Kata pada kalimat (tanpa keterangan waktu) yang belum dikenali. @param {string} t @param {{ nama: string }[]} [produk] */
 function kataAsing(t, produk = []) {
@@ -69,11 +89,19 @@ const CATATAN = '\n\n*⚡ Dihitung langsung dari data, tanpa AI.*';
  * @returns {Promise<JawabanInstan | null>}
  */
 export async function jawabInstan(m) {
-	const t = m.pesan.toLowerCase().trim();
+	const t = await betulkanProduk(m, m.pesan.toLowerCase().trim());
 	const kal = kalender(m.sekarang);
 
-	if (/^(tolong\s+)?(cek\s+)?(kesehatan|kondisi)\s+(usaha|bisnis|toko|keuangan)|^(insight|briefing)\b|^ringkasan\s+(hari\s+ini|usaha|bisnis)|^(bagaimana|gimana)\s+(kondisi|keadaan)\s+(usaha|bisnis|toko)/.test(t)) {
+	if (/^(tolong\s+)?(cek\s+)?(kesehatan|kondisi)\s+(usaha|bisnis|toko|keuangan)|^(insight|briefing)\b|^ringkasan\s+(hari\s+ini|usaha|bisnis)|^(bagaimana|gimana)\s+(kondisi|keadaan)\s+(usaha|bisnis|toko)/.test(t) && !m.periode.some((p) => p.akhir !== kal.besok)) {
 		return m.unit ? cekKesehatan(m.unit, kal) : null;
+	}
+
+	// "omzet minggu ini naik atau turun", "bandingkan omzet bulan lalu": jawabannya sudah memuat periode sebelumnya
+	const naikTurun = /^(?:(?:tolong|coba)\s+)?(?:bandingkan\s+|perbandingan\s+)?(omzet|omset|penjualan|pemasukan|pengeluaran)\b(?!.*\b(kenapa|mengapa|dengan|sama|vs|cara|supaya|biar|agar|antara|karena)\b)/.exec(t);
+	if (naikTurun && m.periode.length === 1 && /\b(naik|turun|bandingkan|perbandingan)\b/.test(t) && !kataAsing(t).filter((k) => !/^(naik|turun|bandingkan|perbandingan|atau|apa|tidak|coba|tolong)$/.test(k)).length) {
+		const kondisi = m.unit ? eq(transaksi.unitId, m.unit.id) : inArray(transaksi.unitId, m.unitIds.length ? m.unitIds : [-1]);
+		const keluar = naikTurun[1] === 'pengeluaran';
+		return angkaPeriode(kondisi, m.periode[0], kal, { mintaMasuk: !keluar, mintaKeluar: keluar, mintaSelisih: false }, m.unit ?? null);
 	}
 
 	if (BUTUH_AI.test(t) || m.periode.length > 1) return null;
@@ -88,13 +116,28 @@ export async function jawabInstan(m) {
 	const RAMAI = '(ramai|sepi|sibuk|puncak|laku|laris|banyak|rame|padat)';
 	if (m.unit && !/\bjam\s+\d/.test(t) && new RegExp(`\\bjam\\b.*\\b${RAMAI}\\b|\\b${RAMAI}\\b.*\\bjam\\b|\\bkapan\\b.*\\b(ramai|sepi|sibuk)\\b`).test(t)) {
 		const p = produkDisebut(t, await daftarProduk(kondisiProduk), 1)[0];
-		return jamRamaiInstan(p ? and(kondisiTrx, eq(transaksi.productId, p.id)) : kondisiTrx, kal, p?.nama);
+		return jamRamaiInstan(p ? and(kondisiTrx, eq(transaksi.productId, p.id)) : kondisiTrx, kal, p?.nama, m.periode[0]);
 	}
-	const tiapHari = /\bper\s+hari\s+minggu\s+(ini|lalu|kemarin)\b/.test(t) ? null : /\b(?:tiap|setiap|biasanya|rata-rata)\s+(?:(?:omzet|omset|penjualan|pemasukan|pendapatan)\s+)?(?:(?:tiap|setiap|per)\s+)?(?:hari\s+)?(senin|selasa|rabu|kamis|jumat|sabtu|minggu)\b/.exec(t);
+	const tiapHari = /\bminggu\s+(ini|lalu|kemarin)\b/.test(t) ? null : /\b(?:tiap|setiap|biasanya|rata-rata)\s+(?:(?:omzet|omset|penjualan|pemasukan|pendapatan)\s+)?(?:(?:tiap|setiap|per)\s+)?(?:hari\s+)?(senin|selasa|rabu|kamis|jumat|sabtu|minggu)\b/.exec(t);
 	if (m.unit && tiapHari && /\b(omzet|omset|penjualan|pemasukan|pendapatan)\b/.test(t)) return hariRamaiInstan(kondisiTrx, kal, tiapHari[1]);
+	// "hari paling ramai bulan lalu": dengan periode, yang dicari tanggal dengan omzet tertinggi di periode itu
+	if (new RegExp(`(?<!\\d\\s*)\\bhari\\s+(?:(?:apa|yang)\\s+)*(?:paling\\s+)?${RAMAI}\\b|\\bhari\\s+apa\\b.*\\b${RAMAI}\\b|\\b${RAMAI}\\b.*\\bhari\\s+apa\\b`).test(t)) {
+		const p = produkDisebut(t, await daftarProduk(kondisiProduk), 1)[0];
+		const kondisi = p ? and(kondisiTrx, eq(transaksi.productId, p.id)) : kondisiTrx;
+		if (m.periode[0] && selisihHari(m.periode[0].mulai, m.periode[0].akhir) >= 2) {
+			const j = await jawabRinci({ t: /\bsepi\b/.test(t) ? 'omzet terendah' : 'omzet tertinggi', asing: [], kondisiTrx: kondisi, kondisiProduk, unit: m.unit, unitIds: m.unitIds, periode: m.periode, kal });
+			if (j) return j;
+		}
+		if (m.unit) return hariRamaiInstan(kondisi, kal, undefined, p?.nama);
+	}
 	if (m.unit && new RegExp(`\\bhari\\s+(apa|yang)\\b.*\\b${RAMAI}\\b|\\b${RAMAI}\\b.*\\bhari\\s+(apa|yang)\\b`).test(t)) {
 		const p = produkDisebut(t, await daftarProduk(kondisiProduk), 1)[0];
 		return hariRamaiInstan(p ? and(kondisiTrx, eq(transaksi.productId, p.id)) : kondisiTrx, kal, undefined, p?.nama);
+	}
+
+	// ── Ringkasan satu periode: "rekap minggu ini", "laporan bulan lalu", "gimana jualan kemarin" ──
+	if (/^(?:(?:tolong|minta|kasih|kirim|lihat|cek|mau|buat(?:kan)?)\s+)*(?:ringkasan|rangkuman|rekap(?:an)?|laporan|(?:gimana|bagaimana)\s+(?:jualan|penjualan|kondisi|keadaan|hasil|usaha))\b/.test(t) && !asing.filter((k) => !/^(keuangan|jualan|kondisi|keadaan|usaha|hasil|bisnis|toko|rangkuman|rekap|rekapan|laporan|ringkasan|gimana|bagaimana|minta|kasih|kirim|lihat|cek|mau|buat|buatkan)$/.test(k)).length && !/\b(stok|produk|barang|piutang|utang|hutang|laba\s+rugi|neraca|pajak|karyawan)\b/.test(t)) {
+		return ringkasanPeriode(kondisiTrx, kondisiProduk, m.periode[0] || { label: 'hari ini', mulai: kal.hariIni, akhir: kal.besok }, kal, m.unit ?? null);
 	}
 
 	// ── Pertanyaan rinci: hari tertinggi, rata-rata, cara bayar, daftar transaksi, margin, harga, nilai stok ──
@@ -113,6 +156,16 @@ export async function jawabInstan(m) {
 	// ── Stok yang perlu di-restock / hampir habis ──
 	if (/\b(stok|barang|produk|bahan)\b.*\b(menipis|hampir\s+habis|mau\s+habis|akan\s+habis|segera\s+habis)\b|\b(perlu|harus)\s+(di-?)?restock\b|\brestock\s+apa\b|\bapa\s+(saja\s+)?yang\s+(perlu|harus)\s+(segera\s+)?(di-?)?(restock|dibeli|distok|belanja)\b|\b(perlu|harus|mesti)\s+(belanja|beli|stok|restock)\s+apa\b|\bapa\s+yang\s+(mau|hampir|akan)\s+habis\b|\b(stok|persediaan)\s+apa\b.*\b(menipis|habis|dibeli|kurang|sedikit)\b/.test(t)) {
 		return stokPerluRestock(kondisiTrx, kondisiProduk, kal);
+	}
+
+	// ── "3 es teh manis berapa" ──
+	const hitung = /\b(\d{1,3})\b/.exec(t);
+	if (hitung && Number(hitung[1]) > 1 && !m.periode.length && /\bberapa\b|\bharga\b|\btotal\b/.test(t) && !/\b(laku|terjual|kejual|stok|sisa|modal|untung|laba|omzet|jual|diskon|beli\s+dari|supplier)\b/.test(t)) {
+		const cocok = produkDisebut(t, await daftarProduk(kondisiProduk), 5);
+		if (cocok.length === 1 && Number(cocok[0].harga) > 0 && !kataAsing(t, cocok).filter((k) => !/^(\d+|berapa|kalau|kalo|beli|harga|total|semua|duit|uang|jadi|gelas|cup|porsi|bungkus|pcs|buah|botol|harganya)$/.test(k)).length) {
+			const n = Number(hitung[1]);
+			return { reply: `${ID(n)} × ${cocok[0].nama} @ ${rp(cocok[0].harga)} = **${rp(n * cocok[0].harga)}** (harga jual).${CATATAN}`, suggestions: [`jual ${n} ${cocok[0].nama}`, 'Produk terlaris bulan ini'], intent: 'instan:harga' };
+		}
 	}
 
 	// ── Harga jual ──
@@ -135,6 +188,13 @@ export async function jawabInstan(m) {
 			});
 			return { reply: `${baris.join('\n')}${CATATAN}`, suggestions: ['Apa saja yang perlu di-restock?', 'Produk terlaris bulan ini'], intent: 'instan:stok' };
 		}
+	}
+
+	// ── Penjualan satu produk: "es teh manis laku berapa kemarin" ──
+	if (/\b(laku|terjual|kejual|penjualan|omzet|omset|jual)\b/.test(t) && !/\b(paling|terlaris|tidak|belum|harga|stok|untung|laba|rata-rata|rata|jam|qris|tunai|transfer)\b/.test(t)) {
+		const disebut = produkDisebut(t, await daftarProduk(kondisiProduk), 5);
+		const luar = disebut.length ? kataAsing(t, disebut).filter((k) => !/^(laku|terjual|kejual|jual|gelas|cup|porsi|bungkus|pcs|buah|biji|botol|yang|jumlah|banyak|produk|sudah|ada|dapat|total|berapa)$/.test(k)) : ['-'];
+		if (disebut.length && !luar.length) return penjualanProduk(kondisiTrx, disebut, m.periode[0] || { label: '30 hari terakhir', mulai: geserHari(kal.hariIni, -29), akhir: kal.besok });
 	}
 
 	// ── Produk terlaris ──
@@ -224,24 +284,27 @@ const dua = (/** @type {number} */ n) => String(n).padStart(2, '0');
  * @param {any} kondisiTrx
  * @param {ReturnType<typeof kalender>} kal
  * @param {string} [produk]  hanya untuk produk ini
+ * @param {{ label: string, mulai: string, akhir: string }} [diminta]  periode yang disebut penanya
  * @returns {Promise<JawabanInstan>}
  */
-async function jamRamaiInstan(kondisiTrx, kal, produk) {
+async function jamRamaiInstan(kondisiTrx, kal, produk, diminta) {
+	const p = diminta || { label: '30 hari terakhir', mulai: geserHari(kal.hariIni, -29), akhir: kal.besok };
+	const label = p.label.replace(/\s*\(.*\)$/, '');
 	const jam = sql`HOUR(${transaksi.tanggal})`;
 	const rows = await db
 		.select({ jam, n: sql`COUNT(*)`, total: sql`SUM(${transaksi.nominal})` })
 		.from(transaksi)
-		.where(and(kondisiTrx, eq(transaksi.kategoriTrx, 'MASUK'), gte(transaksi.tanggal, geserHari(kal.hariIni, -29) + ' 00:00:00')))
+		.where(and(kondisiTrx, eq(transaksi.kategoriTrx, 'MASUK'), gte(transaksi.tanggal, p.mulai + ' 00:00:00'), lt(transaksi.tanggal, p.akhir + ' 00:00:00')))
 		.groupBy(jam);
 	const data = rows.map((r) => ({ jam: Number(r.jam), n: Number(r.n), total: Number(r.total) }));
 	const jumlah = data.reduce((a, r) => a + r.n, 0);
-	if (jumlah < 20) return { reply: `Datanya belum cukup kak: baru ${ID(jumlah)} penjualan tercatat dalam 30 hari terakhir. Catat penjualan saat terjadi (lewat Kasir atau chat), nanti jam ramainya kelihatan.${CATATAN}`, suggestions: ['Produk terlaris bulan ini', 'Omzet hari ini'], intent: 'instan:jam' };
+	if (jumlah < (diminta ? 3 : 20)) return { reply: `Datanya belum cukup kak: baru ${ID(jumlah)} penjualan tercatat ${diminta ? label : 'dalam 30 hari terakhir'}. Catat penjualan saat terjadi (lewat Kasir atau chat), nanti jam ramainya kelihatan.${CATATAN}`, suggestions: ['Produk terlaris bulan ini', 'Omzet hari ini'], intent: 'instan:jam' };
 	const urut = [...data].sort((a, b) => b.n - a.n);
 	const baris = urut.slice(0, 3).map((r, i) => `${i + 1}. **${dua(r.jam)}.00–${dua((r.jam + 1) % 24)}.00** — ${ID(r.n)} penjualan (${rp(r.total)})`);
 	const sepi = urut[urut.length - 1];
 	const deret = [...data].sort((a, b) => a.jam - b.jam);
 	return {
-		reply: `Jam ramai${produk ? ` **${produk}**` : ''} 30 hari terakhir:\n\n${baris.join('\n')}${data.length > 3 ? `\n\nJam buka paling sepi: ${dua(sepi.jam)}.00–${dua((sepi.jam + 1) % 24)}.00 (${ID(sepi.n)} penjualan).` : ''}\n\nDihitung dari jam penjualan **dicatat**. Kalau penjualan dicatat sekaligus malam hari, hasilnya mengikuti jam pencatatan.${CATATAN}`,
+		reply: `Jam ramai${produk ? ` **${produk}**` : ''} ${label}:\n\n${baris.join('\n')}${data.length > 3 ? `\n\nJam buka paling sepi: ${dua(sepi.jam)}.00–${dua((sepi.jam + 1) % 24)}.00 (${ID(sepi.n)} penjualan).` : ''}\n\nDihitung dari jam penjualan **dicatat**. Kalau penjualan dicatat sekaligus malam hari, hasilnya mengikuti jam pencatatan.${CATATAN}`,
 		chartData: grafikBatang(deret.map((r) => `${dua(r.jam)}.00`), [{ label: 'Penjualan', data: deret.map((r) => r.n) }]),
 		suggestions: ['Hari apa yang paling ramai?', 'Produk terlaris bulan ini'],
 		intent: 'instan:jam'
@@ -281,6 +344,28 @@ async function hariRamaiInstan(kondisiTrx, kal, diminta, produk) {
 		suggestions: ['Jam berapa paling ramai?', 'Tips menaikkan omzet di hari sepi'],
 		intent: 'instan:hari'
 	};
+}
+
+/**
+ * Omzet, pengeluaran, selisih, jumlah transaksi, lalu produk terlaris dan pengeluaran terbesar satu periode.
+ * @param {any} kondisiTrx
+ * @param {any} kondisiProduk
+ * @param {{ label: string, mulai: string, akhir: string }} p
+ * @param {ReturnType<typeof kalender>} kal
+ * @param {MasukanInstan['unit'] | null} unit
+ * @returns {Promise<JawabanInstan>}
+ */
+async function ringkasanPeriode(kondisiTrx, kondisiProduk, p, kal, unit) {
+	const [angka, laku, keluar] = await Promise.all([
+		angkaPeriode(kondisiTrx, p, kal, { mintaMasuk: true, mintaKeluar: true, mintaSelisih: true }, unit),
+		terlaris(kondisiTrx, kondisiProduk, p),
+		rincianAngka(kondisiTrx, p, 'KELUAR', 3)
+	]);
+	const tambahan = [];
+	const baris = laku.reply.split('\n').filter((x) => /^\d\. /.test(x)).slice(0, 3);
+	if (baris.length) tambahan.push(`Produk terlaris:\n${baris.join('\n')}`);
+	if (keluar.length) tambahan.push(`Pengeluaran terbesar:\n${keluar.map((x, i) => `${i + 1}. **${x.ket.toLowerCase().replace(/^./, (c) => c.toUpperCase())}** — ${rp(x.total)}`).join('\n')}`);
+	return { ...angka, reply: tambahan.length ? angka.reply.replace(CATATAN, '') + `\n\n${tambahan.join('\n\n')}${CATATAN}` : angka.reply, intent: 'instan:ringkasan' };
 }
 
 /**
@@ -442,6 +527,32 @@ async function terlaris(kondisiTrx, kondisiProduk, p) {
 		reply: `Produk terlaris ${label}:\n\n${baris.join('\n')}${CATATAN}`,
 		chartData: grafikBatang(rows.map((r) => String(r.nama).slice(0, 18)), [{ label: 'Terjual', data: rows.map((r) => Number(r.qty)) }]),
 		suggestions: ['Kenapa produk lain kurang laku?', 'Apa saja yang perlu di-restock?'],
+		intent: 'instan:produk'
+	};
+}
+
+/**
+ * Jumlah terjual dan omzet produk yang disebut.
+ * @param {any} kondisiTrx
+ * @param {{ id: any, nama: string }[]} daftar
+ * @param {{ label: string, mulai: string, akhir: string }} p
+ * @returns {Promise<JawabanInstan>}
+ */
+async function penjualanProduk(kondisiTrx, daftar, p) {
+	const rows = await db
+		.select({ id: transaksi.productId, qty: sql`SUM(COALESCE(${transaksi.qty}, 1))`, total: sql`SUM(${transaksi.nominal})`, n: sql`COUNT(*)` })
+		.from(transaksi)
+		.where(and(kondisiTrx, eq(transaksi.kategoriTrx, 'MASUK'), inArray(transaksi.productId, daftar.map((d) => d.id)), gte(transaksi.tanggal, p.mulai + ' 00:00:00'), lt(transaksi.tanggal, p.akhir + ' 00:00:00')))
+		.groupBy(transaksi.productId);
+	const peta = new Map(rows.map((r) => [String(r.id), r]));
+	const label = p.label.replace(/\s*\(.*\)$/, '');
+	const baris = daftar.map((d) => {
+		const r = peta.get(String(d.id));
+		return r ? `**${d.nama}** ${label}: terjual **${ID(Number(r.qty))}**, omzet **${rp(Number(r.total))}** dari ${ID(Number(r.n))} transaksi.` : `**${d.nama}** ${label}: belum ada penjualan yang tercatat.`;
+	});
+	return {
+		reply: `${baris.length > 1 ? baris.map((b) => `• ${b}`).join('\n') : baris[0]}\n\nDihitung dari penjualan yang dicatat dengan nama produknya.${CATATAN}`,
+		suggestions: ['Produk terlaris bulan ini', 'Apa saja yang perlu di-restock?'],
 		intent: 'instan:produk'
 	};
 }

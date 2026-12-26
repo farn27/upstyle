@@ -4,8 +4,8 @@
  * Tanpa ini data tersebut tidak pernah sampai ke model, sehingga jawabannya hanya bisa dikarang.
  */
 import { db } from '$lib/server/drizzle';
-import { and, asc, desc, eq, gte, inArray, isNull, lt, sql } from 'drizzle-orm';
-import { transaksi, products, unitBisnis, chartOfAccounts } from '$lib/server/schema';
+import { and, asc, desc, eq, gte, inArray, isNull, lt, notExists, sql } from 'drizzle-orm';
+import { transaksi, products, unitBisnis, chartOfAccounts, posOrders, posPayments } from '$lib/server/schema';
 import { geserHari, namaHari, selisihHari } from '$lib/server/chatKonteks';
 import { nominalDariTeks } from '$lib/server/aiTransaksi';
 import { produkDisebut, rincianAngka, rp } from '$lib/server/chatData';
@@ -192,7 +192,7 @@ export async function jawabRinci(m) {
 	}
 
 	// ── Rata-rata per hari ──
-	if (uang && /\brata(-rata)?\b/.test(t) && !/\b(minggu|sebulan|seminggu|per\s+(bulan|transaksi|orang|pembeli|pelanggan)|tiap\s+bulan|jam)\b/.test(t.replace(/\b(minggu|bulan)\s+(ini|lalu)\b/g, ' '))) {
+	if (uang && /\brata(-rata)?\b/.test(t) && !/\b(minggu|sebulan|seminggu|per\s+(bulan|transaksi|orang|pembeli|pelanggan)|tiap\s+bulan|jam)\b/.test(t.replace(/\b(minggu|bulan)\s+(ini|lalu|kemarin)\b/g, ' '))) {
 		const p = m.periode[0] || { label: '30 hari terakhir', mulai: geserHari(kal.hariIni, -30), akhir: kal.hariIni };
 		// Hari ini belum selesai → tidak ikut dirata-rata, kecuali memang hanya hari ini
 		const akhir = p.akhir > kal.hariIni && p.mulai < kal.hariIni ? kal.hariIni : p.akhir;
@@ -219,7 +219,24 @@ export async function jawabRinci(m) {
 			per.set(k, { total: x.total + Number(r.total), n: x.n + Number(r.n) });
 		}
 		if (!per.size) return jawab(`Belum ada ${namaJenis.toLowerCase()} tercatat ${rapi(p)}.`, 'metode');
-		return jawab(`${namaJenis} ${rapi(p)} menurut akun atau cara bayar yang tercatat:\n\n${[...per].sort((a, b) => b[1].total - a[1].total).map(([k, x], i) => `${i + 1}. **${k}** — ${rp(x.total)} (${ID(x.n)} transaksi)`).join('\n')}\n\nQRIS dan transfer yang masuk ke rekening yang sama tercatat di akun bank yang sama.`, 'metode');
+		// Ditanya satu cara bayar → jawab itu dulu; QRIS dan transfer bisa tercatat di akun bank yang sama
+		const satu = /\b(qris|transfer|tunai|cash)\b/.exec(t)?.[1];
+		let awal = '';
+		if (satu && !/\b(metode|cara\s+bayar|pembayaran)\b/.test(t)) {
+			const jumlahkan = (/** @type {(k: string) => boolean} */ f) => [...per].filter(([k]) => f(k)).reduce((a, [, x]) => ({ total: a.total + x.total, n: a.n + x.n }), { total: 0, n: 0 });
+			const tunai = (/** @type {string} */ k) => /kas|tunai|laci/i.test(k) && !/bank/i.test(k);
+			const nama = satu === 'qris' ? 'QRIS' : satu;
+			const tepat = jumlahkan((k) => (satu === 'qris' ? /qris/i.test(k) : satu === 'transfer' ? /transfer/i.test(k) : tunai(k)));
+			const bank = satu === 'tunai' || satu === 'cash' ? { total: 0, n: 0 } : jumlahkan((k) => !tunai(k) && !(satu === 'qris' ? /qris/i : /transfer/i).test(k));
+			// Pembayaran campur di Kasir (sebagian tunai, sebagian QRIS) hanya terlihat di rincian pembayaran kasir
+			const ks = m.unit && jenis === 'MASUK' ? await kasirPerCara(m.unit.id, p, satu) : null;
+			const kasir = ks?.n ? `Di Kasir tercatat **${rp(ks.total)}** dari ${ID(ks.n)} pesanan ${nama}.` : '';
+			if (tepat.n) awal = `${namaJenis} ${nama} ${rapi(p)}: **${rp(tepat.total)}** dari ${ID(tepat.n)} transaksi.${bank.n ? ` Selain itu ada **${rp(bank.total)}** di akun bank atau cara bayar lain, yang bisa berisi QRIS maupun transfer.` : ''}\n\n`;
+			else if (bank.n) awal = `${namaJenis} ${rapi(p)} yang masuk rekening atau nontunai: **${rp(bank.total)}** dari ${ID(bank.n)} transaksi. QRIS dan transfer tercatat di akun yang sama, jadi bagian ${nama} saja tidak bisa dipisah.\n\n`;
+			else if (!kasir) awal = `Belum ada ${namaJenis.toLowerCase()} ${nama} yang tercatat ${rapi(p)}.\n\n`;
+			if (kasir) awal += `${awal ? '' : `${namaJenis} ${nama} ${rapi(p)}: `}${kasir}\n\n`;
+		}
+		return jawab(`${awal}${namaJenis} ${rapi(p)} menurut akun atau cara bayar yang tercatat:\n\n${[...per].sort((a, b) => b[1].total - a[1].total).map(([k, x], i) => `${i + 1}. **${k}** — ${rp(x.total)} (${ID(x.n)} transaksi)`).join('\n')}\n\nQRIS dan transfer yang masuk ke rekening yang sama tercatat di akun bank yang sama.`, 'metode');
 	}
 
 	// ── Per jam atau bagian hari ──
@@ -247,6 +264,8 @@ export async function jawabRinci(m) {
 	const pembeli = /\bberapa\s+(orang\s+)?(pembeli|pelanggan|orang)\b|\b(pembeli|pelanggan)\b.*\bberapa\b/.test(t) && m.periode.length === 1;
 	if ((soalTrx && !uang) || (pembeli && !uang)) {
 		if (/\b(rata|jam|siapa)\b/.test(t)) return null;
+		// Ada sebutan waktu yang tidak terbaca → jangan diam-diam dijawab dengan angka hari ini
+		if (!m.periode.length && /\b(bulan|tahun|minggu|pekan)\b/.test(t)) return null;
 		const akhir = /\b(terakhir|terbaru)\b/.test(t) && !m.periode.length;
 		const p = m.periode[0] || (akhir ? { label: '', mulai: '2015-01-01', akhir: '2100-01-01' } : { label: 'hari ini', mulai: kal.hariIni, akhir: kal.besok });
 		const besar = TINGGI.test(t);
@@ -275,6 +294,22 @@ export async function jawabRinci(m) {
 function kataLuar(asing, cocok) {
 	const nama = new Set(cocok.flatMap((p) => p.nama.toLowerCase().split(/[^a-z0-9]+/)));
 	return asing.filter((k) => !nama.has(k) && !KATA_RINCI.has(k) && !/^(beli|satu|1|porsi|gelas|cup|pcs|biji|buah|bungkus|botol)$/.test(k));
+}
+
+/**
+ * Pesanan kasir yang lunas dengan satu cara bayar. Pembayaran campur (sebagian tunai, sebagian QRIS) dihitung sebesar
+ * bagiannya; tunai memakai total pesanan karena uang yang disodorkan bisa lebih besar.
+ * @param {number} unitId @param {{ mulai: string, akhir: string }} p @param {string} cara
+ */
+async function kasirPerCara(unitId, p, cara) {
+	const tunai = cara === 'tunai' || cara === 'cash';
+	const pola = cara === 'qris' ? ['QRIS'] : tunai ? ['CASH', 'TUNAI'] : ['TRANSFER', 'BANK'];
+	const lunas = [eq(posOrders.unitId, unitId), eq(posOrders.status, 'PAID'), gte(posOrders.createdAt, p.mulai + ' 00:00:00'), lt(posOrders.createdAt, p.akhir + ' 00:00:00')];
+	const [[rinci], [utama]] = await Promise.all([
+		tunai ? [{ total: 0, n: 0 }] : db.select({ total: sql`COALESCE(SUM(${posPayments.amount}), 0)`, n: sql`COUNT(DISTINCT ${posOrders.id})` }).from(posPayments).innerJoin(posOrders, eq(posOrders.id, posPayments.orderId)).where(and(...lunas, inArray(sql`UPPER(${posPayments.method})`, pola))),
+		db.select({ total: sql`COALESCE(SUM(${posOrders.total}), 0)`, n: sql`COUNT(*)` }).from(posOrders).where(and(...lunas, inArray(sql`UPPER(${posOrders.paymentMethod})`, pola), ...(tunai ? [] : [notExists(db.select({ x: sql`1` }).from(posPayments).where(eq(posPayments.orderId, posOrders.id)))])))
+	]);
+	return { total: Number(rinci.total) + Number(utama.total), n: Number(rinci.n) + Number(utama.n) };
 }
 
 /** @param {any} kondisiProduk */

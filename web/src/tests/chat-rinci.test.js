@@ -54,7 +54,7 @@ describe.skipIf(!TEST_DB)('jawaban rinci', () => {
 	});
 	afterAll(async () => {
 		if (!userId) return;
-		for (const x of [s.transaksi, s.products]) await db.delete(x).where(eq(x.unitId, unitId));
+		for (const x of [s.transaksi, s.products, s.chartOfAccounts]) await db.delete(x).where(eq(x.unitId, unitId));
 		await db.delete(s.unitBisnis).where(eq(s.unitBisnis.id, unitId));
 		await db.delete(s.users).where(eq(s.users.id, userId));
 	});
@@ -67,7 +67,17 @@ describe.skipIf(!TEST_DB)('jawaban rinci', () => {
 		['margin es teh uji', ['modal **Rp3.000**', 'untung **Rp2.000**']],
 		['produk margin paling besar', ['1. **Bubur Uji**']],
 		['harga di bawah 10rb', ['**1 produk**', 'Es Teh Uji']],
-		['stok paling sedikit', ['1. **Bubur Uji**']]
+		['stok paling sedikit', ['1. **Bubur Uji**']],
+		['kemarin dapat berapa', ['**Rp135.000**']],
+		['kemarin keluar berapa', ['**Rp15.000**']],
+		['omzet kemairn', ['**Rp135.000**']],
+		['yang bayar qris kemarin berapa', ['Belum ada omzet QRIS']],
+		['kemarin belanja apa aja', ['Beli gula']],
+		['rekap kemarin', ['**Rp135.000**', '**Rp15.000**', 'Beli gula']],
+		['es teh uji laku berapa kemarin', ['Es Teh Uji', 'belum ada penjualan']],
+		['bubru uji laku berapa kemarin', ['Bubur Uji', 'belum ada penjualan']],
+		['3 es teh uji berapa', ['**Rp15.000**']],
+		['jam ramai kemarin', ['Jam ramai kemarin', '09.00–10.00']]
 	])('%s', async (q, isi) => {
 		const r = await tanya(q);
 		expect(r.intent, r.reply).toMatch(/^instan:/);
@@ -85,5 +95,48 @@ describe.skipIf(!TEST_DB)('jawaban rinci', () => {
 	])('kartu: %s', async (q, nominal) => {
 		const r = await tanya(q);
 		expect((r.transactionPreviews || []).map((/** @type {any} */ x) => Number(x.nominal)), r.reply).toEqual(nominal);
+	});
+
+	it.each([
+		['jual 2 es teh uji 10rb, 1 bubur uji 15rb bayar qris', ['Masuk 10000 QRIS', 'Masuk 15000 QRIS']],
+		['beli gula 20rb, teh 10rb via transfer', ['Keluar 20000 Transfer', 'Keluar 10000 Transfer']],
+		['isi pulsa 20rb dibayar pakai gopay', ['Keluar 20000 QRIS']],
+		['jual 8 es teh uji, total 40rb dibayar pakai gopay', ['Masuk 40000 QRIS']],
+		['kak tadi beli gula 20rb', ['Keluar 20000 Tunai']],
+		['halo kak, beli gula 20rb ya kak makasih 🙏', ['Keluar 20000 Tunai']],
+		['beli gula 25rb nego 20rb', ['Keluar 20000 Tunai']],
+		['jual 3 es teh uji harga satuan 6000', ['Masuk 18000 Tunai']],
+		['jual 3 es teh uji masing masing 6000', ['Masuk 18000 Tunai']],
+		['bawa es teh uji 20 laku 15 sisa 5', ['Masuk 75000 Tunai']],
+		['beli gula 20-25rb', []],
+		['beli gula antara 20rb sampai 25rb', []],
+		['jual 3 es teh uji extra gula 1rb', []],
+		['bayar listrik dan air masing2 100rb', []]
+	])('kartu dan cara bayar: %s', async (q, harus) => {
+		const r = await tanya(q);
+		expect((r.transactionPreviews || []).map((/** @type {any} */ x) => `${x.kategori} ${x.nominal} ${x.metode}`), r.reply).toEqual(harus);
+	});
+
+	it('penjualan QRIS masuk ke akun bank, bukan Kas Tunai', async () => {
+		const [tunai] = await db.insert(s.chartOfAccounts).values({ unitId, kodeAkun: '1-1001', namaAkun: 'Kas Tunai', tipeAkun: 'ASET_LANCAR' });
+		const [bank] = await db.insert(s.chartOfAccounts).values({ unitId, kodeAkun: '1-1002', namaAkun: 'Bank BCA', tipeAkun: 'ASET_LANCAR' });
+		const satu = await tanya('jual 3 es teh uji bayar qris');
+		expect(satu.transactionPreviews[0].kas_coa_id).toBe(Number(bank.insertId));
+		const tanpa = await tanya('jual 3 es teh uji');
+		expect(tanpa.transactionPreviews[0].kas_coa_id).toBe(Number(tunai.insertId));
+	});
+
+	it('QRIS di Kasir ikut disebut, termasuk pembayaran campur', async () => {
+		const [o1] = await db.insert(s.posOrders).values({ orderNumber: `${slug}-1`, unitId, createdBy: userId, subtotal: '40000', total: '40000', paymentMethod: 'QRIS', status: 'PAID', createdAt: `${kal.kemarin} 10:00:00` });
+		const [o2] = await db.insert(s.posOrders).values({ orderNumber: `${slug}-2`, unitId, createdBy: userId, subtotal: '50000', total: '50000', paymentMethod: 'TUNAI', status: 'PAID', createdAt: `${kal.kemarin} 11:00:00` });
+		await db.insert(s.posPayments).values([{ orderId: Number(o2.insertId), method: 'TUNAI', amount: '30000' }, { orderId: Number(o2.insertId), method: 'QRIS', amount: '20000' }]);
+		const r = await tanya('yang bayar qris kemarin berapa');
+		expect(r.reply).toContain('Di Kasir tercatat **Rp60.000** dari 2 pesanan QRIS');
+		expect(r.reply).not.toContain('Belum ada omzet QRIS');
+		for (const o of [o1, o2]) await db.delete(s.posOrders).where(eq(s.posOrders.id, Number(o.insertId)));
+	});
+
+	it('tadi malam = kemarin', async () => {
+		expect((await tanya('semalam beli gula 20rb')).transactionPreviews[0].tanggal).toBe(kal.kemarin);
 	});
 });

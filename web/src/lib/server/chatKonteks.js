@@ -281,7 +281,7 @@ export function perintahAksi(teks) {
 	if (/\b(tambah(kan|in)?|buat(kan)?|bikin(in)?|masukkan)\s+(produk|menu|barang|item)\b(?!\s+belanja)/.test(t)) return 'tambah_produk';
 	if (/\b(ubah|ganti|naikkan|turunkan|set|atur|jadikan|update)\b.*\bharga\b/.test(t)) return 'ubah_harga';
 	if (/\bharga\b(?!.*\b(naik|turun)\b).*\b(jadi|menjadi|diganti|diubah)\b.*\d/.test(t)) return 'ubah_harga';
-	if (!ADA_UANG.test(hapusTanggal(t)) && /\b(tambah(kan|in)?|masukkan|isi|update|ubah|kurangi|set)\s+(stok|persediaan)\b|\bstok\b.*\b(nambah|bertambah|tambah|berkurang)\b.*\d/.test(t)) return 'ubah_stok';
+	if (!ADA_UANG.test(hapusTanggal(t)) && /\b(tambah(kan|in)?|nambah(in)?|masukkan|isi|update|ubah|kurangi|set)\s+(stok|persediaan)\b|\bstok\b.*\b(nambah|bertambah|tambah|berkurang)\b.*\d/.test(t)) return 'ubah_stok';
 	if (/\b(ubah|ganti|ralat|koreksi|edit|betulkan|benerin|revisi)\b/.test(t) && waktuLalu.test(t)) return 'ubah_transaksi';
 	if (/\b(tadi|barusan|terakhir)\b.*\b(salah|harusnya|seharusnya)\b/.test(t)) return 'ubah_transaksi';
 	return null;
@@ -289,6 +289,9 @@ export function perintahAksi(teks) {
 
 const ARAH_MASUK = /\b((?:pencairan|cair(?:an)?)\s+(?:gofood|grabfood|shopeefood|shopee|tokopedia|lazada|tiktok|gojek|grab|qris)|pendapatan|pemasukan|penjualan|omzet|omset|penghasilan|terjual|laku|jual|jualan|menjual|terima|menerima|diterima|dibayar|dapat|dapet|pesanan|orderan|uang\s+masuk|dari\s+(pelanggan|pembeli|customer|konsumen))\b|^masuk\s+(rp|\d)/i;
 const ARAH_KELUAR = /\b((?:komisi|potongan|admin|fee)\s+(?:gofood|grabfood|shopeefood|shopee|tokopedia|lazada|tiktok|gojek|grab|bank)|pengeluaran|biaya|beban|beli|membeli|belanja|belanjaan|bayar|bayarin|membayar|gaji|gajian|upah|sewa|ongkir|ongkos|kulakan|restock|nyetok|terpakai|kepake|uang\s+keluar|keluar\s+uang|ambil\s+uang|ke\s+(supplier|pemasok|vendor))\b/i;
+
+// "isi pulsa 20rb dibayar pakai gopay": hanya cara bayarnya, bukan tanda uang masuk
+const DIBAYAR_VIA = /\b(?:di)?bayar(?:nya)?\s+(?=(?:pakai|pake|pk|via|lewat|dengan)\s+(?:qris|transfer|tf|tunai|cash|gopay|ovo|dana|shopeepay|debit|bca|bri|bni|bsi|mandiri)\b)/gi;
 
 /**
  * Arah transaksi yang tegas dari kata kunci ("pendapatan" → Masuk, "beli" → Keluar); null bila ragu
@@ -298,6 +301,12 @@ const ARAH_KELUAR = /\b((?:komisi|potongan|admin|fee)\s+(?:gofood|grabfood|shope
  * @returns {'Masuk' | 'Keluar' | null}
  */
 export function arahDariTeks(teks) {
+	const tanpaCara = String(teks || '').replace(DIBAYAR_VIA, ' ');
+	return (tanpaCara !== String(teks || '') && arahInti(tanpaCara)) || arahInti(teks);
+}
+
+/** @param {string} teks @returns {'Masuk' | 'Keluar' | null} */
+function arahInti(teks) {
 	const asli = String(teks || '').trim();
 	// Pilihan tegas dari tombol "Catat uang masuk: …"
 	const tegas = /^(?:catat\s+)?uang\s+(masuk|keluar)\s*:/i.exec(asli);
@@ -450,6 +459,8 @@ export function pecahTransaksi(teks) {
 
 /** "bayar utang bu siti 50rb": siapa yang membayar tidak jelas → tanyakan. @param {string} teks */
 export function arahMeragukan(teks) {
+	const tanpaCara = String(teks || '').replace(DIBAYAR_VIA, ' ');
+	if (tanpaCara !== teks && arahDariTeks(tanpaCara)) teks = tanpaCara;
 	const t = String(teks || '');
 	// Bukan transaksi kas biasa atau siapa yang membayar tidak jelas → tanya dulu
 	if (/\bditanggung\b|\bpotong(an)?\s+gaji\b|^(?:total\s+\d|(?:bayar\s+)?(?:pakai\s+)?uang\s+(?:rp\.?\s*)?\d).*\bbeli\b|^(uang\s+)?(kurang|lebih)\s+bayar\b|\b(voucher|kupon)\b(?!\s+(wifi|listrik|game|internet))|\bretur\b.*\bke\s+(supplier|pemasok|agen|toko|vendor)\b|\b(beli|belanja)\b.*\b(retur|diretur|dikembalikan)\b/i.test(t)) return true;
@@ -546,8 +557,10 @@ export function tanggalTerdeteksi(teks, sekarang = new Date()) {
 	// 11/11/2026, 11-11-26, (tgl) 11/11 — tanpa tahun wajib dua digit atau diawali "tanggal" (hindari "1/2 kg")
 	cari(/(?:\b(tanggal|tgl\.?)\s*)?\b(\d{1,2})[/-](\d{1,2})(?:[/-](20\d{2}|\d{2}))?\b/, (m) => {
 		// "beli gula 20rb 5/11" di ujung kalimat = 5 November, kecuali pecahan ukuran (1/2, 3/4)
-		const ujung = m[0].includes('/') && /^\s*(?:$|,)/.test(t.slice(m.index + m[0].length)) && /\d|\b(omzet|omset|pengeluaran|pemasukan|penjualan|untung|laba)\b/.test(t.slice(0, m.index)) && !/^(1\/[2-8]|2\/3|3\/4)$/.test(m[0].trim());
+		const ujung = m[0].includes('/') && /^\s*(?:$|,|(?:(?:di)?bayar(?:nya)?\s+)?(?:(?:pakai|pake|via|lewat)\s+)?(?:qris|transfer|tf|tunai|cash|gopay|ovo|dana|debit)\s*$)/.test(t.slice(m.index + m[0].length)) && /\d|\b(omzet|omset|pengeluaran|pemasukan|penjualan|untung|laba)\b/.test(t.slice(0, m.index)) && !/^(1\/[2-8]|2\/3|3\/4)$/.test(m[0].trim());
 		if (!m[4] && !m[1] && !ujung && (m[2].length < 2 || m[3].length < 2)) return null;
+		// "telur 10-12 butir": kisaran jumlah, bukan 10 Desember
+		if (!m[4] && !m[1] && m[0].includes('-') && /^\s*(butir|kg|kilo|biji|buah|pcs|gelas|cup|porsi|bungkus|botol|liter|ons|gram|gr|ekor|ikat|orang|lembar|dus|pak|pack|karung|menit|jam(?!\s+berapa)|hari|minggu|bulan|rb|ribu|k|jt|juta)\b/.test(t.slice(m.index + m[0].length))) return null;
 		const y = m[4] ? (m[4].length === 2 ? 2000 + Number(m[4]) : Number(m[4])) : k.y;
 		return sah(y, Number(m[3]) - 1, Number(m[2]), Boolean(m[4]));
 	});
@@ -559,7 +572,7 @@ export function tanggalTerdeteksi(teks, sekarang = new Date()) {
 		return Number(hasilTgl.slice(8)) === Number(m[1]) ? hasilTgl : null;
 	});
 	// tanggal 11 (bulan berjalan)
-	cari(/\b(?:tanggal|tgl\.?)\s*(\d{1,2})\b(?!\s*(?:hari|bulan|jam|x|kali))/, (m) => {
+	cari(/\b(?:tanggal|tgl\.?)\s*(\d{1,2})\b(?!\s*(?:hari|bulan|jam(?!\s+berapa)|x|kali))/, (m) => {
 		const d = Number(m[1]);
 		if (d < 1 || d > 31) return null;
 		let hasilTgl = tgl(k.y, k.m0, d);

@@ -131,6 +131,24 @@ function produkUtuh(teks, daftar) {
 	return n;
 }
 
+// "20-25rb", "antara 20rb sampai 25rb", "25rb cashback 5rb", "3 es teh kurang 3rb": jumlah akhirnya harus ditanyakan
+const HARGA_RANCU = /^(?!.*\b\d{1,3}\s+(?!rb|ribu|k\b|jt|juta)[a-z]).*\b(?:dan|sama|,)\b.*\bmasing[-\s]*masing\b.*(?:\d\s*(?:rb|ribu|k|jt|juta)\b|\d{4,}|\d\.\d{3})|\bantara\s+(rp\.?\s*)?\d|\d(rb|ribu|k|jt|juta)?\s*(-|s\/d|sampai|sampe|hingga|atau)\s*(rp\.?\s*)?\d[\d.,]*\s*(rb|ribu|k|jt|juta)\b|\d\s*(rb|ribu|k|jt|juta)\s+(cashback|potongan|potong|diskon|nego|ditawar|turun|naik)\s+(rp\.?\s*)?\d[\d.,]*\s*(rb|ribu|k|jt|juta)|\b(jual|laku|terjual)\b.*\d\s+kurang\s+(rp\.?\s*)?\d/i;
+
+/**
+ * Cara bayar di ujung kalimat ("jual 2 es teh, 1 bubur bayar qris") berlaku untuk semua barang yang sejenis, dan
+ * kata "bayar" di situ bukan tanda pengeluaran. Hanya untuk kalimat yang berisi lebih dari satu transaksi.
+ * @param {string} pesan @param {string} tanggal
+ * @returns {{ inti: string, metode: NonNullable<ReturnType<typeof metodeDariTeks>>, semua: boolean } | null}
+ */
+function caraBayarUjung(pesan, tanggal) {
+	const m = /^(.*\d.*?)[\s,]+((?:semua(?:nya)?\s+)?(?:(?:di)?bayar(?:nya)?\s+)?(?:(?:pakai|pake|pk|via|lewat|dengan|by)\s+)?(?:qris|transfer|tf|trf|tunai|cash|kontan|gopay|ovo|dana|shopeepay|debit|bca|bri|bni|bsi|mandiri)(?:\s+(?:semua(?:nya)?|bca|bri|bni|bsi|mandiri))?)((?:\s+(?:tadi|kemarin|tanggal|tgl|hari|\d|pagi|siang|sore|malam).*)?)$/is.exec(pesan.trim());
+	if (!m || (m[3] && /[a-z]{2}/i.test(hapusTanggal(m[3]).replace(/\b(tadi|kemarin|lusa|hari|ini|yang|lalu|pagi|siang|sore|malam)\b/gi, '')))) return null;
+	const metode = metodeDariTeks(m[2]);
+	const inti = `${m[1]}${m[3]}`;
+	if (!metode || !(jumlahNominal(hapusTanggal(inti)) > 1 || pecahKejadian(inti, tanggal) || pecahKejadian(pesan, tanggal))) return null;
+	return { inti, metode, semua: !metodeDariTeks(m[1]) };
+}
+
 /**
  * Ubah perintah transaksi menjadi kartu pratinjau. Kalimat dengan satu nominal memakai pengurai yang sama
  * dengan form entri (uraikanTransaksi: produk, akun lawan, akun kas sesuai metode bayar); kalimat berisi
@@ -141,6 +159,26 @@ function produkUtuh(teks, daftar) {
  * @returns {Promise<any[]>}
  */
 async function pratinjauTransaksi(unitId, pesan, tanggal) {
+	const bayar = caraBayarUjung(pesan, tanggal);
+	const kartu = await uraiKartu(unitId, bayar?.inti ?? pesan, tanggal);
+	if (!bayar || !kartu.length) return kartu;
+	const akhir = kartu[kartu.length - 1];
+	const kas = pilihAkunKas(/** @type {any} */ (await daftarAkun(unitId)), bayar.metode);
+	// Arah atau tanggalnya berbeda-beda → cara bayar hanya untuk transaksi yang terakhir disebut
+	const sejenis = bayar.semua && kartu.every((x) => x.kategori === akhir.kategori && x.tanggal === akhir.tanggal);
+	return kartu.map((x) => (sejenis || x === akhir ? { ...x, metode: LABEL_METODE[bayar.metode], kas_coa_id: kas ?? x.kas_coa_id } : x));
+}
+
+/**
+ * Ubah perintah transaksi menjadi kartu pratinjau. Kalimat dengan satu nominal memakai pengurai yang sama
+ * dengan form entri (uraikanTransaksi: produk, akun lawan, akun kas sesuai metode bayar); kalimat berisi
+ * beberapa nominal dipecah oleh model, lalu akunnya dipilih dengan aturan yang sama.
+ * @param {number} unitId
+ * @param {string} pesan
+ * @param {string} tanggal  YYYY-MM-DD
+ * @returns {Promise<any[]>}
+ */
+async function uraiKartu(unitId, pesan, tanggal) {
 	// Ungkapan tanggal dibuang dulu: "11 november 2026" bukan nominal atau jumlah barang
 	// "jual 8 es teh plus ongkir 10rb": ongkir ditagih ke pembeli atau dibayar sendiri? Jangan ditebak.
 	if (/\b(jual|laku|terjual)\b/i.test(pesan) && /\b(ongkir|ongkos\s+kirim)\b/i.test(pesan) && jumlahNominal(hapusTanggal(pesan)) === 1) return [];
@@ -151,6 +189,7 @@ async function pratinjauTransaksi(unitId, pesan, tanggal) {
 			.where(and(eq(products.unitId, unitId), isNull(products.deletedAt)))
 			.limit(300)
 		: [];
+	if (HARGA_RANCU.test(hapusTanggal(pesan))) return [];
 	const kejadian = pecahKejadian(pesan, tanggal);
 	// Dua waktu disebut tetapi tidak bisa dipisah dengan pasti → ditanyakan, jangan ada bagian yang hilang
 	if (!kejadian && /\bkemarin\b/i.test(pesan) && /\bhari\s+ini\b/i.test(pesan)) return [];
@@ -160,7 +199,7 @@ async function pratinjauTransaksi(unitId, pesan, tanggal) {
 	if (kejadian && !satuPenjualan) {
 		const kartu = [];
 		for (const x of kejadian) {
-			const satu = await pratinjauTransaksi(unitId, x.teks, x.tanggal);
+			const satu = await uraiKartu(unitId, x.teks, x.tanggal);
 			// Satu bagian saja tidak jelas → jangan menampilkan kartu yang tidak lengkap
 			if (!satu.length) return [];
 			kartu.push(...satu);
@@ -188,9 +227,10 @@ async function pratinjauTransaksi(unitId, pesan, tanggal) {
 			const total = barang.reduce((a, b) => a + b.qty * Number(b.produk.hargaJual), 0);
 			const disebut = nominalDariTeks(bersih);
 			const kartu = [];
+			const akun = await daftarAkun(unitId);
 			for (const b of barang) {
 				const u = await uraikanTransaksi(db, unitId, `jual ${b.qty} ${b.produk.nama}`, { tanpaAI: true });
-				kartu.push({ kategori: 'Masuk', nominal: b.qty * Number(b.produk.hargaJual), keterangan: `Penjualan ${b.produk.nama} (${b.qty}x)`, tanggal, metode: LABEL_METODE[/** @type {keyof typeof LABEL_METODE} */ (metodeDariTeks(bersih) || 'TUNAI')] || 'Tunai', coa_id: u.coa_id, kas_coa_id: u.kas_coa_id, product_id: String(b.produk.id), qty: b.qty });
+				kartu.push({ kategori: 'Masuk', nominal: b.qty * Number(b.produk.hargaJual), keterangan: `Penjualan ${b.produk.nama} (${b.qty}x)`, tanggal, metode: LABEL_METODE[/** @type {keyof typeof LABEL_METODE} */ (metodeDariTeks(bersih) || 'TUNAI')] || 'Tunai', coa_id: u.coa_id, kas_coa_id: pilihAkunKas(/** @type {any} */ (akun), metodeDariTeks(bersih)) ?? u.kas_coa_id, product_id: String(b.produk.id), qty: b.qty });
 			}
 			// "dibayar 50rb" lebih besar dari harganya = uang yang disodorkan, selebihnya kembalian
 			if (disebut === 0 || disebut === total || (disebut > total && /\b(dibayar|bayar|uangnya|pakai\s+uang)\s+(rp\.?\s*)?\d/i.test(bersih))) return kartu;
@@ -200,6 +240,9 @@ async function pratinjauTransaksi(unitId, pesan, tanggal) {
 	if (jumlahNominal(bersih) <= 1) {
 		const u = await uraikanTransaksi(db, unitId, bersih, { panggilAI: panggilDanCatat('transaksi') });
 		if (!(u.nominal > 0)) return [];
+		// "3 es teh extra gula 1rb": total jauh di bawah harga daftar → ada kata yang belum dipahami, tanyakan
+		const resmi = u.kategori === 'Masuk' && u.product_id && u.qty >= 2 ? Number(daftarProduk.find((p) => String(p.id) === String(u.product_id))?.hargaJual || 0) : 0;
+		if (resmi > 0 && u.nominal < (resmi * u.qty) / 2 && !/\b(dp|uang\s+muka|nyicil|cicil|baru\s+bayar|kurang\s+bayar|jadi)\b/i.test(bersih)) return [];
 		// Rincian barang ("cup besar 75, cup sedang 18, cup kecil 50") -> satu transaksi dengan rincian di
 		// keterangan; tidak ditebak sebagai satu produk (stoknya tidak dipotong sembarangan)
 		const rinci = rincianBarang(bersih) && !u.product_id;
@@ -485,7 +528,7 @@ export async function POST({ request, cookies }) {
 			// Model tidak tersedia dan kalimatnya tidak menyebut arah → tanyakan, jangan ditebak
 			if (pratinjau.length === 1 && pratinjau[0].ragu) return tanyaArah();
 			const previews = pratinjau.map(({ ragu: _ragu, ...x }) => x);
-			if (!previews.length && jumlahNominal(inti) > 1) {
+			if (!previews.length && (jumlahNominal(inti) > 1 || HARGA_RANCU.test(inti))) {
 				return balas({
 					reply: `Ada beberapa angka uang di kalimat ini dan saya belum yakin mana transaksinya, jadi **belum ada yang saya catat**.\n\nPisahkan dengan koma, misalnya *"beli gula 50rb, bayar parkir 5rb"*, atau tulis satu per satu.${dibaca}`,
 					suggestions: ['beli gula 50rb, bayar parkir 5rb', 'Berapa omzet hari ini?'],

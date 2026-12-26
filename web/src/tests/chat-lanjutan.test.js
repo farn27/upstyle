@@ -166,3 +166,21 @@ describe('juta yang ditulis dengan setengah atau ratusan', () => {
 	it('yang rancu tidak ditebak', () => expect(nominalDariTeks(n('beli mesin sejuta dua'))).toBe(0));
 	it('jumlah barang sesudah juta tidak ikut dijumlahkan', () => expect(n('beli plastik 1jt 200 lembar')).toContain('200 lembar'));
 });
+
+describe('susunan dan ejaan berbeda, maksud sama', () => {
+	it.each([
+		['halo kak beli gula 20rb ya kak makasih', 'beli gula 20rb'],
+		['kak tadi beli gula 20rb', 'tadi beli gula 20rb'],
+		['kak rina bayar 30rb', 'kak rina bayar 30rb'],
+		['hari ini keluar berapa', 'pengeluaran hari ini berapa'],
+		['bualn ini dapat berapa', 'pemasukan bulan ini berapa'],
+		['omzet bulan sekarang', 'omzet bulan ini'],
+		['omzet bulan november', 'omzet november'],
+		['habis berapa buat gula bulan ini', 'pengeluaran gula bulan ini'],
+		['uang kas sekarang berapa', 'saldo kas berapa'],
+		['omzet tadi malam', 'omzet malam kemarin'],
+		['jual 3 gelas es teh harga satuan 6000', 'jual 3 gelas es teh @6000'],
+		['beli gula 25rb nego 20rb', 'beli gula 20rb'],
+		['jual es teh manis 7 hari ini', 'jual es teh manis 7 hari ini']
+	])('%s → %s', (t, harus) => expect(n(t).replace(/\s+/g, ' ').trim()).toBe(harus));
+});
