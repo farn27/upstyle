@@ -36,7 +36,7 @@ const SINGKATAN = {
 /** Bahasa sehari-hari → kata baku. Bukan salah ketik, jadi tidak ditampilkan sebagai "saya baca sebagai …". */
 const GAUL = {
 	seceng: '1rb', noceng: '2rb', goceng: '5rb', ceban: '10rb', noban: '20rb', goban: '50rb', catet: 'catat',
-	beliin: 'beli', bayarin: 'bayar', kejual: 'terjual', kejualan: 'terjual', dapet: 'dapat', duit: 'uang', abis: 'habis', rame: 'ramai', gede: 'besar',
+	masukin: 'masukkan', balikin: 'kembalikan', kembaliin: 'kembalikan', beliin: 'beli', bayarin: 'bayar', kejual: 'terjual', kejualan: 'terjual', dapet: 'dapat', duit: 'uang', abis: 'habis', rame: 'ramai', gede: 'besar',
 	naikin: 'naikkan', turunin: 'turunkan', lunasin: 'lunasi', ngutang: 'berutang', ngebon: 'berutang',
 	sampe: 'sampai', kalo: 'kalau', klo: 'kalau', trus: 'terus', belom: 'belum', pengin: 'pengen', kepake: 'terpakai',
 	orderan: 'pesanan', "jum'at": 'jumat', ampe: 'sampai', buatin: 'buatkan', bandingin: 'bandingkan', gimana2: 'gimana'
@@ -51,7 +51,7 @@ const KOSAKATA = [
 	'produk', 'persediaan', 'restock', 'terlaris', 'menipis', 'kesehatan', 'analisis', 'bandingkan', 'perbandingan',
 	'belanja', 'pembelian', 'karyawan', 'pelanggan', 'supplier', 'piutang', 'hutang', 'tagihan', 'keuangan',
 	'tampilkan', 'tunjukkan', 'kenapa', 'bagaimana', 'januari', 'februari', 'agustus', 'september', 'oktober',
-	'november', 'desember', 'pengingat', 'grafik', 'rata-rata'
+	'november', 'desember', 'terjual', 'listrik', 'pembayaran', 'pengingat', 'grafik', 'rata-rata'
 ];
 
 /** Kata umum yang TIDAK boleh "dikoreksi" walau mirip kata kunci. */
@@ -127,6 +127,12 @@ export function angkaDariKata(teks) {
 			i++;
 			continue;
 		}
+		// "86 ribu dua hari lalu": "ribu" milik 86, "dua" milik harinya
+		if (/^(ribu|juta|miliar)$/i.test(token[i]) && /\d$/.test(keluar.join('').trimEnd())) {
+			keluar.push(token[i]);
+			i++;
+			continue;
+		}
 		// kumpulkan deret kata bilangan (diselingi spasi)
 		/** @type {string[]} */
 		const deret = [];
@@ -135,7 +141,22 @@ export function angkaDariKata(teks) {
 			if (!/^\s+$/.test(token[j])) deret.push(token[j].toLowerCase());
 			j++;
 		}
-		const nilai = hitungDeret(deret);
+		// "lima puluh ribu dua hari lalu": bilangan kedua milik keterangan waktu/jumlah, bukan 50.002
+		const berikut = (token[j + 1] || '').toLowerCase();
+		const ribu = Math.max(deret.lastIndexOf('ribu'), deret.lastIndexOf('juta'), deret.lastIndexOf('miliar'));
+		if (ribu >= 0 && ribu < deret.length - 1 && /^(hari|minggu|pekan|bulan|tahun|jam|kali|kilo|kg|liter|porsi|cup|gelas|pcs|biji|buah|bungkus|botol|dus|tabung|orang)\b/.test(berikut)) {
+			const depan = hitungDeret(deret.slice(0, ribu + 1));
+			const belakang = hitungDeret(deret.slice(ribu + 1));
+			if (depan != null && belakang != null) {
+				keluar.push(`${depan} ${belakang}`);
+				i = j;
+				continue;
+			}
+		}
+		// "dua empat ribu": 24 ribu atau 2 buah × 4 ribu? Dibiarkan supaya ditanyakan, bukan ditebak
+		const SATUAN = /^(satu|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan)$/;
+		const rancu = deret.some((k, a) => SATUAN.test(k) && SATUAN.test(deret[a + 1] || ''));
+		const nilai = rancu ? null : hitungDeret(deret);
 		if (nilai == null || (deret.length === 1 && /^(se|setengah)$/.test(deret[0]))) {
 			keluar.push(...token.slice(i, j));
 		} else {
@@ -184,6 +205,123 @@ function hitungDeret(deret) {
 
 const BULAN_POLA = '(januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember|jan|feb|mar|apr|jun|jul|agu|sep|okt|nov|des)';
 
+/** Sapaan di depan kalimat. "kak"/"bang"/"mas" hanya dibuang bila bukan awal nama ("kak maya bayar …"). */
+const SAPAAN_DEPAN = /^(?:(?:halo|hallo|hai|hei|hi|min|mimin|admin|gan|eh|oh\s+iya|oh\s+ya|btw|permisi|mohon\s+maaf|maaf|assalamualaikum|asalamualaikum|kak|bang|bro|mas|mbak|sis|bos)\b(?:\s*[,.!]+\s*|\s+(?=(?:kak|bang|min|admin|bro|mas|mbak)\s*,|(?:saya|aku|mau|rp|\d[\d.,]*(?:rb|ribu|k|jt|juta)?|tolong|catat|input|beli|belanja|bayar|bayarin|jual|laku|terjual|kejual|dapat|dapet|habis|abis|omzet|omset|pengeluaran|pemasukan|pendapatan|penjualan|uang|duit|berapa|brp|stok|harga|cek|untung|laba|udah|sudah|tadi|kemarin|besok|hari|tanggal|tgl|tambah|hapus|ubah|yang|produk|apa|siapa|kapan|gimana|kenapa)\b)|(?<=halo|hallo|hai|hei|hi|min|mimin|admin|gan|eh|iya|ya|btw|permisi|maaf|assalamualaikum|asalamualaikum)\s+))+/;
+
+/**
+ * Bentuk tulisan yang sama artinya disatukan dulu: pesan beberapa baris, "75rebu", "tgl. 5", "1 juta 500 ribu", emoji.
+ * @param {string} teks  huruf kecil
+ */
+/** Kata Jawa/Sunda/Cirebon yang lazim terselip di chat pemilik usaha @type {[RegExp, string][]} */
+const DAERAH = [
+	[/\b(?:dina\s+iki|dino\s+iki|dinten\s+ayeuna|dina\s+ieu|poe\s+ieu|dinten\s+ieu)\b/g, 'hari ini'],
+	[/\b(?:wingi|kamari)\b/g, 'kemarin'],
+	[/\b(?:piro|sabaraha|pira)\b/g, 'berapa'],
+	[/\b(?:tuku|meuli|mundut)\b/g, 'beli'],
+	[/\b(?:adol|ngajual|ngical)\b/g, 'jual'],
+	[/\bpayu\b/g, 'laku'],
+	[/\b(?:entuk|oleh|kenging|meunang)\s+(?=(?:duit|uang|artos)\b)/g, 'dapat '],
+	[/\b(?:duite|duit|artos)\b/g, 'uang'],
+	[/\bmlebu\b/g, 'masuk'],
+	[/\bmetu\b/g, 'keluar'],
+	[/\bmayar\b/g, 'bayar'],
+	[/\b(?:soko|seko|tina|saking)\s+(?:dodolan|jualan|icalan)\b/g, 'dari jualan'],
+	[/\bgulo\b/g, 'gula'],
+	[/(\d)\s*ewu\b/g, '$1rb'],
+	[/\bsatus\s+ewu\b/g, '100rb'], [/\brong\s*atus\s+ewu\b/g, '200rb'], [/\bseket\s+ewu\b/g, '50rb'], [/\bselawe\s+ewu\b/g, '25rb'],
+	[/\brong\s*puluh\s+ewu\b/g, '20rb'], [/\btelung\s*puluh\s+ewu\b/g, '30rb'], [/\bpatang\s*puluh\s+ewu\b/g, '40rb'], [/\bsepuluh\s+ewu\b/g, '10rb'], [/\blimang\s+ewu\b/g, '5rb'], [/\brong\s+ewu\b/g, '2rb']
+];
+const UANG_K = '(?:rp\\.?\\s*)?\\d[\\d.,]*\\s*(?:rb|ribu|k|jt|juta)|(?:rp\\.?\\s*)?\\d{1,3}(?:\\.\\d{3})+|(?:rp\\.?\\s*)?\\d{4,}';
+const UKURAN = 'kg|kilo|liter|dus|pak|pack|karung|sak|galon|tabung|ikat|kotak|bal|papan|butir|ekor|meter|lembar|roll?|kaleng|sachet|renceng';
+
+/** @param {string} teks */
+function satukanBentuk(teks) {
+	let t = DAERAH.reduce((x, [dari, ke]) => x.replace(dari, ke), teks)
+		.replace(/[ \t]*[\r\n]+[ \t]*/g, ', ')
+		.replace(/[\p{Extended_Pictographic}\u200d\ufe0f]/gu, ' ')
+		.replace(/\s+/g, ' ')
+		.trim()
+		.replace(/(\d)\s*(?:rebu|rbu|ribuan|rebuan)\b/g, '$1rb')
+		.replace(/(\d)\s*(?:jeti|jutaan)\b/g, '$1jt')
+		// "Rp 24.000,00" → 24.000; "24,000" → 24.000 (tetapi "1,250 kg" tetap ukuran); "2 rts" → 200 ribu
+		.replace(/(\d{1,3}(?:\.\d{3})+),(?:00|-)(?!\d)/g, '$1')
+		.replace(/\b(\d{1,3}(?:,000)+|\d{1,3}(?:,\d{3}){2,}|(?<=rp\.?\s*)\d{1,3},\d{3})\b(?!\s*(?:kg|kilo|gr|gram|liter|l|ml|ton|meter|rb|ribu|k|jt|juta)\b)/g, (x) => x.replace(/,/g, '.'))
+		.replace(/\b(\d)\s*(?:rts|ratus)\s*(?:rb|ribu)\b/g, (_x, a) => `${a}00rb`)
+		.replace(/\brebu\b/g, 'ribu')
+		.replace(/\b(?:tgl|tanggal)\.?\s*(?=\d)/g, 'tanggal ')
+		.replace(/\bke?m[a-z]{2,5}n\s+lusa\b|\blusa\s+kemarin\b/g, '2 hari lalu')
+		.replace(/,\s*-(?=\s|$)/g, '')
+		// "tgl 20-25" = rentang; "20-12" tetap 20 Desember
+		.replace(/\btanggal\s+(\d{1,2})\s*-\s*(\d{1,2})\b(?![-/]\d)/g, (x, a, b) => (Number(b) > 12 && Number(b) <= 31 && Number(a) < Number(b) ? `tanggal ${a} sampai ${b}` : x))
+		.replace(/\b(per|tiap|menurut|berdasarkan)\s+cara\s+(?:bayar|pembayaran)\b/g, '$1 metode')
+		// "beli gula 24rb lebih murah dari kemarin": pembanding harga, bukan tanggal transaksi
+		.replace(/^((?:catat\s+)?(?:beli|belanja|kulakan)\b.*\d.*?)[\s,]+(?:lebih\s+|agak\s+)?(?:murah|mahal|naik|turun)\s+(?:dari|dibanding|daripada)(?:pada)?\s+(?:yang\s+)?(?:kemarin|(?:minggu|bulan)\s+(?:lalu|kemarin))\s*$/, '$1')
+		.replace(/\b(hari|minggu|pekan|bulan|tahun)\s+(?:yang|yg)\s+lalu\b/g, '$1 lalu')
+		.replace(/\bkemarin\s+(?:dulu|dl)\b/g, '2 hari lalu')
+		// "omzet 2025" = tahun, bukan Rp2.025
+		.replace(/\b(omzet|omset|pengeluaran|pemasukan|pendapatan|penjualan|untung|keuntungan|laba|penghasilan)(nya)?\s+(20[12]\d)(?=\s*(?:$|[?!]|berapa|gimana|kak|ya|dong))/g, '$1$2 tahun $3')
+		.replace(/\b(masing|rata|kira)2\b/g, '$1-$1')
+		.replace(/\brata\s+rata\b/g, 'rata-rata')
+		// "laku 10 sate harga 3500an" → "@3500"
+		.replace(new RegExp(`\\bharga(?:nya)?\\s+(${UANG_K})\\s*-?an\\b`, 'g'), '@$1')
+		// "12rb x 2" → "2 x 12rb"
+		.replace(new RegExp(`(${UANG_K})\\s*(?:x|×|kali)\\s*(\\d{1,3})\\b(?!\\s*(?:rb|ribu|k|jt|juta)\\b|[.,]\\d)`, 'g'), '$2 x $1')
+		// "2 kg sekilonya 12rb", "2kg per kg 12rb", "2kg a 12rb" → "2 kg @12rb"
+		.replace(new RegExp(`(\\b\\d+(?:[.,]\\d+)?\\s*(?:${UKURAN})\\b.*?)\\s(?:harga(?:nya)?\\s+)?(?:per\\s*(?:${UKURAN})|se(?:${UKURAN})|a)(?:nya)?\\s+(?:harga(?:nya)?\\s+)?(?=${UANG_K})`, 'g'), '$1 @')
+		// "tadi ada yang beli es teh 2" = penjualan
+		.replace(/^((?:(?:min|kak|tolong|dong|catat(?:kan|in)?|catet(?:in)?|tadi|barusan|kemarin|hari\s+ini|pagi|siang|sore|malam|itu|ya|jadi|gini)\s+)*)(?:ada\s+)?(?:(?:pembeli|pelanggan|customer|orang)(?:\s+yang)?|(?<=ada\s)yang)\s+(?:mem)?beli\b(?!.*(?:\?|\b(?:berapa|siapa|apa|kapan|gak|ga|nggak|tidak)\b))/, '$1jual')
+		// "x3" / "3x" sebagai jumlah barang; "3 x 6000" tetap perkalian
+		.replace(/\b(\d{1,3})\s*x\b(?!\s*(?:rp\.?\s*)?\d|\s*(?:lipat|sehari|seminggu|sebulan))/g, '$1')
+		.replace(/(?<!\d\s*)\bx\s*(\d{1,3})\b(?!\s*(?:rb|ribu|k|jt|juta)\b)/g, '$1')
+		// Daftar: "1) … 2) …", "* … * …", "… & …", "24rb/beli …"
+		.replace(/^\s*1\s*[).]\s+(?=.*\s2\s*[).]\s)(.*)$/, (_x, isi) => isi.replace(/[\s,]+\d{1,2}\s*[).]\s+/g, ', '))
+		.replace(/^[*•-]\s+/, '')
+		.replace(/\s+[*•]\s+/g, ', ')
+		.replace(/\s+&\s+/g, ' dan ')
+		.replace(/\s*\/\s*(?=(?:beli|bayar|jual|laku|belanja)\b)/g, ', ')
+		.replace(/\b(?:(?:dari|sejak|mulai)\s+)?awal\s+bulan\s+(sampai|sampe|hingga|s\/d|-)\s+(?:tanggal\s+)?(?=\d)/g, 'tanggal 1 $1 tanggal ')
+		.replace(/\b(?:dari|sejak|mulai)\s+awal\s+bulan(?:\s+ini)?\b(?!\s+(?:lalu|kemarin))/g, 'bulan ini')
+		.replace(/\b(?:dari|sejak|mulai)\s+awal\s+tahun(?:\s+ini)?\b(?!\s+(?:lalu|kemarin))/g, 'tahun ini');
+	const tanpaSapaan = t.replace(SAPAAN_DEPAN, '');
+	if (tanpaSapaan.split(' ').length >= 2) t = tanpaSapaan;
+	// Ralat di tengah kalimat: "5, eh 6" → 6, "50rb bukan 40rb" → 50rb
+	const N = '(?:rp\\.?\\s*)?\\d[\\d.,]*(?:\\s*(?:rb|ribu|k|jt|juta)\\b)?';
+	// "bayar 20rb kembalian 5rb" → uang yang benar-benar masuk 15.000
+	t = t.replace(/\b(?:di)?(?:bayar|uang)(?:nya)?\s+(?:rp\.?\s*)?(\d+(?:\.\d{3})*)\s*(rb|ribu|k)?[\s,]+(?:di)?kembali(?:an|in)?(?:nya)?\s+(?:rp\.?\s*)?(\d+(?:\.\d{3})*)\s*(rb|ribu|k)?(?![\w.])/g, (asli, a, b, c, d) => {
+		const n = Number(a.replace(/\./g, '')) * (b ? 1000 : 1) - Number(c.replace(/\./g, '')) * (d ? 1000 : 1);
+		return n > 0 ? `total ${n}` : asli;
+	});
+	return t
+		.replace(new RegExp(`${N}\\s*,?\\s*(?:eh|ralat|maksudnya|maksud\\s+saya)[\\s,]+(?=${N})`, 'g'), '')
+		.replace(new RegExp(`(${N})\\s*,?\\s*bukan\\s+${N}`, 'g'), '$1');
+}
+
+/** "1 juta 500 ribu" / "1jt 200rb" → satu nominal. @param {string} teks */
+const gabungJutaRibu = (teks) =>
+	teks.replace(/\b(\d{1,3})\s*(?:jt|juta)\s+(\d{1,3})\s*(?:rb|ribu|k)\b/g, (_m, a, b) => String(Number(a) * 1_000_000 + Number(b) * 1_000));
+
+/** Isi satu lusin/kodi/pasang; hanya untuk penjualan, karena stok dihitung per buah. */
+const ISI_KEMASAN = { lusin: 12, kodi: 20, pasang: 2 };
+
+/**
+ * "jual 3 lusin es teh" → "jual 36 es teh"; 2 lusin kerupuk harga 20rb per lusin → "24 kerupuk total 40000".
+ * @param {string} teks
+ */
+function hitungLusin(teks) {
+	if (!/\b(jual|terjual|laku|kejual|penjualan)\b/.test(teks)) return teks;
+	const m = /\b(?:(\d{1,3}|setengah|satu)\s*|(se))(lusin|kodi|pasang)\b/.exec(teks);
+	if (!m) return teks;
+	const banyak = m[1] === 'setengah' ? 0.5 : m[2] || m[1] === 'satu' ? 1 : Number(m[1]);
+	const isi = banyak * ISI_KEMASAN[/** @type {keyof typeof ISI_KEMASAN} */ (m[3])];
+	const hasil = teks.replace(m[0], String(isi));
+	return hasil.replace(new RegExp(`(?:@\\s*)(\\d[\\d.,]*)\\s*(rb|ribu|k|jt|juta)?|(\\d[\\d.,]*)\\s*(rb|ribu|k|jt|juta)?\\s*(?:\\/|per|se)\\s*${m[3]}`), (_x, a, b, c, d) => {
+		const angka = a ?? c;
+		const satuan = b ?? d;
+		const n = satuan ? Number(angka.replace(',', '.')) * (/^(jt|juta)$/.test(satuan) ? 1_000_000 : 1_000) : Number(angka.replace(/[.,]/g, ''));
+		return `total ${Math.round(n * banyak)}`;
+	});
+}
+
 /**
  * Rapikan ketikan. `koreksi` mencatat kata yang diubah (untuk ditampilkan "saya baca sebagai …").
  * @param {string} teksAsli
@@ -192,7 +330,7 @@ const BULAN_POLA = '(januari|februari|maret|april|mei|juni|juli|agustus|septembe
 export function normalisasi(teksAsli) {
 	/** @type {{ dari: string, ke: string }[]} */
 	const koreksi = [];
-	let t = String(teksAsli || '').toLowerCase().replace(/\s+/g, ' ').trim();
+	let t = satukanBentuk(String(teksAsli || '').toLowerCase());
 	// huruf berulang ≥3 → 1 ("omzeeet", "pendapataaan")
 	t = t.replace(/([a-z])\1{2,}/g, '$1');
 	// kata dempet dengan angka: "tanggal11" → "tanggal 11", "11nov" → "11 nov", "3hari" → "3 hari"
@@ -202,8 +340,9 @@ export function normalisasi(teksAsli) {
 	const sebelumAngka = t;
 	t = angkaDariKata(t);
 	if (t !== sebelumAngka) koreksi.push({ dari: 'angka dalam kata', ke: 'angka' });
+	t = hitungLusin(t);
 	// per kata: singkatan lalu salah ketik
-	t = t
+	t = gabungJutaRibu(t)
 		.split(' ')
 		.map((kata) => {
 			const inti = kata.replace(/^[^a-z0-9]+|[^a-z0-9-]+$/g, '');

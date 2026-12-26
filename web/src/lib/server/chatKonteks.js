@@ -17,8 +17,8 @@ const HARI_MS = 86_400_000;
 /** Urutan = prioritas bila dibatasi. Semua pola memakai batas kata. */
 /** @type {Topik[]} */
 export const TOPIK = [
-	{ key: 'keuangan', pola: /\b(omzet|omset|pemasukan|pendapatan|pengeluaran|biaya|beban|laba|rugi|untung|profit|keuangan|kas|saldo|uang|cash\s?flow|arus\s?kas|boros|hemat|margin|modal|keuntungan|penghasilan|cuan|belanja|belanjaan|rekap|rangkum|rangkuman)\b/ },
-	{ key: 'produk', pola: /\b(stok|stock|produk|barang|menu|item|laris|terlaris|laku|paling\s+laku|menipis|dead\s?stock|persediaan|inventori|porsi|cup|terjual|harga|dibeli|favorit|distok)\b|\bhabis\b(?!\s+(berapa|rp|\d|buat|untuk))/ },
+	{ key: 'keuangan', pola: /\b(omzet|omset|pemasukan|pendapatan|pengeluaran|biaya|beban|laba|rugi|untung|profit|keuangan|kas|saldo|uang|cash\s?flow|arus\s?kas|boros|hemat|margin|modal|keuntungan|penghasilan|cuan|belanja|belanjaan|rata-rata|rata\s+rata|penjualan|rekap|rangkum|rangkuman)\b/ },
+	{ key: 'produk', pola: /\b(stok|stock|produk|barang|menu|item|laris|terlaris|laku|best\s?seller|paling\s+laku|menipis|dead\s?stock|persediaan|inventori|porsi|cup|terjual|harga|dibeli|favorit|distok)\b|\bhabis\b(?!\s+(berapa|rp|\d|buat|untuk))/ },
 	{ key: 'kasir', pola: /\b(kasir|pos|struk|order|pesanan|metode\s+bayar|qris|shift)\b/ },
 	{ key: 'tren', pola: /\b(tren|trend|grafik|chart|perkembangan|naik|turun|bandingkan|banding|dibanding(kan)?|perbandingan|meningkat|menurun|pertumbuhan|ramai|sepi|sibuk)\b|\bjam\s+berapa\b/ },
 	{ key: 'riwayat', pola: /\b(transaksi|riwayat|catatan|mutasi)\b/ },
@@ -70,7 +70,7 @@ export function sapaan(teks) {
 	return t.length <= 40 && POLA_SAPAAN.test(t);
 }
 
-const POLA_TANYA = /\?\s*$|^(berapa|apa|apakah|kapan|siapa|bagaimana|gimana|kenapa|mengapa|knp|mana|cek|lihat|tampilkan|tunjukkan|tunjukin|daftar|ringkas|rangkum|rekap|jelaskan|analisa|analisis|bandingkan|ada\s+berapa|ada\s+apa|boleh|bisa|tolong\s+(cek|lihat|analisis|jelaskan|rangkum|tampilkan|bandingkan))\b|\b(berapa|apa\s+saja|apa\s+aja|yang\s+mana|ada\s+berapa|gimana|bagaimana|kenapa|mengapa|kah)\b|\b(untung|rugi|cukup|bisa|boleh|aman|sehat|perlu|realistis|bagus|wajar|mahal|murah)\s+(tidak|gak|ga|nggak|enggak)\b|^(jumlah|persediaan|sebut(in|kan)?|daftar|tampilkan|tunjukkan|lihat(kan)?|kasih\s+tau)\b|\bpaling\s+(tidak|gak|ga|nggak|enggak|kurang|sedikit|banyak|laku|laris)\b/i;
+const POLA_TANYA = /\bkapan\b|\b(sudah|udah)\b.*\bbelum\s*(ya|kak|sih)?$|(?<!\d\S*\s)\bsudah\s+belum\b|\blebih\s+baik\b|\bapakah\b|\b(kemahalan|kemurahan)\b|\batau\s+(tidak|gak|ga|nggak|enggak)\b|\bmending(an)?\b|\?\s*$|^(berapa|apa|apakah|kapan|siapa|bagaimana|gimana|kenapa|mengapa|knp|mana|cek|lihat|tampilkan|tunjukkan|tunjukin|daftar|ringkas|rangkum|rekap|jelaskan|analisa|analisis|bandingkan|ada\s+berapa|ada\s+apa|boleh|bisa|tolong\s+(cek|lihat|analisis|jelaskan|rangkum|tampilkan|bandingkan))\b|\b(berapa|apa\s+saja|apa\s+aja|yang\s+mana|ada\s+berapa|gimana|bagaimana|kenapa|mengapa|kah)\b|\b(untung|rugi|cukup|bisa|boleh|aman|sehat|perlu|realistis|bagus|wajar|mahal|murah)\s+(tidak|gak|ga|nggak|enggak)\b|^(jumlah|persediaan|sebut(in|kan)?|daftar|tampilkan|tunjukkan|lihat(kan)?|kasih\s+tau)\b|\bhari\s+apa\b|\btanggal\s+berapa\b|\bpaling\s+(tinggi|rendah|besar|gede|kecil|dikit|mahal|murah|tidak|gak|ga|nggak|enggak|kurang|sedikit|banyak|laku|laris)\b/i;
 
 /**
  * Kalimat tanya / permintaan informasi (bukan perintah mencatat).
@@ -82,24 +82,57 @@ export function kalimatTanya(teks) {
 	return POLA_TANYA.test(String(teks || '').trim());
 }
 
-const KATA_TRANSAKSI = /\b(catat|catatkan|input|masukkan|tambah(kan)?\s+transaksi|pendapatan|pemasukan|pengeluaran|penjualan|omzet|omset|biaya|setoran|beli|membeli|bayar|bayarin|dibayar|belanja|jual|menjual|jualan|terjual|laku|dapat|dapet|terima|menerima|diterima|keluar|masuk|setor|tarik|transfer|kirim|borong|restock|kulakan|sewa|gaji|gajian|upah|ongkir|ongkos|cicil|nyicil|mencicil|lunas|lunasi|melunasi|pelunasan|dp|pesanan|orderan|nyetok|terpakai|kepake|ambil\s+uang)\b/i;
+const KATA_TRANSAKSI = /\b(catat|catatkan|input|masukkan|tambah(kan)?\s+transaksi|pendapatan|pemasukan|pengeluaran|penjualan|omzet|omset|biaya|setoran|beli|membeli|bayar|bayarin|dibayar|belanja|jual|menjual|jualan|terjual|laku|dapat|dapet|terima|menerima|diterima|keluar|masuk|setor|tarik|transfer|kirim|borong|restock|kulakan|sewa|gaji|gajian|upah|ongkir|ongkos|cicil|nyicil|mencicil|lunas|lunasi|melunasi|pelunasan|dp|pesanan|orderan|nyetok|terpakai|kepake|ambil\s+uang|cicilan|pembayaran|borongan|hasil)\b/i;
 const ADA_UANG = /(rp\.?\s*\d|\d[\d.,]*\s*(rb|ribu|k|jt|juta|rban|ribuan)\b|\b\d{4,}\b|\b\d{1,3}(\.\d{3})+\b)/i;
 /** "laku 3 es teh", "5 kopi terjual", "es teh laku 5" — jumlah barang, bukan "3 hari terakhir" */
-const JUAL_BARANG = /\b(jual|terjual|laku)\b/i;
-const JUMLAH_BARANG = /\b\d{1,3}\b(?!\s*(hari(?!\s+ini)|minggu|pekan|bulan|tahun|jam|menit|persen|%|teratas|besar\b))/i;
+const JUAL_BARANG = /\b(jual|terjual|laku|penjualan)\b/i;
+const JUMLAH_BARANG = /(?<!\b(?:bulan|tahun|minggu|jam|pukul)\s)\b\d{1,3}\b(?!\s*(hari(?!\s+ini)|minggu|pekan|bulan|tahun|jam|menit|persen|%|teratas|besar\b))/i;
 
 /** Biaya yang lazim ditulis tanpa kata kerja: "parkir 5rb", "token listrik 100rb". */
 const BIAYA_UMUM = /\b(bensin|bbm|solar|parkir|token|pulsa|kuota|listrik|pdam|wifi|internet|gas|elpiji|iuran|retribusi|servis|service|perbaikan|tukang|upah|gaji|gajian|sewa|kontrakan|ongkir|ongkos|transport|konsumsi|uang\s+makan|makan\s+(siang\s+|malam\s+)?karyawan|pajak|denda|uang\s+sampah|kebersihan|angsuran|thr)\b/i;
 const PENGEMBALIAN = /\b(refund|retur|pengembalian\s+(uang|dana)|(balikin|kembalikan|mengembalikan|balikkan|kembaliin)\s+(uang|dana))\b/i;
+
+const UANG = '(?:rp\\.?\\s*)?\\d[\\d.,]*(?:\\s*(?:rb|ribu|k|jt|juta))?(?:\\s*rupiah)?';
+/** "50rb buat gula", "habis 50rb untuk lampu", "keluar 50rb": uang yang dipakai. */
+const UANG_DIPAKAI = new RegExp(`^${UANG}\\s+(?:buat|untuk)\\b(?!\\s+modal)|\\b(?:habis|keluar)\\s+${UANG}(?![\\w])|\\b(?:keluar|habis)\\s+uang\\b`, 'i');
 
 /** Awalan perintah tegas: "catat …" berarti pengguna memang mau mencatat. */
 const AWALAN_CATAT = /^((bisa|boleh|mohon|minta)\s+)?(tolong\s+)?(catat(kan|in)?|input)\b/i;
 const buangAwalan = (/** @type {string} */ t) => t.replace(/^((bisa|boleh|mohon|minta)\s+)?(tolong\s+)?(catat(kan|in)?|input|masukkan)\s+/i, '');
 
 const ORANG = '(?:bu|ibu|pak|bapak|bpk|mas|mbak|mba|bang|abang|kak|kakak|teh|mang|om|tante|kang|mbok|koh|cik|pelanggan|pembeli|customer|konsumen|tetangga)';
-const ORANG_MEMBAYAR = new RegExp(`^${ORANG}\\b(?:\\s+\\S+){0,2}?\\s+(bayar|membayar|transfer|tf|trf|lunasi|melunasi|lunas|nyicil|cicil|mencicil|setor|dp)\\b`, 'i');
+// "bang asep beli" = orang; "bang beli gula" = sapaan, jadi sesudah gelar wajib ada nama (bukan kata kerja)
+const KERJA = '(?:beli|membeli|belanja|bayar|bayarin|membayar|ambil|jual|catat|isi|habis|keluar|kasih|kirim|transfer|tf|setor|borong|pesan|order|lunasi|cicil)';
+const SUBJEK = `^(?:(?:pelanggan|pembeli|customer|konsumen|tetangga|orang|ada\\s+yang)\\b(?:\\s+(?!${KERJA}\\b)\\S+){0,2}?|${ORANG}(?:\\s+(?!(?:${KERJA}|untuk|buat|rp)\\b)[a-z][a-z.']*){1,2}?)`;
+const ORANG_BELANJA = new RegExp(`${SUBJEK}\\s+(borong|beli|membeli|pesan|order|jajan|ambil(?!\\s+uang))\\b`, 'i');
+const ORANG_MEMBAYAR = new RegExp(`${SUBJEK}\\s+(bayar|membayar|transfer|tf|trf|lunasi|melunasi|lunas|nyicil|cicil|mencicil|setor|dp)\\b`, 'i');
 const KATA_UTANG = /\b(h?utang(nya)?|kasbon(nya)?|bon(nya)?|piutang)\b/i;
 const KATA_LUNAS = /\b(bayar|bayarin|membayar|dibayar|pembayaran|lunas|lunasi|melunasi|pelunasan|nyicil|cicil|mencicil|dicicil|cicilan)\b/i;
+
+const CARA_BAYAR = '(?:qris|tunai|cash|kes|transfer|tf|debit|gopay|ovo|dana|shopeepay)';
+/**
+ * Kalimat tanpa keterangan waktu dan cara bayar, supaya "tadi pagi via qris bu ani bayar 20rb" dibaca
+ * sebagai "bu ani bayar 20rb". "bayar tunai" dibuang hanya bila masih ada kata lain yang menentukan arah.
+ * @param {string} teks
+ */
+function intiKalimat(teks) {
+	const t = buangAwalan(hapusTanggal(String(teks || '').toLowerCase()))
+		.replace(/\b(tadi|barusan|baru\s+saja|kemarin|hari\s+ini)?\s*\b(pagi|siang|sore|malam)(\s+(ini|tadi))?\b|\b(tadi|barusan|kemarin|hari\s+ini|sudah)\b/g, ' ')
+		.replace(new RegExp(`\\b(?:via|pakai|pake|lewat|dengan)\\s+${CARA_BAYAR}\\b`, 'g'), ' ')
+		.replace(/\s{2,}/g, ' ')
+		.replace(/^[\s,.]+/, '')
+		.replace(/^(habis|baru|barusan)\s+(?=(jual|terjual|beli|bayar|belanja|dapat)\b)/, '')
+		.replace(AWALAN_CATAT, '')
+		.trim();
+	const tanpa = t
+		.replace(new RegExp(`\\b(?:di)?bayar(?:nya)?\\s+${CARA_BAYAR}\\b`, 'g'), ' ')
+		.trim()
+		.replace(new RegExp(`^${CARA_BAYAR}\\s+|\\s+${CARA_BAYAR}$`, 'g'), ' ')
+		.replace(/\s{2,}/g, ' ')
+		.trim();
+	if (tanpa === t) return t;
+	return ARAH_MASUK.test(tanpa) || ARAH_KELUAR.test(tanpa) || BIAYA_UMUM.test(tanpa) || ORANG_BELANJA.test(tanpa) || UANG_DIPAKAI.test(tanpa) || PENGEMBALIAN.test(tanpa) ? tanpa : t;
+}
 
 /**
  * Kalimat yang menyebut uang tetapi BELUM (atau tidak jadi) terjadi, sehingga tidak boleh menjadi transaksi:
@@ -117,7 +150,7 @@ export function belumTerjadi(teks) {
 	if (/\bbelum\b(?!\s+(termasuk|sama|dengan|plus|ongkir|ppn))/.test(t)) return 'belum';
 	if (/\b(kalau|kalo|jika|andai(kan)?|seandainya|misal(nya|kan)?|umpama(nya)?)\b/.test(t)) return 'andai';
 	if (/\b(pengen|ingin|mau|semoga)\s+(omzet|untung|laba|pendapatan|penjualan)\b/.test(t)) return 'target';
-	if (/^(harga|di\s+pasar)\b|\b(nawarin|nawari|menawarkan|ditawari|ditawarin)\b/.test(t)) return 'info';
+	if (/^(harga|di\s+pasar)\b|(^|\s)di\s+(pasar|agen|toko|warung|supplier|grosir|indomaret|alfamart)\b(?!.*\b(beli|bayar|belanja|jual|laku)\b)(?<!\b(beli|bayar|belanja|jual|laku|habis|keluar|biaya|pengeluaran|kulakan|pendapatan|pemasukan|dapat|catat)\b.*)|\b(nawarin|nawari|menawarkan|ditawari|ditawarin)\b/.test(t)) return 'info';
 	// "beli gula 50rb buat besok" sudah terjadi; "tadi"/"sudah" menandakan sudah terjadi
 	if (/\b(tadi|sudah|barusan)\b/.test(t)) return null;
 	const inti = t.replace(/\b(buat|untuk|stok)\s+(besok|lusa|nanti|minggu\s+depan)\b/g, ' ').replace(/\b(mau|pengen|ingin)\s+(catat|mencatat|nyatat|input|masukkan)\b/g, ' ');
@@ -146,8 +179,10 @@ export function perintahTransaksi(teks) {
 	const t = String(teks || '').trim();
 	if (!t || kalimatTanya(t) || belumTerjadi(t)) return false;
 	const bersih = hapusTanggal(t);
-	if (ADA_UANG.test(bersih)) return KATA_TRANSAKSI.test(t) || BIAYA_UMUM.test(t) || PENGEMBALIAN.test(t);
-	return JUAL_BARANG.test(t) && JUMLAH_BARANG.test(bersih);
+	if (ADA_UANG.test(bersih)) return KATA_TRANSAKSI.test(t) || BIAYA_UMUM.test(t) || PENGEMBALIAN.test(t) || UANG_DIPAKAI.test(intiKalimat(t));
+	// "penjualan sabun 4-17 desember" = bertanya soal rentang tanggal, bukan menjual 4 sabun
+	if (ORANG_BELANJA.test(intiKalimat(t)) && JUMLAH_BARANG.test(bersih)) return true;
+	return JUAL_BARANG.test(t) && JUMLAH_BARANG.test(bersih) && !rentangTanggal(t.toLowerCase(), kalender());
 }
 
 /**
@@ -156,9 +191,11 @@ export function perintahTransaksi(teks) {
  * @param {string} teks  sudah dinormalisasi
  */
 export function perintahPiutang(teks) {
-	const t = buangAwalan(String(teks || '').toLowerCase().trim());
+	const t = intiKalimat(teks);
 	if (kalimatTanya(t)) return false;
 	if (new RegExp(`^${ORANG}\\b.*\\b(ambil|beli|pesan|order|makan|minum)\\b.*\\bbelum\\s+(bayar|lunas|dibayar)\\b`).test(t)) return true;
+	// "bu ani beli 8 es teh, ngutang", "jual 8 es teh ke bu ani bayarnya besok": barang keluar, uang belum masuk
+	if (JUMLAH_BARANG.test(hapusTanggal(t)) && !/\b(ke|dari)\s+(supplier|pemasok|agen|toko)\b/.test(t) && (JUAL_BARANG.test(t) || new RegExp(`^${ORANG}\\b`).test(t)) && /\b(ngutang|berutang|utang\s+dulu|ngebon|ngasbon|kasbon|belum\s+(bayar|dibayar|lunas)|bayar(nya)?\s+(besok|lusa|nanti|belakangan|minggu\s+depan|bulan\s+depan|pas\s+gajian))\b/.test(t) && !/\b(bayar|lunasi|melunasi|nyicil|cicil)\s+(utang|kasbon)/.test(t)) return true;
 	if (!ADA_UANG.test(hapusTanggal(t))) return false;
 	if (new RegExp(`^${ORANG}\\b(?:\\s+\\S+){0,2}?\\s+belum\\s+(bayar|lunas|transfer)\\b`).test(t) && !BIAYA_UMUM.test(t)) return true;
 	if (KATA_LUNAS.test(t)) return false;
@@ -173,19 +210,24 @@ export function perintahPiutang(teks) {
 export function perintahModal(teks) {
 	const t = String(teks || '').toLowerCase().trim();
 	if (kalimatTanya(t) || belumTerjadi(t) || !ADA_UANG.test(hapusTanggal(t)) || /\b(beli|belanja|bayar)\b/.test(t)) return false;
-	return /\b(setor(an)?|tambah(an|kan)?|nambah|suntik(an)?|masukkan|masuk)\s+modal\b|\bmodal\s+(nambah|tambah(an)?|bertambah|masuk|dari)\b/.test(t);
+	if (/^(saldo|kas|uang)\s+awal\b|^modal\s+(kembalian|receh)\b/.test(t)) return true;
+	if (/^modal\s+(awal|hari\s+ini|jualan|usaha|dagang|pertama|kerja)\b/.test(t)) return !/\bhabis\b/.test(t);
+	return /\b(setor(an)?|tambah(an|kan)?|nambah|suntik(an)?|masukkan|masuk)\s+(uang\s+)?modal\b|\bmodal\s+(nambah|tambah(an)?|bertambah|masuk|dari)\b/.test(t);
 }
 
 /**
  * Uang pinjaman atau pindah kas (setor tunai ke bank, isi saldo GoPay): kas berubah, tetapi bukan omzet atau biaya.
  * @param {string} teks
- * @returns {'pinjaman' | 'pindah_kas' | null}
+ * @returns {'pinjaman' | 'pindah_kas' | 'arisan' | 'pribadi' | null}
  */
 export function bukanOmzetBiaya(teks) {
 	const t = String(teks || '').toLowerCase().trim();
 	if (kalimatTanya(t) || belumTerjadi(t) || !ADA_UANG.test(hapusTanggal(t))) return null;
 	if (/\b(pinjam|pinjem|minjam|minjem|pinjaman|pinjeman|pinjam(in|kan)|pinjemin|meminjam(kan)?)\b/.test(t) && !/\b(bayar|cicil|cicilan|nyicil|angsuran|bunga|beli)\b/.test(t)) return 'pinjaman';
-	if (/\b(setor|tarik)\s+tunai\b|\b(setor|simpan|masukkan|pindah(kan)?)\b.*\bke\s+(bank|rekening|rek|tabungan)\b|\b(top\s?up|isi\s+saldo)\s+(gopay|ovo|dana|shopeepay|e-?money|e-?wallet)\b/.test(t)) return 'pindah_kas';
+	if (/\b(setor|tarik)\s+tunai\b|\b(tarik|narik|ambil)\s+(uang\s+|duit\s+)?(dari|di)\s+(bank|atm|rekening|rek|tabungan)\b|\b(tarik|narik|ambil)\b.*\bdari\s+(bank|atm|rekening|rek|tabungan)\b|\b(setor|simpan|masukkan|pindah(kan)?)\b.*\bke\s+(bank|rekening|rek|tabungan)\b|^(tukar|tuker|nukar|nuker)\s+(uang|duit|receh)\b|\b(top\s?up|isi\s+saldo)\s+(gopay|ovo|dana|shopeepay|e-?money|e-?wallet)\b/.test(t)) return 'pindah_kas';
+	if (/^(?:tolong\s+)?(?:catat(?:kan)?\s+)?uang\s+(?:masuk|keluar)\s*:/.test(t)) return null;
+	if (/\b(?:dapat|menang|terima|narik|tarik)\b.*\barisan\b/.test(t)) return 'arisan';
+	if (/\bprive\b|\b(?:buat|untuk|keperluan|kebutuhan|biaya)\s+(?:keperluan\s+|kebutuhan\s+|jajan\s+|sekolah\s+|beli\s+)?(?:pribadi|saya\s+sendiri|anak|istri|suami|keluarga|rumah\s+tangga)\b(?!\s*-?\s*(?:buah|kos|yatim))|\b(?:jajan|sekolah|spp|uang\s+saku)\s+anak\b|\bbayar\s+arisan\b(?!\s+(?:pasar|pedagang|toko|usaha))/.test(t) && !/\b(?:jual|laku|terjual)\b/.test(t) && (pecahTransaksi(hapusTanggal(t)) || []).length < 2) return 'pribadi';
 	return null;
 }
 
@@ -196,10 +238,12 @@ export function bukanOmzetBiaya(teks) {
  */
 export function alasanTidakDicatat(teks) {
 	if (kalimatTanya(teks)) return 'Ini pertanyaan, bukan transaksi. Belum ada yang dicatat.';
+	if (tanggalMustahil(teks)) return 'Tanggalnya tidak ada di kalender. Belum ada yang dicatat.';
 	if (perintahAksi(teks)) return 'Perintah ini belum bisa dari chat. Belum ada yang dicatat.';
 	if (perintahModal(teks) || bukanOmzetBiaya(teks)) return 'Modal, pinjaman, dan pindah kas bukan omzet atau biaya. Catat di Jurnal Umum.';
 	if (perintahPiutang(teks)) return 'Ini utang pelanggan, uangnya belum masuk. Catat di halaman Piutang.';
 	if (belumTerjadi(teks)) return 'Transaksi ini sepertinya belum terjadi. Kirim lagi setelah uangnya masuk atau keluar.';
+	if (pecahKejadian(teks, kalender().hariIni)) return 'Ada beberapa transaksi dalam satu pesan. Kirim satu transaksi per pesan.';
 	if (arahMeragukan(teks)) return 'Belum jelas uang masuk atau keluar. Awali dengan "uang masuk:" atau "uang keluar:".';
 	if ((pecahTransaksi(hapusTanggal(teks)) || []).length > 1) return 'Ada beberapa transaksi dalam satu pesan. Kirim satu transaksi per pesan.';
 	return null;
@@ -214,7 +258,7 @@ export function perintahAksi(teks) {
 	const t = String(teks || '').toLowerCase().trim();
 	if (!t || kalimatTanya(t) || AWALAN_CATAT.test(t) || /\b(cara|caranya|memori|ingatan)\b/.test(t)) return null;
 	const waktuLalu = /\b(tadi|barusan|terakhir|transaksi|catatan|inputan)\b/;
-	if (/\b(hapus(in|kan)?|batalkan|batalin|cancel|undo)\b/.test(t) && waktuLalu.test(t)) return 'hapus_transaksi';
+	if (/\b(hapus(in|kan)?|batal|batalkan|batalin|cancel|undo)\b/.test(t) && waktuLalu.test(t)) return 'hapus_transaksi';
 	if (/\b(tambah(kan|in)?|buat(kan)?|bikin(in)?|masukkan)\s+(produk|menu|barang|item)\b(?!\s+belanja)/.test(t)) return 'tambah_produk';
 	if (/\b(ubah|ganti|naikkan|turunkan|set|atur|jadikan|update)\b.*\bharga\b/.test(t)) return 'ubah_harga';
 	if (/\bharga\b(?!.*\b(naik|turun)\b).*\b(jadi|menjadi|diganti|diubah)\b.*\d/.test(t)) return 'ubah_harga';
@@ -224,8 +268,8 @@ export function perintahAksi(teks) {
 	return null;
 }
 
-const ARAH_MASUK = /\b(pendapatan|pemasukan|penjualan|omzet|omset|penghasilan|terjual|laku|jual|jualan|menjual|terima|menerima|diterima|dibayar|dapat|dapet|pesanan|orderan|uang\s+masuk|dari\s+(pelanggan|pembeli|customer|konsumen))\b/i;
-const ARAH_KELUAR = /\b(pengeluaran|biaya|beban|beli|membeli|belanja|belanjaan|bayar|bayarin|membayar|gaji|gajian|upah|sewa|ongkir|ongkos|kulakan|restock|nyetok|terpakai|kepake|uang\s+keluar|keluar\s+uang|ambil\s+uang|ke\s+(supplier|pemasok|vendor))\b/i;
+const ARAH_MASUK = /\b((?:pencairan|cair(?:an)?)\s+(?:gofood|grabfood|shopeefood|shopee|tokopedia|lazada|tiktok|gojek|grab|qris)|pendapatan|pemasukan|penjualan|omzet|omset|penghasilan|terjual|laku|jual|jualan|menjual|terima|menerima|diterima|dibayar|dapat|dapet|pesanan|orderan|uang\s+masuk|dari\s+(pelanggan|pembeli|customer|konsumen))\b|^masuk\s+(rp|\d)/i;
+const ARAH_KELUAR = /\b((?:komisi|potongan|admin|fee)\s+(?:gofood|grabfood|shopeefood|shopee|tokopedia|lazada|tiktok|gojek|grab|bank)|pengeluaran|biaya|beban|beli|membeli|belanja|belanjaan|bayar|bayarin|membayar|gaji|gajian|upah|sewa|ongkir|ongkos|kulakan|restock|nyetok|terpakai|kepake|uang\s+keluar|keluar\s+uang|ambil\s+uang|ke\s+(supplier|pemasok|vendor))\b/i;
 
 /**
  * Arah transaksi yang tegas dari kata kunci ("pendapatan" → Masuk, "beli" → Keluar); null bila ragu
@@ -239,8 +283,7 @@ export function arahDariTeks(teks) {
 	// Pilihan tegas dari tombol "Catat uang masuk: …"
 	const tegas = /^(?:catat\s+)?uang\s+(masuk|keluar)\s*:/i.exec(asli);
 	if (tegas) return tegas[1].toLowerCase() === 'masuk' ? 'Masuk' : 'Keluar';
-	// "terjual 15 kerupuk bayar qris": cara bayar, bukan arah uang
-	const t = buangAwalan(asli).replace(/\b(di)?(bayar|transfer)(nya)?\s+(pakai|pake|lewat|via|dengan)?\s*(qris|tunai|cash|kes|transfer|tf|debit|gopay|ovo|dana|shopeepay)\b/gi, (m, _d, _b, _n, _p, _c, pos, utuh) => (/\b(terjual|laku|jual|jualan|penjualan|pendapatan|pemasukan|beli|belanja)\b/i.test(utuh.replace(m, ' ')) ? ' ' : m));
+	const t = intiKalimat(asli);
 	if (PENGEMBALIAN.test(t)) return /\bdari\s+(supplier|pemasok|vendor|agen|toko)\b/i.test(t) ? 'Masuk' : 'Keluar';
 	if (KATA_UTANG.test(t) && KATA_LUNAS.test(t)) {
 		if (/^(saya|aku|kami|kita)\b|\bke\s+\S+|\b(supplier|pemasok|vendor|agen|distributor|koperasi)\b/i.test(t)) return 'Keluar';
@@ -250,11 +293,96 @@ export function arahDariTeks(teks) {
 		return /^(bayar|bayarin|membayar|lunasi|melunasi|pelunasan|pembayaran|nyicil|cicil|mencicil|cicilan)\b/i.test(t) ? null : 'Masuk';
 	}
 	if (/\b(ada\s+yang|ada\s+orang|orang|pelanggan|pembeli|customer)\s+(beli|membeli|borong|pesan|order)\b/i.test(t)) return 'Masuk';
-	if (ORANG_MEMBAYAR.test(t) && !BIAYA_UMUM.test(t)) return 'Masuk';
+	if (ORANG_BELANJA.test(t) || (ORANG_MEMBAYAR.test(t) && !BIAYA_UMUM.test(t))) return 'Masuk';
 	const masuk = ARAH_MASUK.test(t);
-	const keluar = ARAH_KELUAR.test(t);
+	const keluar = ARAH_KELUAR.test(t) || UANG_DIPAKAI.test(t);
+	// Keduanya ada → kata paling depan yang menentukan: "pendapatan sewa 1jt" masuk, "beli kopi buat dijual" keluar
+	if (masuk && keluar && jumlahNominal(t) <= 1) {
+		if (/^(pendapatan|pemasukan|omzet|omset|penghasilan|penjualan|hasil|terjual|laku|jual|uang\s+masuk)\b/i.test(t)) return 'Masuk';
+		if (/^(pengeluaran|biaya|beli|belanja|bayar|uang\s+keluar|keluar|habis|ambil\s+uang|kulakan|restock|nyetok)\b/i.test(t)) return 'Keluar';
+	}
 	if (masuk === keluar) return !masuk && BIAYA_UMUM.test(t) ? 'Keluar' : null;
 	return masuk ? 'Masuk' : 'Keluar';
+}
+
+/**
+ * Tanggal yang tidak ada di kalender ("tanggal 40", "30 februari", "tgl 31/11"): jangan diam-diam dianggap hari ini.
+ * @param {string} teks  sudah dinormalisasi
+ * @returns {string | null}  tanggal yang salah itu
+ */
+export function tanggalMustahil(teks, sekarang = new Date()) {
+	const t = String(teks || '').toLowerCase();
+	const k = kalender(sekarang);
+	const ada = (/** @type {number} */ d, /** @type {number} */ m0, /** @type {number} */ y) => d >= 1 && m0 >= 0 && m0 < 12 && d <= new Date(Date.UTC(y, m0 + 1, 0)).getUTCDate();
+	const nama = new RegExp(`\\b(?:tanggal\\s+)?(\\d{1,2})\\s+(${NAMA_BULAN.join('|')})\\b(?:\\s+(20\\d{2}))?`).exec(t);
+	if (nama) return ada(Number(nama[1]), NAMA_BULAN.indexOf(nama[2]), nama[3] ? Number(nama[3]) : 2024) ? null : nama[0].replace(/^tanggal\s+/, '');
+	const angka = /\btanggal\s+(\d{1,2})[/-](\d{1,2})(?:[/-](\d{4}))?\b/.exec(t);
+	if (angka) return ada(Number(angka[1]), Number(angka[2]) - 1, angka[3] ? Number(angka[3]) : 2024) ? null : angka[0].replace(/^tanggal\s+/, '');
+	const saja = /\btanggal\s+(\d{1,3})\b(?!\s*(?:rb|ribu|k|jt|juta)\b|[.,]\d)/.exec(t);
+	return saja && !ada(Number(saja[1]), 0, k.y) ? `tanggal ${saja[1]}` : null;
+}
+
+/**
+ * Beberapa kejadian dalam satu pesan yang tidak bisa diperlakukan seragam: tanggalnya berbeda-beda ("kemarin beli
+ * gula 24rb, hari ini beli teh 10rb") atau penjualan tanpa nominal digabung transaksi lain ("beli gula 24rb terus
+ * jual es teh 3"). Tiap bagian dikembalikan utuh dengan tanggalnya; null bila bukan kasus ini.
+ * @param {string} pesan  sudah dinormalisasi, tanggal masih ada
+ * @param {string} tanggalUmum  YYYY-MM-DD untuk bagian tanpa tanggal
+ * @param {Date} [sekarang]
+ * @returns {{ teks: string, tanggal: string }[] | null}
+ */
+export function pecahKejadian(pesan, tanggalUmum, sekarang = new Date()) {
+	const k = kalender(sekarang);
+	const lengkap = (/** @type {string} */ x) => {
+		const b = hapusTanggal(x);
+		return jumlahNominal(b) > 0 || (JUAL_BARANG.test(b) && JUMLAH_BARANG.test(b));
+	};
+	const mentah = buangAwalan(String(pesan || '').trim()).split(/\s*(?:,(?!\d)|;|\n|\+|\b(?:dan|terus|trus|(?<!\b(?:hari|minggu|pekan|bulan|tahun)\s+(?:yang\s+)?)lalu|kemudian|sama|plus)\b)\s*/i).filter(Boolean).flatMap((x) => {
+		// Tanpa pemisah: dipotong sebelum kata kerja hanya bila arahnya berlawanan ("beli gula 24rb jual es teh 3")
+		const potong = x.split(/(?<=\S)\s+(?=(?:beli|belanja|jual|laku|terjual)\s+\S)/i);
+		if (potong.length < 2) return [x];
+		const arah = potong.map((y) => arahDariTeks(hapusTanggal(y)));
+		return potong.every((y, i) => lengkap(y) && arah[i] && (i === 0 || arah[i] !== arah[i - 1])) ? potong : [x];
+	});
+	/** @type {string[]} */
+	const bagian = [];
+	let gantung = '';
+	for (const x of mentah) {
+		const isi = gantung ? `${gantung} ${x}` : x;
+		if (lengkap(isi)) {
+			bagian.push(isi);
+			gantung = '';
+		} else gantung = isi;
+	}
+	if (gantung && bagian.length) bagian[bagian.length - 1] += ` ${gantung}`;
+	if (bagian.length < 2 || bagian.length > 10 || bagian.some((x) => jumlahNominal(hapusTanggal(x)) > 1)) return null;
+	const tgl = bagian.map((x) => {
+		const d = tanggalDariTeks(x, sekarang);
+		if (d) return d <= k.hariIni ? d : null;
+		return /\bkemarin\b/.test(x) ? k.kemarin : /\b(hari\s+ini|tadi|barusan|sekarang)\b/.test(x) ? k.hariIni : null;
+	});
+	// "jual 8 es teh, dibayar 50rb": pembayaran atas penjualan yang sama
+	if (bagian.some((x, i) => i > 0 && /^(di)?bayar(nya)?\s+(rp\.?\s*)?\d|^(uang|duit)nya\b/i.test(x))) return null;
+	const beda = new Set(tgl.filter(Boolean)).size > 1;
+	const campur = bagian.some((x) => jumlahNominal(hapusTanggal(x)) === 0) && bagian.some((x) => jumlahNominal(hapusTanggal(x)) === 1);
+	if (!beda && !campur) return null;
+	// "uang masuk 72rb, jual 8 indomie": nominal dan barangnya satu kejadian yang sama
+	if (campur && bagian.some((x) => /^((halo|hai|kak|bang|min|gan|mas|mbak|bos|sis|bro)\s+)*(ada\s+)?(uang\s+masuk|pemasukan|pendapatan|omzet|omset|dapat|terima|total|masuk)\s*:?\s*(rp\.?\s*)?\d[\d.,]*\s*(rb|ribu|k|jt|juta)?(\s*rupiah)?$/i.test(intiKalimat(x).replace(new RegExp(`\\b(?:bayar\\s+)?${CARA_BAYAR}\\b`, 'g'), ' ').trim()))) return null;
+	/** @type {{ teks: string, tanggal: string }[]} */
+	const hasil = [];
+	/** @type {'Masuk' | 'Keluar' | null} */
+	let arahLalu = null;
+	let tglLalu = beda ? /** @type {string} */ (tgl.find(Boolean)) : tanggalUmum;
+	for (const [i, x] of bagian.entries()) {
+		const isi = hapusTanggal(x).trim();
+		/** @type {'Masuk' | 'Keluar' | null} */
+		const arah = arahDariTeks(isi) ?? (KATA_TRANSAKSI.test(isi) ? null : arahLalu);
+		if (!arah) return null;
+		if (beda && tgl[i]) tglLalu = /** @type {string} */ (tgl[i]);
+		hasil.push({ teks: arahDariTeks(isi) ? isi : `${arah === 'Masuk' ? 'jual' : 'beli'} ${isi}`, tanggal: tglLalu });
+		arahLalu = arah;
+	}
+	return hasil;
 }
 
 /**
@@ -264,7 +392,7 @@ export function arahDariTeks(teks) {
  * @returns {{ teks: string, arah: 'Masuk' | 'Keluar' }[] | null}
  */
 export function pecahTransaksi(teks) {
-	if (/\b(kembali(an)?|kurang|diskon|potongan|total(nya)?|sisa(nya)?|dp|masing-?masing)\b/i.test(teks)) return null;
+	if (/\b(kembali(an)?|kurang|diskon|potongan|total(nya)?|sisa(nya)?|dp|masing-?masing|modal(nya)?|untung(nya)?|bukan|eh|salah|potong|dipotong)\b/i.test(teks)) return null;
 	const potong = buangAwalan(String(teks || '').trim()).split(/\s*(?:,(?!\d)|;|\n|\+|\b(?:dan|terus|trus|lalu|kemudian|sama|plus)\b)\s*/i).filter(Boolean);
 	/** @type {string[]} */
 	const bagian = [];
@@ -276,6 +404,13 @@ export function pecahTransaksi(teks) {
 			bagian.push(isi);
 			gantung = '';
 		}
+	}
+	// "gula 50rb es batu 20rb plastik 5rb": tanpa pemisah, dipotong sesudah tiap nominal bila lanjutannya nama barang
+	const SAMBUNG = new RegExp(`(${UANG})\\s+(?!(?:dari|untuk|buat|ke|di|dengan|pakai|pake|via|per|total|jadi|yang|kemarin|tadi|hari|tanggal|tunai|cash|transfer|qris|bayar\\s+(?:tunai|cash|qris|transfer)|lunas|seharga|harga)\\b)(?=[a-z])`, 'gi');
+	for (let i = bagian.length - 1; i >= 0; i--) {
+		if (jumlahNominal(bagian[i]) < 2 || gantung) continue;
+		const pecahan = bagian[i].replace(SAMBUNG, '$1\u0000').split('\u0000');
+		if (pecahan.every((x) => jumlahNominal(x) === 1)) bagian.splice(i, 1, ...pecahan);
 	}
 	if (gantung && bagian.length) bagian[bagian.length - 1] += ` ${gantung}`;
 	if (bagian.length < 2 || bagian.length > 10 || bagian.some((x) => jumlahNominal(x) !== 1)) return null;
@@ -293,7 +428,10 @@ export function pecahTransaksi(teks) {
 /** "bayar utang bu siti 50rb": siapa yang membayar tidak jelas → tanyakan. @param {string} teks */
 export function arahMeragukan(teks) {
 	const t = String(teks || '');
-	return !arahDariTeks(t) && (/\b(transfer|tf|trf|setor|setoran|tarik|kirim|dp|titip)\b/i.test(t) || (KATA_UTANG.test(t) && KATA_LUNAS.test(t)));
+	// Bukan transaksi kas biasa atau siapa yang membayar tidak jelas → tanya dulu
+	if (/\bditanggung\b|\bpotong(an)?\s+gaji\b|^(uang\s+)?(kurang|lebih)\s+bayar\b/i.test(t)) return true;
+	if (/\b(beli|membeli|belanja|kulakan)\b/i.test(t) && /\b(kredit|tempo|dicicil|nyicil|paylater|bayar\s+nanti)\b/i.test(t) && !/\b(bayar|dp|cicilan|angsuran)\b(?!\s+nanti)/i.test(t)) return true;
+	return !arahDariTeks(t) && ((ARAH_MASUK.test(intiKalimat(t)) && ARAH_KELUAR.test(intiKalimat(t))) || /\b(transfer|tf|trf|setor|setoran|tarik|kirim|dp|titip)\b/i.test(t) || (KATA_UTANG.test(t) && KATA_LUNAS.test(t)));
 }
 
 /**
@@ -328,6 +466,15 @@ const LABEL_BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Se
 /** @param {number} y @param {number} m0 @param {number} d */
 const tgl = (y, m0, d) => new Date(Date.UTC(y, m0, d)).toISOString().slice(0, 10);
 
+/**
+ * Tutup angka jam ("pukul 11 bulan lalu" bukan "11 bulan lalu") dan "per hari minggu lalu" (pekan lalu, bukan hari
+ * Minggu). Panjang teks tetap supaya posisi tanggal tidak bergeser.
+ * @param {string} t
+ */
+const tutupJam = (t) =>
+	t
+		.replace(/\b(jam|pukul)(\s+)(\d{1,2}(?:[.:]\d{2})?)(?![\d/-])/g, (_x, a, b, c) => a + b + '#'.repeat(c.length))
+		.replace(/\b(per|tiap|setiap)(\s+)hari(?=\s+minggu\s+(?:ini|lalu|kemarin)\b)/g, (_x, a, b) => `${a}${b}harx`);
 const POLA_NAMA_BULAN = [...NAMA_BULAN, ...SINGKAT_BULAN].join('|');
 
 /**
@@ -339,7 +486,7 @@ const POLA_NAMA_BULAN = [...NAMA_BULAN, ...SINGKAT_BULAN].join('|');
  * @returns {{ pos: number, panjang: number, tanggal: string }[]}
  */
 export function tanggalTerdeteksi(teks, sekarang = new Date()) {
-	const t = String(teks || '').toLowerCase();
+	const t = tutupJam(String(teks || '').toLowerCase());
 	const k = kalender(sekarang);
 	/** @type {{ pos: number, panjang: number, tanggal: string }[]} */
 	const hasil = [];
@@ -470,10 +617,13 @@ export function hapusTanggal(teks) {
 	let t = String(teks || '');
 	const posisi = tanggalTerdeteksi(t);
 	for (const p of [...posisi].reverse()) t = t.slice(0, p.pos) + ' ' + t.slice(p.pos + p.panjang);
-	return t
+	return (t
 		.replace(new RegExp(`\\b(${POLA_NAMA_BULAN})\\s+20\\d{2}\\b`, 'gi'), ' ')
 		.replace(/\b(tahun|thn)\s+20\d{2}\b/gi, ' ')
 		.replace(/\b(tanggal|tgl\.?)\b/gi, ' ')
+		.replace(/\s{2,}/g, ' ')
+		.trim())
+		.replace(/\b(?:jam|pukul)\s+\d{1,2}(?:[.:]\d{2})?(?:\s+(?:pagi|siang|sore|malam))?(?!\s*(?:rb|ribu|k|jt|juta)\b)/gi, ' ')
 		.replace(/\s{2,}/g, ' ')
 		.trim();
 }
@@ -506,7 +656,23 @@ export const AWAL_CATATAN = '2015-01-01';
  * @returns {Periode[]}
  */
 export function periodeDariTeks(teks, sekarang = new Date()) {
-	const asli = String(teks || '').toLowerCase();
+	return bacaPeriode(teks, sekarang).periode;
+}
+
+/**
+ * Kalimat tanpa keterangan waktunya: "pengeluaran listrik bulan lalu" → "pengeluaran listrik".
+ * @param {string} teks
+ * @param {Date} [sekarang]
+ */
+export const tanpaPeriode = (teks, sekarang = new Date()) => bacaPeriode(teks, sekarang).sisa.replace(/\s{2,}/g, ' ').trim();
+
+/**
+ * @param {string} teks
+ * @param {Date} sekarang
+ * @returns {{ periode: Periode[], sisa: string }}
+ */
+function bacaPeriode(teks, sekarang) {
+	const asli = tutupJam(String(teks || '').toLowerCase());
 	const k = kalender(sekarang);
 	/** @type {{ pos: number, p: Periode }[]} */
 	const ketemu = [];
@@ -523,13 +689,16 @@ export function periodeDariTeks(teks, sekarang = new Date()) {
 		ketemu.push({ pos: d.pos, p: { label: `tanggal ${dd} ${LABEL_BULAN[mo - 1]} ${y}`, mulai: d.tanggal, akhir: tgl(y, mo - 1, dd + 1) } });
 		t = t.slice(0, d.pos) + ' '.repeat(d.panjang) + t.slice(d.pos + d.panjang);
 	}
+	let sisa = t;
 	/** @param {RegExp} pola @param {(m: RegExpExecArray) => Periode | null} buat */
 	const cari = (pola, buat) => {
 		const re = new RegExp(pola.source, 'gi');
 		let m;
 		while ((m = re.exec(t))) {
 			const p = buat(m);
-			if (p) ketemu.push({ pos: m.index, p });
+			if (!p) continue;
+			ketemu.push({ pos: m.index, p });
+			sisa = sisa.slice(0, m.index) + ' '.repeat(m[0].length) + sisa.slice(m.index + m[0].length);
 		}
 	};
 
@@ -558,8 +727,8 @@ export function periodeDariTeks(teks, sekarang = new Date()) {
 		const a = tgl(k.y, k.m0, k.d - (n - 1));
 		return { label: `${n} hari terakhir (${a} s/d ${k.hariIni})`, mulai: a, akhir: k.besok };
 	});
-	cari(/\b(seminggu|sepekan)\s*(terakhir|belakangan|ini)\b/, () => ({ label: `7 hari terakhir (${tgl(k.y, k.m0, k.d - 6)} s/d ${k.hariIni})`, mulai: tgl(k.y, k.m0, k.d - 6), akhir: k.besok }));
-	cari(/\bsebulan\s*(terakhir|belakangan|ini)\b/, () => ({ label: `30 hari terakhir (${tgl(k.y, k.m0, k.d - 29)} s/d ${k.hariIni})`, mulai: tgl(k.y, k.m0, k.d - 29), akhir: k.besok }));
+	cari(/\b(seminggu|sepekan)(\s*(terakhir|belakangan|ini))?\b/, () => ({ label: `7 hari terakhir (${tgl(k.y, k.m0, k.d - 6)} s/d ${k.hariIni})`, mulai: tgl(k.y, k.m0, k.d - 6), akhir: k.besok }));
+	cari(/\bsebulan(\s*(terakhir|belakangan|ini))?\b/, () => ({ label: `30 hari terakhir (${tgl(k.y, k.m0, k.d - 29)} s/d ${k.hariIni})`, mulai: tgl(k.y, k.m0, k.d - 29), akhir: k.besok }));
 	cari(/\bbulan\s+ini\b|\bbln\s+ini\b/, () => ({ label: `bulan ini (${LABEL_BULAN[k.m0]} ${k.y}, s/d ${k.hariIni})`, mulai: k.awalBulan, akhir: k.besok }));
 	cari(/(?<!\d\s*)\bbulan\s+(lalu|kemarin|sebelumnya)\b|\bbln\s+lalu\b/, () => {
 		const a = tgl(k.y, k.m0 - 1, 1);
@@ -576,7 +745,7 @@ export function periodeDariTeks(teks, sekarang = new Date()) {
 		const a = tgl(k.y, k.m0, k.d - (n * 7 - 1));
 		return { label: `${n} minggu terakhir (${a} s/d ${k.hariIni})`, mulai: a, akhir: k.besok };
 	});
-	cari(/\b(setahun)\s*(terakhir|belakangan)\b/, () => ({ label: `12 bulan terakhir (${tgl(k.y - 1, k.m0, k.d + 1)} s/d ${k.hariIni})`, mulai: tgl(k.y - 1, k.m0, k.d + 1), akhir: k.besok }));
+	cari(/\bsetahun(\s*(terakhir|belakangan|ini))?\b/, () => ({ label: `12 bulan terakhir (${tgl(k.y - 1, k.m0, k.d + 1)} s/d ${k.hariIni})`, mulai: tgl(k.y - 1, k.m0, k.d + 1), akhir: k.besok }));
 	cari(/\b(semester|kuartal|triwulan)\s+(ini|lalu)\b/, (m) => {
 		const n = m[1] === 'semester' ? 6 : 3;
 		const awal = Math.floor(k.m0 / n) * n - (m[2] === 'lalu' ? n : 0);
@@ -586,9 +755,21 @@ export function periodeDariTeks(teks, sekarang = new Date()) {
 		const y = Number(m[1]);
 		return y > k.y ? null : { label: `tahun ${y}`, mulai: tgl(y, 0, 1), akhir: y === k.y ? k.besok : tgl(y + 1, 0, 1) };
 	});
-	cari(/\b(selama\s+ini|total\s+semua(nya)?|(secara\s+)?keseluruhan|(sejak|dari)\s+awal(?!\s+(bulan|minggu|tahun|desember|januari))(\s+(buka|jualan|usaha))?)\b/, () => ({ label: 'sejak awal mencatat', mulai: AWAL_CATATAN, akhir: k.besok }));
+	cari(/\b(selama\s+ini|sepanjang\s+(?:masa|waktu)|total\s+semua(nya)?|(secara\s+)?keseluruhan|(sejak|dari)\s+awal(?!\s+(bulan|minggu|tahun|desember|januari))(\s+(buka|jualan|usaha))?)\b/, () => ({ label: 'sejak awal mencatat', mulai: AWAL_CATATAN, akhir: k.besok }));
+	// "weekend" = Sabtu–Minggu terakhir (atau yang sedang berjalan)
+	cari(/\b(?:weekend|akhir\s+pekan)(?:\s+(ini|lalu|kemarin))?\b/, (m) => {
+		const sabtu = geserHari(k.senin, k.hariKe === 6 || k.hariKe === 0 ? (m[1] === 'lalu' || m[1] === 'kemarin' ? -2 : 5) : -2);
+		return { label: `akhir pekan (${sabtu})`, mulai: sabtu, akhir: geserHari(sabtu, 2) };
+	});
+	// "desember tahun lalu" = Desember tahun lalu, bukan dua periode
+	cari(new RegExp(`\\b(${[...NAMA_BULAN, ...SINGKAT_BULAN].join('|')})\\s+(?:tahun|thn)\\s+(?:lalu|kemarin)\\b`), (m) => {
+		let i = NAMA_BULAN.indexOf(m[1]);
+		if (i === -1) i = SINGKAT_BULAN.indexOf(m[1]);
+		t = t.slice(0, m.index) + ' '.repeat(m[0].length) + t.slice(m.index + m[0].length);
+		return { label: `${LABEL_BULAN[i]} ${k.y - 1}`, mulai: tgl(k.y - 1, i, 1), akhir: tgl(k.y - 1, i + 1, 1) };
+	});
 	cari(/\btahun\s+ini\b|\bthn\s+ini\b/, () => ({ label: `tahun ini (${k.y})`, mulai: tgl(k.y, 0, 1), akhir: k.besok }));
-	cari(/\btahun\s+lalu\b|\bthn\s+lalu\b/, () => ({ label: `tahun lalu (${k.y - 1})`, mulai: tgl(k.y - 1, 0, 1), akhir: tgl(k.y, 0, 1) }));
+	cari(/\b(?:tahun|thn)\s+(?:lalu|kemarin)\b/, () => ({ label: `tahun lalu (${k.y - 1})`, mulai: tgl(k.y - 1, 0, 1), akhir: tgl(k.y, 0, 1) }));
 	const polaBulan = new RegExp(`\\b(${[...NAMA_BULAN, ...SINGKAT_BULAN.filter((s) => s !== 'mei')].join('|')})\\b(?:\\s+(?:(?:tahun|thn)\\s+)?(20\\d{2}))?`);
 	cari(polaBulan, (m) => {
 		let i = NAMA_BULAN.indexOf(m[1]);
@@ -604,7 +785,7 @@ export function periodeDariTeks(teks, sekarang = new Date()) {
 	/** @type {Periode[]} */
 	const unik = [];
 	for (const { p } of ketemu) if (!unik.some((u) => u.mulai === p.mulai && u.akhir === p.akhir)) unik.push(p);
-	return unik.slice(0, 3);
+	return { periode: unik.slice(0, 3), sisa };
 }
 
 // ─── Periode pembanding ─

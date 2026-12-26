@@ -32,7 +32,7 @@ export function metodeDariTeks(teks) {
 	const t = String(teks || '').toLowerCase();
 	if (/\b(go-?food|grab-?food|shopee-?food|gojek|grab|ojol|ojek\s*(online|daring)|maxim|marketplace|tokopedia|shopee|tiktok\s*shop)\b/.test(t)) return 'MERCHANT';
 	if (/\b(qris|scan|ovo|gopay|go-?pay|(?<!(?:pengembalian|refund|balikin|kembalikan)\s)dana|shopee-?pay|linkaja|e-?wallet|dompet\s*digital|edc)\b/.test(t)) return 'QRIS';
-	if (/\b(transfer|tf|trf|bank|bca|bri|bni|mandiri|bsi|cimb|rekening|debit|kartu|m-?banking)\b/.test(t)) return 'BANK';
+	if (/\b(transfer|tf|trf|(?<!(?:cicilan|angsuran|pinjaman|bunga|admin|biaya)\s)bank|bca|bri|bni|mandiri|bsi|cimb|rekening|debit|kartu|m-?banking)\b/.test(t)) return 'BANK';
 	if (/\b(tunai|cash|kes|kontan|uang\s*pas|laci)\b/.test(t)) return 'TUNAI';
 	return null;
 }
@@ -138,13 +138,30 @@ export function barangTerjual(teks, daftar) {
 		ketemu.push({ produk: p, pos, panjang: n.length + 2 });
 		t = t.slice(0, pos + 1) + '#'.repeat(n.length) + t.slice(pos + 1 + n.length);
 	}
+	// "es teh manis 3 sama jumbo 2": kata yang hanya dimiliki satu produk, dan menempel pada angka jumlah
+	if (ketemu.length) {
+		/** @type {Map<string, any[]>} */
+		const pemilik = new Map();
+		for (const p of daftar) for (const k of new Set(rapi(p.nama).split(' '))) pemilik.set(k, [...(pemilik.get(k) || []), p]);
+		for (const [k, milik] of pemilik) {
+			if (k.length < 4 || milik.length !== 1 || ketemu.some((x) => x.produk === milik[0])) continue;
+			const m = new RegExp(`(?<=\\s)${k}(?=\\s)`).exec(t);
+			if (!m || !(/\b\d{1,3}\s$/.test(t.slice(0, m.index)) || /^\s\d{1,3}\b(?!\s*(?:rb|ribu|k|jt|juta)\b)/.test(t.slice(m.index + k.length)))) continue;
+			ketemu.push({ produk: milik[0], pos: m.index - 1, panjang: k.length + 2 });
+			t = t.slice(0, m.index) + '#'.repeat(k.length) + t.slice(m.index + k.length);
+		}
+	}
 	if (ketemu.length < 2) return null;
 	ketemu.sort((a, b) => a.pos - b.pos);
 	const SATUAN = '(?:x|cup|gelas|porsi|pcs|buah|bungkus|botol|biji|mangkok|mangkuk)?';
 	const depan = ketemu.map((k) => new RegExp(`\\b(\\d{1,3})\\s*${SATUAN}\\s*$`).exec(t.slice(0, k.pos + 1)));
 	const belakang = ketemu.map((k) => new RegExp(`^\\s*(\\d{1,3})\\b\\s*${SATUAN}(?!\\s*(?:rb|ribu|k|jt|juta)\\b)`).exec(t.slice(k.pos + k.panjang - 1)));
 	const pakai = depan.every(Boolean) ? depan : belakang.every(Boolean) ? belakang : null;
-	if (!pakai) return null;
+	if (!pakai) {
+		// "es teh sama teh tarik masing-masing 5"
+		const tiap = /\bmasing\s*masing\s+(\d{1,3})\b(?!\s*(?:rb|ribu|k|jt|juta)\b)/.exec(t);
+		return tiap ? ketemu.map((k) => ({ produk: k.produk, qty: Number(tiap[1]) })) : null;
+	}
 	return ketemu.map((k, i) => ({ produk: k.produk, qty: Number(/** @type {RegExpExecArray} */ (pakai[i])[1]) }));
 }
 
@@ -309,15 +326,22 @@ Balas HANYA JSON: {"kategori":"Masuk","product_id":null,"qty":1,"coa_id":null,"n
 			? 'Masuk'
 			: kategoriDariTeks(teks));
 
-	let qty = Math.trunc(Number(ai?.qty));
-	if (!(qty >= 1 && qty <= 9999)) qty = qtyDariTeks(teks);
+	// Yang tertulis di kalimat menang atas keluaran model. Nama produk dibuang dulu sebelum menghitung supaya
+	// "gula pasir 1kg" tidak terbaca sebagai jumlah.
+	const produkTertulis = produkDariTeks(produkList, teks);
+	const teksHitung = produkTertulis ? teks.toLowerCase().replace(String(produkTertulis.nama).toLowerCase().trim(), ' ; ') : teks;
+	const adaJumlah = /\d/.test(teksHitung.replace(/(rp\.?\s*)?\d[\d.,]*\s*(rb|ribu|k|jt|juta)\b|rp\.?\s*\d[\d.,]*|\b\d{1,3}(\.\d{3})+\b|\b\d{4,}\b/gi, ' '));
+	let qty = adaJumlah ? qtyDariTeks(teksHitung) : 1;
+	if (!(qty >= 1 && qty <= 9999)) qty = 1;
 
 	/** @type {any} */
 	let produk = null;
-	if (ai?.product_id != null && ai.product_id !== '') {
+	if (produkTertulis) produk = produkTertulis;
+	else if (ai?.product_id != null && ai.product_id !== '') {
 		produk = produkList.find((/** @type {any} */ p) => String(p.id) === String(ai.product_id)) || null;
+		// Tebakan model diterima hanya bila ada kata dari nama produk itu di kalimat
+		if (produk && !String(produk.nama).toLowerCase().split(/[^a-z0-9]+/).some((k) => k.length >= 3 && new RegExp(`\\b${k}\\b`, 'i').test(teks))) produk = null;
 	}
-	if (!produk && kategori === 'Masuk') produk = produkDariTeks(produkList, teks);
 	// Produk hanya dipakai untuk penjualan (catatTransaksi mengurangi stok pada transaksi MASUK)
 	if (produk && kategori === 'Keluar') produk = null;
 
@@ -326,19 +350,34 @@ Balas HANYA JSON: {"kategori":"Masuk","product_id":null,"qty":1,"coa_id":null,"n
 	const tipeCocok = kategori === 'Masuk' ? TIPE_MASUK : TIPE_KELUAR;
 	if (!akun || !tipeCocok.has(akun.tipeAkun)) coaId = /** @type {number} */ (akunLawanDefault(coaList, kategori, teks));
 
-	let nominal = Number(ai?.nominal);
+	// Tanpa angka uang di kalimat, nominal tidak boleh dikarang model (0 = ditanyakan ke pengguna)
+	let nominal = 0;
 	// Nominal yang tertulis di kalimat lebih pasti daripada hitungan model
 	const tertulis = nominalDariTeks(teks);
 	if (tertulis > 0) {
-		const satuan = hargaSatuanDariTeks(teks);
-		const kali = totalKaliDariTeks(teks);
+		const satuan = hargaSatuanDariTeks(teksHitung);
+		const kali = totalKaliDariTeks(teksHitung);
 		// "5 es teh 5.000" padahal harga satuannya memang 5.000 → yang disebut harga per gelas
 		const hargaProduk = produk && Number(produk.hargaJual) === tertulis;
-		nominal = kali > 0 ? kali : qty > 1 && satuan > 0 ? satuan * qty : qty > 1 && hargaProduk ? tertulis * qty : tertulis;
+		// "3 es teh harga 4500" (harga biasanya 5000) → per gelas
+		const katalog = produk ? Number(produk.hargaJual) || 0 : 0;
+		const perBarang = katalog > 0 && qty > 1 && /\bharga(nya)?\s+(rp\.?\s*)?\d/i.test(teksHitung) && tertulis <= katalog * 1.5;
+		nominal = kali > 0 ? kali : qty > 1 && satuan > 0 ? satuan * qty : qty > 1 && (hargaProduk || perBarang) ? tertulis * qty : tertulis;
+		if (katalog > 0) {
+			const total = katalog * qty;
+			const satuNominal = !kali && !satuan;
+			// "10 es teh diskon 5rb": yang tertulis adalah potongannya, bukan totalnya
+			if (satuNominal && /\b(diskon|potongan|korting)\s+(rp\.?\s*)?\d/i.test(teksHitung)) nominal = Math.max(0, total - tertulis);
+			// "3 es teh dibayar 20rb": uang yang disodorkan pembeli, selebihnya kembalian
+			else if (satuNominal && tertulis > total && /\b(dibayar|bayar|uangnya|pakai\s+uang|duitnya)\s+(rp\.?\s*)?\d/i.test(teksHitung)) nominal = total;
+		}
 	}
 	if (produk) {
 		// Kalimat tanpa angka rupiah ("jual 2 es teh") → total dari harga jual produk, bukan tebakan model
-		if (Number(produk.hargaJual) > 0 && nominalDariTeks(teks) === 0) nominal = qty * Number(produk.hargaJual);
+		if (Number(produk.hargaJual) > 0 && nominalDariTeks(teks) === 0) {
+			const persen = /\b(?:diskon|potongan|korting)\s+(\d{1,2}(?:[.,]\d+)?)\s*(?:%|persen)/i.exec(teksHitung);
+			nominal = qty * Number(produk.hargaJual) * (persen ? 1 - Number(persen[1].replace(',', '.')) / 100 : 1);
+		}
 		const pendapatanPenjualan = coaList.find((/** @type {any} */ c) => c.tipeAkun === 'PENDAPATAN' && /penjualan/i.test(c.namaAkun));
 		if (pendapatanPenjualan) coaId = pendapatanPenjualan.id;
 	}

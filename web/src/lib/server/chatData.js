@@ -52,7 +52,7 @@ const waktuPendek = (/** @type {unknown} */ v) => {
 	const s = String(v || '');
 	return /^\d{4}-\d{2}-\d{2}/.test(s) ? `${s.slice(8, 10)}/${s.slice(5, 7)}${s.length > 11 ? ' ' + s.slice(11, 16) : ''}` : s || '-';
 };
-const tglPendek = (/** @type {unknown} */ v) => String(v || '-').slice(0, 10);
+const tglPendek = (/** @type {unknown} */ v) => (v instanceof Date ? v.toISOString() : String(v || '-')).slice(0, 10);
 
 /** Kata umum pada nama produk yang tidak cukup untuk menandai satu produk. */
 const KATA_LEMAH = new Set(['biasa', 'besar', 'kecil', 'sedang', 'spesial', 'original', 'komplit', 'lengkap', 'ayam', 'susu']);
@@ -526,7 +526,7 @@ export async function daftarPiutang(unitId) {
 		.where(and(eq(receivables.unitId, unitId), inArray(receivables.status, ['BELUM_BAYAR', 'SEBAGIAN'])))
 		.orderBy(asc(receivables.jatuhTempo))
 		.limit(500);
-	return rows.map((r) => ({ ...r, nama: String(r.nama || 'tanpa nama'), sisa: Number(r.sisa || 0) }));
+	return rows.map((r) => ({ ...r, nama: String(r.nama || 'tanpa nama'), sisa: Number(r.sisa || 0), jt: tglPendek(r.jt) }));
 }
 
 /** @type {Record<string, Pemuat>} */
