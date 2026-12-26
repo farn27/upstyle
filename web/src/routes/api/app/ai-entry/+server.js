@@ -26,9 +26,6 @@ export async function POST({ request, cookies }) {
 	const userId = await getCurrentUserId(cookies, request);
 	if (!userId) return apiUnauthorized();
 
-	const kuota = await cekKuotaAI(userId);
-	if (!kuota.allowed) return new Response(JSON.stringify({ success: false, message: kuota.pesan, code: 'AI_RATE_LIMITED' }), { status: 429, headers: { 'Content-Type': 'application/json', 'Retry-After': String(kuota.retryAfter) } });
-
 	let body;
 	try {
 		body = await request.json();
@@ -54,10 +51,10 @@ export async function POST({ request, cookies }) {
 	if (!unit) return apiError('Unit tidak ditemukan', 404);
 
 	try {
-		const hasil = await uraikanTransaksi(db, Number(unitId), teksInput);
+		const hasil = await uraikanTransaksi(db, Number(unitId), teksInput, { izinAI: async () => (await cekKuotaAI(userId)).allowed });
 		return apiSuccess(
 			{ hasil },
-			hasil.sumber === 'ai' ? 'Transaksi berhasil diproses' : 'AI sedang sibuk; data diisi otomatis, mohon dicek'
+			hasil.pasti ? 'Transaksi berhasil diproses' : 'Formulir diisi otomatis, mohon cek akunnya'
 		);
 	} catch (err) {
 		log.ai.error({ err: err instanceof Error ? err.message : String(err) }, '[AI Entry] POST /api/app/ai-entry');
