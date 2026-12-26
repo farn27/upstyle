@@ -35,20 +35,51 @@ import {
 	crmContacts,
 	crmDeals,
 	crmActivities,
-	closingPeriods
+	closingPeriods,
+	accountingContacts
 } from '$lib/server/schema';
 import { hitungSaldoKas } from '$lib/financeDashboard';
 import { kalender } from '$lib/server/chatKonteks';
 import { log } from '$lib/server/logger';
 
 /** Rp1.250.000 */
-export const rp = (/** @type {unknown} */ v) => `Rp${Math.round(Number(v) || 0).toLocaleString('id-ID')}`;
+export const rp = (/** @type {unknown} */ v) => {
+	const n = Math.round(Number(v) || 0);
+	return `${n < 0 ? '-' : ''}Rp${Math.abs(n).toLocaleString('id-ID')}`;
+};
 /** "2026-11-11 19:09:00" → "11/11 19:09" */
 const waktuPendek = (/** @type {unknown} */ v) => {
 	const s = String(v || '');
 	return /^\d{4}-\d{2}-\d{2}/.test(s) ? `${s.slice(8, 10)}/${s.slice(5, 7)}${s.length > 11 ? ' ' + s.slice(11, 16) : ''}` : s || '-';
 };
 const tglPendek = (/** @type {unknown} */ v) => String(v || '-').slice(0, 10);
+
+/** Kata umum pada nama produk yang tidak cukup untuk menandai satu produk. */
+const KATA_LEMAH = new Set(['biasa', 'besar', 'kecil', 'sedang', 'spesial', 'original', 'komplit', 'lengkap', 'ayam', 'susu']);
+
+/**
+ * Produk yang disebut di kalimat: nama lengkap dulu; bila tidak ada, dua kata pertama ("es teh" → semua varian
+ * es teh) atau satu kata khas yang hanya dimiliki satu produk ("lemon").
+ * @template {{ nama: string | null }} T
+ * @param {string} teks
+ * @param {T[]} daftar
+ * @param {number} [maks]
+ * @returns {T[]}
+ */
+export function produkDisebut(teks, daftar, maks = 5) {
+	const t = ` ${String(teks || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ')} `;
+	const kata = (/** @type {T} */ d) => String(d.nama || '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+	const utuh = daftar.filter((d) => String(d.nama || '').trim().length >= 3 && t.includes(` ${kata(d).join(' ')} `));
+	// "es teh manis" jangan ikut menarik produk bernama "es teh"
+	const khas = utuh.filter((d) => !utuh.some((x) => x !== d && kata(x).join(' ').includes(kata(d).join(' ')) && kata(x).length > kata(d).length));
+	if (khas.length) return khas.slice(0, maks);
+	const awal = daftar.filter((d) => kata(d).length >= 2 && t.includes(` ${kata(d).slice(0, 2).join(' ')} `));
+	if (awal.length) return awal.slice(0, maks);
+	/** @type {Map<string, number>} */
+	const jumlah = new Map();
+	for (const d of daftar) for (const k of new Set(kata(d))) jumlah.set(k, (jumlah.get(k) || 0) + 1);
+	return daftar.filter((d) => kata(d).some((k) => k.length >= 5 && !KATA_LEMAH.has(k) && jumlah.get(k) === 1 && t.includes(` ${k} `))).slice(0, maks);
+}
 
 const MASUK = sql`${transaksi.kategoriTrx} = 'MASUK'`;
 const KELUAR = sql`${transaksi.kategoriTrx} = 'KELUAR'`;
@@ -390,7 +421,7 @@ async function dataProduk(kondisiTrx, kondisiProduk, t, periode, kal) {
 	const namaDari = (/** @type {unknown} */ id) => daftar.find((d) => String(d.id) === String(id))?.nama || 'Produk terhapus';
 
 	// Produk yang disebut di pesan ("mie goreng spesial laku berapa?")
-	const disebut = daftar.filter((d) => d.nama && d.nama.length >= 3 && t.includes(d.nama.toLowerCase())).slice(0, 5);
+	const disebut = produkDisebut(t, daftar);
 	if (disebut.length) {
 		const jual = await terjual(disebut.map((d) => String(d.id)), 5);
 		out.push(
@@ -403,7 +434,7 @@ async function dataProduk(kondisiTrx, kondisiProduk, t, periode, kal) {
 		);
 	}
 
-	const mintaPeringkat = /\b(laris|terlaris|favorit|populer|terbanyak|paling|best\s?seller|sepi|kurang\s+laku|tidak\s+laku|ranking|peringkat)\b/.test(t);
+	const mintaPeringkat = /\b(laris|terlaris|favorit|populer|terbanyak|paling|dibeli|best\s?seller|sepi|kurang\s+laku|tidak\s+laku|ranking|peringkat)\b/.test(t);
 	if (mintaPeringkat || (!disebut.length && /\b(laku|terjual|penjualan|jual)\b/.test(t)) || (!disebut.length && !/\b(stok|stock|habis|menipis|sisa|persediaan|restock)\b/.test(t))) {
 		const top = await terjual(null, 8);
 		out.push(top.length ? `TERLARIS ${p.label} (qty terjual):\n${top.map((r, i) => `${i + 1}. ${namaDari(r.id)}: ${Number(r.qty)} terjual, ${rp(r.total)}`).join('\n')}` : `TERLARIS ${p.label}: belum ada penjualan produk`);
@@ -483,17 +514,33 @@ async function dataKasir(/** @type {number} */ unitId, /** @type {ReturnType<typ
 /** Karyawan milik unit aktif (atau semua unit pemilik). Dulu memakai employees.userId → bisa kosong / campur unit. */
 const kondisiKaryawan = (/** @type {Lingkup} */ l) => (l.unitId ? eq(employees.companyId, l.unitId) : inArray(employees.companyId, l.unitIds.length ? l.unitIds : [-1]));
 
+/**
+ * Piutang yang belum lunas beserta nama pelanggan dan SISA tagihan (nominal dikurangi yang sudah dibayar).
+ * @param {number} unitId
+ */
+export async function daftarPiutang(unitId) {
+	const rows = await db
+		.select({ nama: accountingContacts.namaKontak, no: receivables.nomorInvoice, sisa: sql`${receivables.nominal} - COALESCE(${receivables.sudahDibayar}, 0)`, jt: receivables.jatuhTempo, st: receivables.status })
+		.from(receivables)
+		.leftJoin(accountingContacts, eq(accountingContacts.id, receivables.contactId))
+		.where(and(eq(receivables.unitId, unitId), inArray(receivables.status, ['BELUM_BAYAR', 'SEBAGIAN'])))
+		.orderBy(asc(receivables.jatuhTempo))
+		.limit(500);
+	return rows.map((r) => ({ ...r, nama: String(r.nama || 'tanpa nama'), sisa: Number(r.sisa || 0) }));
+}
+
 /** @type {Record<string, Pemuat>} */
 const MODUL = {
 	async piutang({ unitId }) {
 		const [pi, hu] = await Promise.all([
-			db.select({ no: receivables.nomorInvoice, nominal: receivables.nominal, jt: receivables.jatuhTempo, st: receivables.status }).from(receivables).where(and(eq(receivables.unitId, /** @type {number} */ (unitId)), inArray(receivables.status, ['BELUM_BAYAR', 'SEBAGIAN']))).orderBy(asc(receivables.jatuhTempo)).limit(8),
-			db.select({ no: payables.nomorFaktur, nominal: payables.nominal, jt: payables.jatuhTempo, st: payables.status }).from(payables).where(and(eq(payables.unitId, /** @type {number} */ (unitId)), inArray(payables.status, ['BELUM_BAYAR', 'SEBAGIAN']))).orderBy(asc(payables.jatuhTempo)).limit(8)
+			daftarPiutang(/** @type {number} */ (unitId)),
+			db.select({ nama: accountingContacts.namaKontak, no: payables.nomorFaktur, sisa: sql`${payables.nominal} - COALESCE(${payables.sudahDibayar}, 0)`, jt: payables.jatuhTempo, st: payables.status }).from(payables).leftJoin(accountingContacts, eq(accountingContacts.id, payables.contactId)).where(and(eq(payables.unitId, /** @type {number} */ (unitId)), inArray(payables.status, ['BELUM_BAYAR', 'SEBAGIAN']))).orderBy(asc(payables.jatuhTempo)).limit(100)
 		]);
 		const hariIni = kalender().hariIni;
-		const fmt = (/** @type {any} */ x) => `${x.no} ${rp(x.nominal)} jatuh tempo ${tglPendek(x.jt)}${tglPendek(x.jt) < hariIni ? ' (LEWAT)' : ''} ${x.st}`;
+		const total = (/** @type {any[]} */ d) => rp(d.reduce((a, x) => a + Number(x.sisa || 0), 0));
+		const fmt = (/** @type {any} */ x) => `${x.nama || 'tanpa nama'} (${x.no}) sisa ${rp(x.sisa)} jatuh tempo ${tglPendek(x.jt)}${tglPendek(x.jt) < hariIni ? ' (LEWAT)' : ''} ${x.st}`;
 		return {
-			teks: `PIUTANG BELUM LUNAS: ${pi.length ? pi.map(fmt).join('; ') : 'tidak ada'}\nHUTANG BELUM LUNAS: ${hu.length ? hu.map(fmt).join('; ') : 'tidak ada'}`,
+			teks: `PIUTANG BELUM LUNAS (utang pelanggan ke usaha, sudah dikurangi cicilan): ${pi.length ? `total ${total(pi)} dari ${pi.length} tagihan. ${pi.slice(0, 8).map(fmt).join('; ')}` : 'tidak ada'}\nHUTANG BELUM LUNAS (utang usaha ke supplier, sudah dikurangi cicilan): ${hu.length ? `total ${total(hu)} dari ${hu.length} faktur. ${hu.slice(0, 8).map(fmt).join('; ')}` : 'tidak ada'}`,
 			saran: ['Piutang yang lewat jatuh tempo', 'Total hutang ke supplier']
 		};
 	},

@@ -2,11 +2,11 @@ import { json } from '@sveltejs/kit';
 import { db } from '$lib/server/drizzle';
 import { getCurrentUserId } from '$lib/server/getUser';
 import { groqChatCompletion, GroqError, pesanGalatAI, bacaJsonAI } from '$lib/server/groq';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import { log } from '$lib/server/logger';
 import { cekKuotaAI } from '$lib/server/rateLimit';
 import { getAiMemories, saveAiMemory, deleteAiMemory, clearAllAiMemories, isFinancialOrTransactionData } from '$lib/server/aiMemory';
-import { uraikanTransaksi, metodeDariTeks, pilihAkunKas, akunLawanDefault, nominalDariTeks } from '$lib/server/aiTransaksi';
+import { uraikanTransaksi, metodeDariTeks, pilihAkunKas, akunLawanDefault, nominalDariTeks, barangTerjual } from '$lib/server/aiTransaksi';
 import {
 	sapaan,
 	deteksiTopik,
@@ -16,21 +16,30 @@ import {
 	tanggalDariTeks,
 	hapusTanggal,
 	arahDariTeks,
+	arahMeragukan,
+	belumTerjadi,
+	jadikanPerintahCatat,
+	perintahAksi,
+	bukanOmzetBiaya,
+	pecahTransaksi,
+	perintahModal,
+	perintahPiutang,
 	kalimatTanya,
 	perintahIngat,
 	jumlahNominal,
 	rapikanRiwayat,
 	halamanRelevan,
 	saringTautan,
+	tanggalTerdeteksi,
 	kalender,
 	namaHari
 } from '$lib/server/chatKonteks';
-import { kumpulkanData } from '$lib/server/chatData';
+import { kumpulkanData, produkDisebut } from '$lib/server/chatData';
 import { jawabInstan } from '$lib/server/chatInstan';
 import { analisisUnit } from '$lib/server/analitik';
 import { kunciCache, ambilCache, simpanCache } from '$lib/server/aiCache';
 import { normalisasi, tebakMaksud, tidakDikenali, ambilPilihan } from '$lib/server/chatNormal';
-import { unitBisnis, chartOfAccounts } from '$lib/server/schema';
+import { unitBisnis, chartOfAccounts, products } from '$lib/server/schema';
 
 const MAKS_PESAN = 1000;
 
@@ -82,6 +91,14 @@ function saranBawaan(/** @type {string[]} */ topik) {
 
 // ─── Transaksi dari chat ────────────────────────────────────────────────────
 
+/** Akun aktif unit. @param {number} unitId */
+const daftarAkun = (unitId) =>
+	db
+		.select({ id: chartOfAccounts.id, kodeAkun: chartOfAccounts.kodeAkun, namaAkun: chartOfAccounts.namaAkun, tipeAkun: chartOfAccounts.tipeAkun, deskripsi: chartOfAccounts.deskripsi })
+		.from(chartOfAccounts)
+		.where(and(eq(chartOfAccounts.unitId, unitId), eq(chartOfAccounts.isActive, 1)))
+		.orderBy(asc(chartOfAccounts.kodeAkun));
+
 /**
  * Ubah perintah transaksi menjadi kartu pratinjau. Kalimat dengan satu nominal memakai pengurai yang sama
  * dengan form entri (uraikanTransaksi: produk, akun lawan, akun kas sesuai metode bayar); kalimat berisi
@@ -93,23 +110,36 @@ function saranBawaan(/** @type {string[]} */ topik) {
 async function pratinjauTransaksi(unitId, pesan, tanggal) {
 	// Ungkapan tanggal dibuang dulu: "11 november 2026" bukan nominal atau jumlah barang
 	const bersih = hapusTanggal(pesan);
+	// "pajak 0,5% dari 10jt", "10 porsi yang 2 gratis": jumlah uangnya tidak bisa dipastikan → tanyakan
+	if (/\d\s*(%|persen)/i.test(bersih) || (jumlahNominal(bersih) === 0 && /\b(gratis|bonus|diskon|promo|potongan)\b/i.test(bersih))) return [];
+
+	// "laku 3 es teh manis 2 bubur ayam": satu kartu per produk dengan harga dari daftar produk, supaya stok dan
+	// totalnya benar. Bila totalnya disebut dan berbeda dari daftar harga, satu kartu tanpa memotong stok.
+	if (jumlahNominal(bersih) <= 1 && arahDariTeks(bersih) === 'Masuk') {
+		const daftarProduk = await db
+			.select({ id: products.id, nama: products.nama, hargaJual: products.hargaJual })
+			.from(products)
+			.where(and(eq(products.unitId, unitId), isNull(products.deletedAt)))
+			.limit(300);
+		const barang = barangTerjual(bersih, daftarProduk);
+		if (barang && barang.every((b) => Number(b.produk.hargaJual) > 0)) {
+			const total = barang.reduce((a, b) => a + b.qty * Number(b.produk.hargaJual), 0);
+			const disebut = nominalDariTeks(bersih);
+			const kartu = [];
+			for (const b of barang) {
+				const u = await uraikanTransaksi(db, unitId, `jual ${b.qty} ${b.produk.nama}`, { tanpaAI: true });
+				kartu.push({ kategori: 'Masuk', nominal: b.qty * Number(b.produk.hargaJual), keterangan: `Penjualan ${b.produk.nama} (${b.qty}x)`, tanggal, metode: LABEL_METODE[/** @type {keyof typeof LABEL_METODE} */ (metodeDariTeks(bersih) || 'TUNAI')] || 'Tunai', coa_id: u.coa_id, kas_coa_id: u.kas_coa_id, product_id: String(b.produk.id), qty: b.qty });
+			}
+			if (disebut === 0 || disebut === total) return kartu;
+			return [{ ...kartu[0], nominal: disebut, keterangan: `Penjualan ${barang.map((b) => `${b.qty} ${b.produk.nama}`).join(', ')}`.slice(0, 120), product_id: null, qty: 1 }];
+		}
+	}
 	if (jumlahNominal(bersih) <= 1) {
 		const u = await uraikanTransaksi(db, unitId, bersih, { panggilAI: panggilDanCatat('transaksi') });
 		if (!(u.nominal > 0)) return [];
 		// Rincian barang ("cup besar 75, cup sedang 18, cup kecil 50") -> satu transaksi dengan rincian di
 		// keterangan; tidak ditebak sebagai satu produk (stoknya tidak dipotong sembarangan)
 		const rinci = rincianBarang(bersih);
-		// Kata kunci yang tegas ("pendapatan", "beli") mengalahkan tebakan model; akun lawan ikut disesuaikan
-		const arah = arahDariTeks(bersih);
-		if (arah && arah !== u.kategori) {
-			const coaUnit = await db
-				.select({ id: chartOfAccounts.id, kodeAkun: chartOfAccounts.kodeAkun, namaAkun: chartOfAccounts.namaAkun, tipeAkun: chartOfAccounts.tipeAkun, deskripsi: chartOfAccounts.deskripsi })
-				.from(chartOfAccounts)
-				.where(and(eq(chartOfAccounts.unitId, unitId), eq(chartOfAccounts.isActive, 1)));
-			u.kategori = arah;
-			u.coa_id = akunLawanDefault(/** @type {any} */ (coaUnit), arah, bersih);
-			if (arah === 'Keluar') u.product_id = null;
-		}
 		return [{
 			kategori: u.kategori,
 			nominal: u.nominal,
@@ -123,11 +153,19 @@ async function pratinjauTransaksi(unitId, pesan, tanggal) {
 		}];
 	}
 
-	const coa = await db
-		.select({ id: chartOfAccounts.id, kodeAkun: chartOfAccounts.kodeAkun, namaAkun: chartOfAccounts.namaAkun, tipeAkun: chartOfAccounts.tipeAkun, deskripsi: chartOfAccounts.deskripsi })
-		.from(chartOfAccounts)
-		.where(and(eq(chartOfAccounts.unitId, unitId), eq(chartOfAccounts.isActive, 1)))
-		.orderBy(asc(chartOfAccounts.kodeAkun));
+	const coa = await daftarAkun(unitId);
+	// Tiap bagian jelas arah dan nominalnya → dihitung dengan aturan (pasti, tanpa token); selebihnya model.
+	// Kalimat dengan lebih dari satu tanggal diserahkan ke model.
+	const bagian = tanggalTerdeteksi(pesan).length <= 1 ? pecahTransaksi(bersih) : null;
+	if (bagian) {
+		const kartu = [];
+		for (const b of bagian) {
+			const u = await uraikanTransaksi(db, unitId, b.teks, { tanpaAI: true, arah: b.arah });
+			kartu.push({ kategori: u.kategori, nominal: u.nominal, keterangan: u.catatan, tanggal, metode: LABEL_METODE[/** @type {keyof typeof LABEL_METODE} */ (metodeDariTeks(b.teks) || metodeDariTeks(bersih) || 'TUNAI')] || 'Tunai', coa_id: u.coa_id, kas_coa_id: pilihAkunKas(/** @type {any} */ (coa), metodeDariTeks(b.teks) || metodeDariTeks(bersih)), product_id: u.product_id, qty: u.qty });
+		}
+		if (kartu.every((x) => x.nominal > 0)) return kartu;
+	}
+
 	/** @type {any[]} */
 	let daftar = [];
 	try {
@@ -199,6 +237,49 @@ function keteranganRincian(teks, kategori) {
 }
 
 const tanggalHariIni = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+
+// ─── Kalimat yang tidak boleh jadi transaksi / belum bisa dikerjakan ─────────
+
+/** @type {Record<string, { kerja: string, langkah: string, label: string, sub: string }>} */
+const AKSI = {
+	hapus_transaksi: { kerja: 'menghapus transaksi', langkah: 'Buka Riwayat Transaksi, pilih transaksinya, lalu hapus.', label: 'Riwayat Transaksi', sub: '/history' },
+	ubah_transaksi: { kerja: 'mengubah transaksi', langkah: 'Buka Riwayat Transaksi, hapus yang salah, lalu catat ulang yang benar di sini.', label: 'Riwayat Transaksi', sub: '/history' },
+	ubah_harga: { kerja: 'mengubah harga', langkah: 'Buka Produk & Stok, pilih produknya, lalu ubah harga jualnya.', label: 'Produk & Stok', sub: '/produk' },
+	ubah_stok: { kerja: 'mengubah stok', langkah: 'Buka Produk & Stok, pilih produknya, lalu ubah jumlah stoknya.', label: 'Produk & Stok', sub: '/produk' },
+	tambah_produk: { kerja: 'menambah produk', langkah: 'Isi nama, harga, dan stoknya di halaman Tambah Produk.', label: 'Tambah Produk', sub: '/produk/add' }
+};
+
+/**
+ * Balasan pasti (tanpa model) untuk kalimat yang menyebut uang tetapi bukan transaksi kas, atau perintah yang
+ * belum bisa dikerjakan. Dulu kalimat seperti "listrik belum bayar 58rb" tetap memunculkan kartu transaksi.
+ * @param {string} teks  sudah dinormalisasi
+ * @param {string | null} slug
+ */
+function arahkan(teks, slug) {
+	const tautan = (/** @type {string} */ label, /** @type {string} */ sub) => (slug ? `\n\n[${label}](/finance/${slug}${sub})` : '\n\nPilih unit bisnisnya dulu di atas kolom chat ya.');
+	const aksi = perintahAksi(teks);
+	if (aksi) {
+		const a = AKSI[aksi];
+		return { reply: `Saya **belum bisa ${a.kerja}** dari chat kak, jadi belum ada yang berubah.\n\n${a.langkah}${tautan(a.label, a.sub)}`, suggestions: ['Omzet hari ini', 'Apa saja yang perlu di-restock?'], intent: `arahkan:${aksi}` };
+	}
+	if (perintahModal(teks)) {
+		return { reply: `Tambahan modal **bukan omzet** kak, jadi tidak saya catat sebagai pemasukan supaya omzet dan laba tidak ikut naik.\n\nCatat di Jurnal Umum: debit **Kas**, kredit **Modal**.${tautan('Jurnal Umum', '/jurnal-umum')}`, suggestions: ['Berapa saldo kas sekarang?', 'Omzet hari ini'], intent: 'arahkan:modal' };
+	}
+	const bukan = bukanOmzetBiaya(teks);
+	if (bukan) {
+		const isi = bukan === 'pinjaman' ? 'Uang pinjaman **bukan omzet atau biaya** kak, jadi tidak saya catat sebagai pemasukan atau pengeluaran.\n\nCatat di Jurnal Umum: pinjaman yang diterima debit **Kas**, kredit **Hutang**; uang yang dipinjamkan debit **Piutang**, kredit **Kas**.' : 'Ini **pindah kas** kak (uangnya masih punya usaha), jadi bukan omzet atau biaya.\n\nCatat di Jurnal Umum: debit akun tujuan, kredit akun asal.';
+		return { reply: `${isi}${tautan('Jurnal Umum', '/jurnal-umum')}`, suggestions: ['Berapa saldo kas sekarang?', 'Omzet hari ini'], intent: `arahkan:${bukan}` };
+	}
+	if (perintahPiutang(teks)) {
+		return { reply: `Ini **utang pelanggan** kak: uangnya belum masuk, jadi belum saya catat sebagai transaksi.\n\nTambahkan di halaman Piutang supaya nama dan sisanya tidak lupa. Nanti saat dibayar, terima pembayarannya di sana juga.${tautan('Piutang', '/piutang')}`, suggestions: ['Siapa yang masih berutang?', 'Omzet hari ini'], intent: 'arahkan:piutang' };
+	}
+	const belum = belumTerjadi(teks);
+	if (!belum || kalimatTanya(teks) || jumlahNominal(teks) === 0) return null;
+	if (belum === 'batal') return { reply: `Oke kak, **tidak saya catat**. Kalau tadi sudah terlanjur dicatat, hapus di Riwayat Transaksi.${tautan('Riwayat Transaksi', '/history')}`, suggestions: ['Omzet hari ini', 'Pengeluaran hari ini'], intent: 'belum:batal' };
+	if (belum === 'andai' || belum === 'target' || belum === 'info') return null; // dijawab model sebagai pertanyaan
+	const pembuka = belum === 'pengingat' ? 'Saya belum bisa mengirim pengingat kak, dan karena belum dibayar jadi **belum saya catat**.' : 'Sepertinya ini **belum terjadi** kak, jadi belum saya catat.';
+	return { reply: `${pembuka}\n\nKalau uangnya sudah benar-benar keluar atau masuk, ketuk tombol di bawah.`, suggestions: [jadikanPerintahCatat(teks), 'Berapa saldo kas sekarang?'], intent: `belum:${belum}` };
+}
 
 // ─── Pemanggilan model + pencatatan token ───────────────────────────────────
 
@@ -282,7 +363,11 @@ export async function POST({ request, cookies }) {
 			});
 		}
 
-		// ── 2. Perintah mencatat transaksi → kartu pratinjau ──
+		// ── 2. Kalimat beruang yang bukan transaksi kas, dan perintah yang belum bisa dikerjakan dari chat ──
+		const arahan = arahkan(pesanN, unit?.slug ?? null);
+		if (arahan) return balas({ ...arahan, reply: arahan.reply + dibaca });
+
+		// ── 3. Perintah mencatat transaksi → kartu pratinjau ──
 		if (perintahTransaksi(pesanN)) {
 			if (!unitId) {
 				return balas({ reply: 'Transaksi ini mau dicatat ke unit bisnis yang mana kak? Pilih unitnya dulu di atas kolom chat, lalu kirim ulang perintahnya ya.', suggestions: [], needsUnit: true });
@@ -293,15 +378,34 @@ export async function POST({ request, cookies }) {
 			const tanggal = disebut && disebut <= kal.hariIni ? disebut : /\b(kemarin|kmrn|kemaren)\b/i.test(pesanN) ? kal.kemarin : kal.hariIni;
 			// Arah uang tidak jelas ("transfer 100rb", "setor 500rb") → tanya balik dengan dua pilihan
 			const inti = hapusTanggal(pesanN).replace(/^(tolong\s+)?(catat(kan)?|input|masukkan)\s+/i, '').trim();
-			if (!arahDariTeks(inti) && /\b(transfer|tf|trf|setor|setoran|tarik|kirim|dp|titip)\b/i.test(inti) && jumlahNominal(inti) <= 1) {
+			if (arahMeragukan(inti) && jumlahNominal(inti) <= 1) {
 				const akhiran = disebut ? ` ${disebut.slice(8, 10)}/${disebut.slice(5, 7)}/${disebut.slice(0, 4)}` : '';
 				return balas({
-					reply: `Ini **uang masuk** atau **uang keluar** kak? 🤔\n\n1. **Masuk** — misalnya transfer dari pembeli\n2. **Keluar** — misalnya transfer ke supplier\n\nKetuk salah satu pilihan di bawah ya.${dibaca}`,
+					reply: `Ini **uang masuk** atau **uang keluar** kak? 🤔\n\n1. **Masuk** — misalnya dari pembeli\n2. **Keluar** — misalnya ke supplier\n\nKetuk salah satu pilihan di bawah ya.${dibaca}`,
 					suggestions: [`Catat uang masuk: ${inti}${akhiran}`, `Catat uang keluar: ${inti}${akhiran}`],
 					intent: 'klarifikasi:arah'
 				});
 			}
 			const previews = await pratinjauTransaksi(unitId, pesanN, tanggal);
+			if (!previews.length && jumlahNominal(inti) > 1) {
+				return balas({
+					reply: `Ada beberapa angka uang di kalimat ini dan saya belum yakin mana transaksinya, jadi **belum ada yang saya catat**.\n\nPisahkan dengan koma, misalnya *"beli gula 50rb, bayar parkir 5rb"*, atau tulis satu per satu.${dibaca}`,
+					suggestions: ['beli gula 50rb, bayar parkir 5rb', 'Berapa omzet hari ini?'],
+					intent: 'klarifikasi:banyak'
+				});
+			}
+			if (!previews.length && arahDariTeks(inti) === 'Masuk') {
+				const nama = await db.select({ nama: products.nama }).from(products).where(and(eq(products.unitId, unitId), isNull(products.deletedAt))).limit(300);
+				const varian = produkDisebut(inti, nama, 4);
+				const banyak = /\b(\d{1,3})\b/.exec(inti)?.[1];
+				if (varian.length && banyak) {
+					return balas({
+						reply: `${varian.length > 1 ? 'Produk yang mana kak?' : 'Maksudnya produk ini kak?'} Ketuk salah satu, harganya saya ambil dari daftar produk.${dibaca}`,
+						suggestions: varian.map((v) => `jual ${banyak} ${v.nama}`),
+						intent: 'klarifikasi:produk'
+					});
+				}
+			}
 			if (!previews.length) {
 				const contoh = inti.replace(/\s+\d[\d.,]*\s*$/, '').trim() || 'beli gula';
 				return balas({
@@ -338,7 +442,7 @@ export async function POST({ request, cookies }) {
 			});
 		}
 
-		// ── 3. Simpan memori ──
+		// ── 4. Simpan memori ──
 		const fakta = perintahIngat(pesan);
 		if (fakta) {
 			if (isFinancialOrTransactionData(fakta)) {
@@ -354,7 +458,7 @@ export async function POST({ request, cookies }) {
 			});
 		}
 
-		// ── 4. Pertanyaan → kumpulkan data yang relevan saja ──
+		// ── 5. Pertanyaan → kumpulkan data yang relevan saja ──
 		const basaBasi = sapaan(pesan) || sapaan(pesanN);
 		let topik = basaBasi ? [] : deteksiTopik(pesanN);
 		let periode = periodeDariTeks(pesanN);
@@ -371,10 +475,30 @@ export async function POST({ request, cookies }) {
 				if (userSebelum && pesan.split(/\s+/).length <= 8) periode = periodeDariTeks(userSebelum.content);
 			}
 		}
+		// "gula 30rb", "dikasih tip 10rb": ada uang tetapi arahnya tidak disebut → tanyakan, jangan ditebak
+		if (jumlahNominal(hapusTanggal(pesanN)) === 1 && !kalimatTanya(pesanN) && !belumTerjadi(pesanN) && !perintahIngat(pesan) && !periode.length && (!topik.length || pesanN.split(/\s+/).length <= 3)) {
+			return balas({
+				reply: `Mau dicatat kak? Ini **uang masuk** atau **uang keluar**?${dibaca}`,
+				suggestions: [`Catat uang masuk: ${pesanN}`, `Catat uang keluar: ${pesanN}`],
+				intent: 'klarifikasi:arah'
+			});
+		}
+
+		// Nama produk yang disebut ("sisa es teh berapa", "omzet es teh kemarin") → sertakan data produk
+		let sebutProduk = false;
+		if (!basaBasi && topik[0] !== 'bantuan') {
+			const nama = await db
+				.select({ nama: products.nama })
+				.from(products)
+				.where(and(unit ? eq(products.unitId, unit.id) : inArray(products.unitId, semuaUnit.map((u) => u.id)), isNull(products.deletedAt)))
+				.limit(300);
+			sebutProduk = produkDisebut(pesanN, nama, 1).length > 0;
+			if (sebutProduk && !topik.includes('produk')) topik = ['produk', ...topik].slice(0, 3);
+		}
 		const hanyaBantuan = topik.length === 1 && topik[0] === 'bantuan';
 
 		// Pesan tidak dikenali sama sekali (mis. "asdf qwer") → tanya balik dengan pilihan, tanpa memanggil model
-		if (!basaBasi && !susulan && !topik.length && !periode.length && tidakDikenali(pesanN)) {
+		if (!basaBasi && !susulan && !topik.length && !sebutProduk && !periode.length && tidakDikenali(pesanN)) {
 			const pilihan = tebakMaksud(pesanN);
 			return balas({
 				reply: `Maaf kak, saya belum yakin maksud *"${pesan.slice(0, 60)}"* 🙏\n\nMungkin salah satu ini?\n${pilihan.map((p, i) => `${i + 1}. ${p}`).join('\n')}\n\nKetuk pilihannya, atau ketik ulang dengan kata lain ya.`,
@@ -384,7 +508,7 @@ export async function POST({ request, cookies }) {
 		}
 		const umum = basaBasi;
 
-		// ── 5. Jawaban instan dari basis data (0 token) untuk pertanyaan fakta sederhana ──
+		// ── 6. Jawaban instan dari basis data (0 token) untuk pertanyaan fakta sederhana ──
 		if (!umum && !susulan) {
 			const instan = await jawabInstan({ pesan: pesanN, unit, unitIds: semuaUnit.map((u) => u.id), topik, periode });
 			if (instan) {

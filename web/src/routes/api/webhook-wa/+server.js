@@ -11,6 +11,8 @@ import { apiError, apiSuccess, apiRateLimit } from '$lib/server/apiResponse';
 import { checkRateLimit, getClientIP, WA_WEBHOOK_LIMIT } from '$lib/server/rateLimit';
 import { waWebhookSchema } from '$lib/server/validation';
 import { log } from '$lib/server/logger';
+import { normalisasi } from '$lib/server/chatNormal';
+import { alasanTidakDicatat, hapusTanggal, kalender, tanggalDariTeks } from '$lib/server/chatKonteks';
 
 export const POST = async ({ request }) => {
 	// ─── 1. Autentikasi Webhook (WAJIB) ──────────────────────────────────────
@@ -72,12 +74,20 @@ export const POST = async ({ request }) => {
 		return apiError('Terjadi kesalahan server', 500, 'SERVER_ERROR');
 	}
 
+	// Jalur ini langsung menyimpan tanpa kartu konfirmasi, jadi kalimat yang bukan transaksi ditolak dulu
+	const kalimat = normalisasi(message).teks;
+	const kal = kalender();
+	const disebut = tanggalDariTeks(kalimat);
+	const tanggal = disebut && disebut <= kal.hariIni ? disebut : /\bkemarin\b/.test(kalimat) ? kal.kemarin : kal.hariIni;
+	const alasan = alasanTidakDicatat(kalimat);
+	if (alasan) return apiError(alasan, 422, 'BUKAN_TRANSAKSI');
+
 	// ─── 5. Urai pesan & catat (sama dengan form entri web & aplikasi mobile) ──
 	// Dulu: kategori ABC lama, tanpa jurnal, stok dikurangi di luar transaksi DB, tanggal NOW() (UTC).
 	try {
 		// Unit yang belum punya COA diberi COA standar dulu supaya akun hasil uraian tidak kosong
 		await db.transaction((/** @type {any} */ tx) => pastikanCoaStandar(tx, unitId));
-		const h = await uraikanTransaksi(db, unitId, message);
+		const h = await uraikanTransaksi(db, unitId, hapusTanggal(kalimat));
 		if (!(h.nominal > 0)) {
 			return apiError('Nominal transaksi tidak ditemukan di pesan', 422, 'AI_PROCESSING_FAILED');
 		}
@@ -91,7 +101,8 @@ export const POST = async ({ request }) => {
 				coaId: h.coa_id,
 				kasCoaId: h.kas_coa_id,
 				productId: h.product_id,
-				qty: h.qty
+				qty: h.qty,
+				tanggal
 			});
 		});
 		const slugRow = await db.select({ slug: unitBisnis.slug }).from(unitBisnis).where(eq(unitBisnis.id, unitId)).limit(1);

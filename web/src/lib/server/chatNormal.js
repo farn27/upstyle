@@ -33,6 +33,17 @@ const SINGKATAN = {
 	peb: 'feb', pebruari: 'februari', nopember: 'november', nop: 'nov', agt: 'agu', agst: 'agu'
 };
 
+/** Bahasa sehari-hari → kata baku. Bukan salah ketik, jadi tidak ditampilkan sebagai "saya baca sebagai …". */
+const GAUL = {
+	seceng: '1rb', noceng: '2rb', goceng: '5rb', ceban: '10rb', noban: '20rb', goban: '50rb', catet: 'catat',
+	beliin: 'beli', bayarin: 'bayar', kejual: 'terjual', kejualan: 'terjual', dapet: 'dapat', duit: 'uang', abis: 'habis', rame: 'ramai', gede: 'besar',
+	naikin: 'naikkan', turunin: 'turunkan', lunasin: 'lunasi', ngutang: 'berutang', ngebon: 'berutang',
+	sampe: 'sampai', kalo: 'kalau', klo: 'kalau', trus: 'terus', belom: 'belum', pengin: 'pengen', kepake: 'terpakai',
+	orderan: 'pesanan', "jum'at": 'jumat', ampe: 'sampai', buatin: 'buatkan', bandingin: 'bandingkan', gimana2: 'gimana'
+};
+/** Akhiran "-nya" pada kata kunci ("omzetnya", "stoknya") dibuang supaya polanya tetap cocok. */
+const BERAKHIRAN_NYA = /^(omzet|omset|untung|laba|rugi|cuan|profit|pengeluaran|pemasukan|pendapatan|penjualan|penghasilan|stok|sisa|harga|h?utang|piutang|kasbon|saldo|modal|biaya|gaji|total|jumlah)nya$/;
+
 /** Kata kunci domain yang boleh menjadi hasil koreksi salah ketik (≥5 huruf supaya aman). */
 const KOSAKATA = [
 	'pendapatan', 'pemasukan', 'pengeluaran', 'penjualan', 'penghasilan', 'keuntungan', 'kerugian', 'omzet', 'saldo',
@@ -51,6 +62,8 @@ const KATA_UMUM = new Set(
 	cup gelas porsi botol bungkus pcs buah kg gram liter harga jumlah uang kas bank tunai transfer qris hari bulan tahun
 	bukan bisa buat ada tidak sudah masuk keluar laku laris habis stok rugi laba untung modal sewa gaji listrik bensin
 	pembeli pemasok pesanan pesan menu toko usaha unit cabang bebas makan minum jalan barang tempat kerja kemarin besok
+	ramai sepi sibuk harga utang berutang kasbon orang warung senin selasa rabu kamis jumat sabtu terakhir segera perlu harus
+	lunas favorit dibeli terpakai uang belanja masih tinggal tersisa buka tutup jadi baru ubah ganti naikkan turunkan
 	lusa tadi nanti minggu kemudian selama sampai hingga mulai tanggal berapa`.split(/\s+/)
 );
 
@@ -195,6 +208,8 @@ export function normalisasi(teksAsli) {
 		.map((kata) => {
 			const inti = kata.replace(/^[^a-z0-9]+|[^a-z0-9-]+$/g, '');
 			if (!inti) return kata;
+			const gaul = Object.prototype.hasOwnProperty.call(GAUL, inti) ? GAUL[/** @type {keyof typeof GAUL} */ (inti)] : BERAKHIRAN_NYA.test(inti) ? inti.slice(0, -3) : null;
+			if (gaul) return kata.replace(inti, gaul);
 			const ganti = Object.prototype.hasOwnProperty.call(SINGKATAN, inti) ? SINGKATAN[/** @type {keyof typeof SINGKATAN} */ (inti)] : koreksiKata(inti);
 			if (!ganti || ganti === inti) return kata;
 			koreksi.push({ dari: inti, ke: ganti });
