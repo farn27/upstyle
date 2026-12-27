@@ -17,6 +17,8 @@ export const namaKategori = (kategori) => (kategori ? (NAMA[kategori] ?? kategor
 
 /** Warna tinta kartu usaha: gelap dan tenang, tulisan putih terbaca di atas semuanya. */
 export const WARNA_KARTU = ['#262033', '#1d3a34', '#1f2e4b', '#4a2431', '#43301f'];
+/** Dua warna cahaya latar beranda, pasangan tiap warna kartu di atas (R G B) */
+const CAHAYA = [['139 108 240', '84 132 250'], ['38 190 140', '56 176 214'], ['72 130 246', '92 196 240'], ['240 92 124', '246 150 110'], ['240 156 60', '244 196 92']];
 
 /**
  * Pola garis kartu usaha, seperti ukiran pada uang kertas. Satu kurva tertutup yang nanti diputar berulang;
@@ -29,7 +31,7 @@ export function polaKartu(id) {
 		const a = (i / 180) * Math.PI * 2, r = 76 * (1 - dalam + dalam * Math.cos(kelopak * a) + 0.07 * Math.cos(riak * a));
 		return `${(r * Math.cos(a)).toFixed(1)} ${(r * Math.sin(a)).toFixed(1)}`;
 	});
-	return { warna: WARNA_KARTU[id % WARNA_KARTU.length], garis: `M${titik.join('L')}Z`, putar: Array.from({ length: 14 }, (_, i) => (i * 360) / kelopak / 14) };
+	return { warna: WARNA_KARTU[id % WARNA_KARTU.length], cahaya: CAHAYA[id % CAHAYA.length], garis: `M${titik.join('L')}Z`, putar: Array.from({ length: 14 }, (_, i) => (i * 360) / kelopak / 14) };
 }
 
 /**

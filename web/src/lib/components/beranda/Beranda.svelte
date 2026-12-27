@@ -3,7 +3,7 @@
 	import { onMount } from 'svelte';
 	import { ArrowRight, ChevronRight, CircleHelp, Compass, HeartHandshake, Megaphone, MessageCircle, Plus, Store, Wallet, X } from 'lucide-svelte';
 	import { namaKategori, polaKartu } from '$lib/kategoriUnit';
-	import GarisLatar from './GarisLatar.svelte';
+	import KacaLatar from './KacaLatar.svelte';
 	import KartuUsaha from './KartuUsaha.svelte';
 
 	/** @typedef {{ id: number, nama: string, slug: string, kategori: string | null, alamat: string | null, induk: string }} Unit */
@@ -54,7 +54,7 @@
 <svelte:head><title>Beranda | Bizgrow</title></svelte:head>
 
 <div class="bd">
-	<GarisLatar warna={utama ? polaKartu(utama.id).warna : undefined} />
+	<KacaLatar warna={utama ? polaKartu(utama.id).cahaya : undefined} />
 	<header>
 		<h1>Selamat {waktu}, {nama}</h1>
 		<p>{hari}</p>
@@ -116,10 +116,12 @@
 </div>
 
 <style>
-	.bd { --dasar: #f8fafc; --kartu: #fff; --tinta: #1c1926; --redup: #625e6e; --garis: rgb(28 25 38 / 0.12); max-width: 1120px; margin: 0 auto; padding: 4px 0 104px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 36px; font-size: 16px; line-height: 1.45; color: var(--tinta); }
-	:global(html.dark) .bd { --dasar: #020617; --kartu: #0f172a; --tinta: #f1f3f7; --redup: #a3adbd; --garis: rgb(255 255 255 / 0.13); }
+	.bd { --padat: #fff; --kartu: rgb(255 255 255 / 0.55); --tepi: rgb(255 255 255 / 0.85); --kaca: blur(18px) saturate(1.4); --tinta: #1c1926; --redup: #56515f; --garis: rgb(28 25 38 / 0.12); max-width: 1120px; margin: 0 auto; padding: 4px 0 104px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 36px; font-size: 16px; line-height: 1.45; color: var(--tinta); }
+	:global(html.dark) .bd { --padat: #0f172a; --kartu: rgb(15 23 42 / 0.55); --tepi: rgb(255 255 255 / 0.16); --tinta: #f1f3f7; --redup: #a3adbd; --garis: rgb(255 255 255 / 0.13); }
 
 	.bd > :is(header, section) { position: relative; z-index: 1; min-width: 0; }
+
+	:global(html.dark) .tambah { border-color: rgb(255 255 255 / 0.25); }
 
 	h1, h2 { font-weight: 600; line-height: 1.2; letter-spacing: -0.025em; }
 	h1 { font-size: 26px; overflow-wrap: anywhere; }
@@ -133,12 +135,12 @@
 	.kepala a { font-size: 15px; font-weight: 500; text-decoration: underline; text-underline-offset: 4px; }
 
 	.lain { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
-	.tambah { display: flex; flex-direction: column; justify-content: space-between; min-height: 132px; height: 100%; padding: 16px; border: 1.5px dashed var(--garis); border-radius: 18px; background: var(--dasar); font-weight: 500; color: var(--redup); transition: color 0.25s, border-color 0.25s; }
+	.tambah { display: flex; flex-direction: column; justify-content: space-between; min-height: 132px; height: 100%; padding: 16px; border: 1.5px dashed rgb(28 25 38 / 0.28); border-radius: 18px; -webkit-backdrop-filter: var(--kaca); backdrop-filter: var(--kaca); font-weight: 500; color: var(--redup); transition: color 0.25s, border-color 0.25s; }
 	.tambah:hover { color: var(--tinta); border-color: currentColor; }
 	li:has(.lebar) { grid-column: 1 / -1; }
 	.lebar { flex-direction: row; justify-content: flex-start; align-items: center; gap: 12px; min-height: 64px; }
 
-	.bagian { padding: 0 18px; border-radius: 24px; background: var(--kartu); box-shadow: inset 0 0 0 1px var(--garis); }
+	.bagian { padding: 0 18px; border-radius: 24px; background: var(--kartu); -webkit-backdrop-filter: var(--kaca); backdrop-filter: var(--kaca); box-shadow: inset 0 0 0 1px var(--tepi), 0 12px 32px -18px rgb(28 25 38 / 0.35); }
 	.bagian li + li, dialog li + li { border-top: 1px solid var(--garis); }
 	.bagian a { display: flex; align-items: center; gap: 16px; min-height: 68px; padding: 10px 0; }
 	.bagian span { flex: 1; min-width: 0; }
@@ -146,13 +148,13 @@
 	.bagian :global(svg:last-child) { color: var(--redup); transition: transform 0.25s; }
 	.bagian a:hover :global(svg:last-child) { transform: translateX(3px); }
 
-	.kosong { padding: 32px 24px; border-radius: 24px; background: var(--kartu); box-shadow: inset 0 0 0 1px var(--garis); }
+	.kosong { padding: 32px 24px; border-radius: 24px; background: var(--kartu); -webkit-backdrop-filter: var(--kaca); backdrop-filter: var(--kaca); box-shadow: inset 0 0 0 1px var(--tepi), 0 12px 32px -18px rgb(28 25 38 / 0.35); }
 	.kosong h2 { font-size: 24px; }
 	.kosong p { margin: 8px 0 22px; max-width: 32em; color: var(--redup); }
 	.kosong :is(a, button) { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 14px; background: #262033; color: #fff; font-weight: 600; }
 	:global(html.dark) .kosong :is(a, button) { background: #f1f3f7; color: #1c1926; }
 
-	dialog { width: 100%; max-width: 100%; max-height: 80dvh; margin: auto 0 0; padding: 0; border: 0; border-radius: 24px 24px 0 0; background: var(--kartu); color: inherit; overflow: auto; overscroll-behavior: contain; }
+	dialog { width: 100%; max-width: 100%; max-height: 80dvh; margin: auto 0 0; padding: 0; border: 0; border-radius: 24px 24px 0 0; background: var(--padat); color: inherit; overflow: auto; overscroll-behavior: contain; }
 	dialog::backdrop { background: rgb(15 13 22 / 0.5); }
 	dialog > div { padding: 22px 22px max(22px, env(safe-area-inset-bottom)); }
 	dialog .kepala { align-items: flex-start; }

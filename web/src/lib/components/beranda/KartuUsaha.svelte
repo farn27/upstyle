@@ -22,8 +22,8 @@
 </a>
 
 <style>
-	.kartu { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 28px; min-height: 132px; height: 100%; padding: 16px; border-radius: 18px; background: var(--kartu); box-shadow: inset 0 0 0 1px var(--garis); overflow: hidden; isolation: isolate; transition: box-shadow 0.25s; }
-	.kartu:hover { box-shadow: inset 0 0 0 1.5px var(--tinta); }
+	.kartu { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 28px; min-height: 132px; height: 100%; padding: 16px; border-radius: 18px; background: var(--kartu); -webkit-backdrop-filter: var(--kaca); backdrop-filter: var(--kaca); box-shadow: inset 0 0 0 1px var(--tepi), 0 12px 32px -18px rgb(28 25 38 / 0.35); overflow: hidden; isolation: isolate; transition: box-shadow 0.25s; }
+	.kartu:hover { box-shadow: inset 0 0 0 1.5px var(--tinta), 0 12px 32px -18px rgb(28 25 38 / 0.35); }
 	svg { position: absolute; z-index: -1; right: -52px; top: -52px; width: 124px; height: 124px; overflow: visible; fill: none; stroke: var(--warna); stroke-width: 0.7; opacity: 0.32; transition: transform 1.2s cubic-bezier(0.2, 0.7, 0.2, 1); }
 	:global(html.dark) .kartu:not(.utama) svg { stroke: #fff; opacity: 0.2; }
 	.kartu:hover svg { transform: rotate(24deg); }
@@ -31,9 +31,8 @@
 	b { display: block; font-size: 17px; font-weight: 600; line-height: 1.25; letter-spacing: -0.02em; overflow-wrap: anywhere; }
 	small { display: block; font-size: 14px; color: var(--redup); }
 
-	.utama { height: auto; min-height: 220px; padding: 22px; border-radius: 24px; background: var(--warna); color: #fff; box-shadow: none; }
-	:global(html.dark) .utama { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12); }
-	.utama:hover { box-shadow: none; }
+	.utama { height: auto; min-height: 220px; padding: 22px; border-radius: 24px; background: color-mix(in srgb, var(--warna) 94%, transparent); color: #fff; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22), 0 24px 48px -24px var(--warna); }
+	.utama:hover { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.4), 0 24px 48px -24px var(--warna); }
 	.utama svg { right: -90px; top: -70px; width: 330px; height: 330px; stroke: #fff; opacity: 0.3; }
 	small { padding-right: 52px; }
 	.utama small, span small { padding-right: 0; }
