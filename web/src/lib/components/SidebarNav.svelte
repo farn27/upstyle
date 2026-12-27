@@ -120,7 +120,7 @@
 		>
 			<div class="px-6 h-16 flex items-center justify-between border-b border-slate-100 dark:border-slate-800 shrink-0">
 				<div class="flex items-center gap-3">
-					<div class="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center text-white font-bold text-sm shadow-sm">B</div>
+					<div class="w-8 h-8 bg-[#262033] dark:bg-[#f3f1f6] rounded-[9px] flex items-center justify-center text-white dark:text-[#262033] font-semibold text-sm">B</div>
 					<span class="text-base font-bold tracking-tight text-slate-800 dark:text-white">Bizgrow</span>
 				</div>
 				<button
