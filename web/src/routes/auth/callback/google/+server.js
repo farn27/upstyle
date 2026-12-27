@@ -8,6 +8,7 @@ import { secureCookieOptions } from '$lib/server/cookieOptions';
 import { createSession } from '$lib/server/session';
 import { log } from '$lib/server/logger';
 import { nowSqlWIB } from '$lib/server/dateUtils';
+import { tautkanGoogle } from '$lib/server/verifikasiEmail';
 
 /** @param {string} a @param {string} b */
 function timingSafeSama(a, b) {
@@ -65,7 +66,7 @@ export async function GET({ url, cookies }) {
         }
 
         // 3. Cek atau Daftarkan User di Database
-        const existingUsers = await db.select({ id: users.id, googleId: users.googleId }).from(users).where(eq(users.email, profile.email)).limit(1);
+        const existingUsers = await db.select({ id: users.id, googleId: users.googleId, avatarUrl: users.avatarUrl, emailVerifiedAt: users.emailVerifiedAt }).from(users).where(eq(users.email, profile.email)).limit(1);
         
         let userId;
         if (existingUsers.length === 0) {
@@ -83,12 +84,9 @@ export async function GET({ url, cookies }) {
             userId = result.insertId;
         } else {
             userId = existingUsers[0].id;
-            // Update googleId and avatar if not present
-            if (!existingUsers[0].googleId) {
-                await db.update(users).set({ 
-                    googleId: profile.id, 
-                    avatarUrl: profile.picture || null 
-                }).where(eq(users.id, userId));
+            await tautkanGoogle(existingUsers[0], profile.id);
+            if (!existingUsers[0].avatarUrl && profile.picture) {
+                await db.update(users).set({ avatarUrl: profile.picture }).where(eq(users.id, userId));
             }
         }
 

@@ -4,6 +4,8 @@
  *       SUPERADMIN_EMAILS / SUPERADMIN_USER_IDS  → peran "pengelola" (lihat + tindakan kontrol)
  *       KONSOL_PENGAMAT_EMAILS                    → peran "pengamat" (hanya melihat)
  *     Selain anggota tim mendapat 404 supaya keberadaan halaman tidak terungkap.
+ *     Email hanya dihitung bila sudah TERBUKTI milik akun itu (login Google atau tautan verifikasi);
+ *     tanpa itu siapa pun bisa mendaftar atau mengganti profilnya memakai email tim.
  *  2. Verifikasi dua langkah (TOTP) → cookie sesi konsol 8 jam (lihat duaFaktor.js).
  *  3. Batas percobaan, jejak audit, dan email pemberitahuan setiap ada yang masuk.
  *
@@ -59,17 +61,37 @@ export function unitRisetDiizinkan(unitId, ids = env.KONSOL_RISET_UNIT_IDS) {
  * @returns {Promise<{ id: number, username: string, email: string, peran: Peran } | null>}
  */
 export async function anggotaTim(locals) {
+	const u = await calonAnggota(locals);
+	return u?.terbukti ? { id: u.id, username: u.username, email: u.email, peran: u.peran } : null;
+}
+
+/**
+ * Pengguna login yang emailnya ada di daftar tim, terbukti atau belum. Hanya untuk meminta verifikasi email.
+ * @param {App.Locals} locals
+ * @returns {Promise<{ id: number, username: string, email: string, peran: Peran, terbukti: boolean } | null>}
+ */
+export async function calonAnggota(locals) {
 	const uid = /** @type {any} */ (locals)?.user?.id;
 	if (!uid) return null;
-	const [u] = await db.select({ id: users.id, username: users.username, email: users.email }).from(users).where(eq(users.id, uid)).limit(1);
+	const [u] = await db.select({ id: users.id, username: users.username, email: users.email, emailVerifiedAt: users.emailVerifiedAt }).from(users).where(eq(users.id, uid)).limit(1);
 	if (!u) return null;
 	const peran = peranTim(u);
-	return peran ? { ...u, peran } : null;
+	if (!peran) return null;
+	return { id: u.id, username: u.username, email: u.email, peran, terbukti: aksesTerbukti(u) };
+}
+
+/**
+ * Email terverifikasi, atau ID akunnya memang didaftarkan langsung (ID tidak bisa dipalsukan).
+ * @param {{ id: number, emailVerifiedAt?: string | null }} u
+ * @param {string | undefined} [ids]
+ */
+export function aksesTerbukti(u, ids = env.SUPERADMIN_USER_IDS) {
+	return Boolean(u.emailVerifiedAt) || daftar(ids).includes(String(u.id));
 }
 
 /** Untuk halaman: 404 bila bukan anggota tim. @param {App.Locals} locals */
-export async function wajibAnggota(locals) {
-	const u = await anggotaTim(locals);
+export async function wajibCalon(locals) {
+	const u = await calonAnggota(locals);
 	if (!u) throw error(404, 'Not Found');
 	return u;
 }

@@ -5,7 +5,8 @@ vi.mock('$env/dynamic/private', () => ({ env: { ...process.env, GROQ_API_KEY: 'u
 const { termasukSuperadmin, samarkanEmail } = await import('$lib/server/konsol/akses');
 const { jenisDariJalur, catatPemakaianAI, catatLog, konteksPermintaan, konteksSaatIni } = await import('$lib/server/telemetri');
 const { persentil, deretHari, deretJam, tanggalSah } = await import('$lib/server/konsol/data');
-const { treemap, keCSV, singkat, kurva, relatif, msDariWIB } = await import('$lib/components/konsol/util.js');
+const { envAda } = await import('$lib/server/konsol/data');
+const { pilihOrbit, treemap, keCSV, singkat, kurva, relatif, msDariWIB } = await import('$lib/components/konsol/util.js');
 
 describe('akses superadmin', () => {
 	it('hanya email/ID yang terdaftar; daftar kosong = semua ditolak', () => {
@@ -76,5 +77,21 @@ describe('agregat & utilitas grafik', () => {
 		expect(relatif(kini)).toBe('5 mnt lalu');
 		expect(relatif(null)).toBe('belum pernah');
 		expect(Number.isNaN(msDariWIB('bukan'))).toBe(true);
+	});
+	it('kurva tidak melewati data; peta orbit dibatasi; env gabungan', () => {
+		// lonjakan lalu nol: titik kendali tidak boleh turun ke bawah garis nol (y terbesar)
+		const y = [...kurva([[0, 100], [1, 100], [2, 0], [3, 100], [4, 100]]).matchAll(/,(-?[\d.]+)/g)].map((m) => Number(m[1]));
+		expect(Math.max(...y)).toBeLessThanOrEqual(100);
+		expect(Math.min(...y)).toBeGreaterThanOrEqual(0);
+		const pemilik = Array.from({ length: 500 }, (_, i) => ({ id: i }));
+		const units = Array.from({ length: 2000 }, (_, i) => ({ id: i, pemilik: i % 500, trx30: i % 500, pos30: 0 }));
+		const o = pilihOrbit(pemilik, units);
+		expect(o).toHaveLength(24);
+		expect(o[0].p.id).toBe(499);
+		expect(o.flatMap((x) => x.unit).length).toBeLessThanOrEqual(120);
+		expect(pilihOrbit([{ id: 1 }], [])).toEqual([{ p: { id: 1 }, unit: [] }]);
+		expect(envAda('A+B|C', { A: '1' })).toBe(false);
+		expect(envAda('A+B|C', { A: '1', B: '2' })).toBe(true);
+		expect(envAda('A+B|C', { C: '3' })).toBe(true);
 	});
 });

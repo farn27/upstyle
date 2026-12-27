@@ -13,7 +13,9 @@
 	 */
 	let { label = [], seri = [], tinggi = 220, format = singkat, bertumpuk = true } = $props();
 
-	let W = $state(900);
+	let lebar = $state(900);
+	/** Lebar 0 saat panel baru muncul; pakai lebar bawaan supaya koordinat tidak rusak. */
+	const W = $derived(lebar || 900);
 	const ATAS = 14;
 	const BAWAH = 26;
 	let hover = $state(-1);
@@ -49,7 +51,7 @@
 		return { n, x, y, lapis, sumbuY, maks };
 	});
 
-	const langkah = $derived(Math.max(1, Math.ceil(label.length / 8)));
+	const langkah = $derived(Math.max(1, Math.ceil(label.length / Math.max(3, Math.min(8, Math.floor(W / 80))))));
 
 	/** @param {PointerEvent} e */
 	function gerak(e) {
@@ -59,7 +61,7 @@
 	}
 </script>
 
-<div class="area" bind:clientWidth={W}>
+<div class="area" bind:clientWidth={lebar}>
 	<svg viewBox={`0 0 ${W} ${tinggi}`} style={`height:${tinggi}px`} onpointermove={gerak} onpointerleave={() => (hover = -1)} role="img">
 		<defs>
 			{#each geo.lapis as l, k (l.nama)}
@@ -80,8 +82,8 @@
 			<line x1={geo.x(hover)} x2={geo.x(hover)} y1={ATAS} y2={tinggi - BAWAH} class="silang" />
 		{/if}
 		{#each label as l, i (i)}
-			{#if i % langkah === 0 || i === label.length - 1}
-				<text x={geo.x(i)} y={tinggi - 6} class="sumbu">{l}</text>
+			{#if (i % langkah === 0 && i <= label.length - 1 - langkah * 0.7) || i === label.length - 1}
+				<text x={geo.x(i)} style:text-anchor={i === 0 ? 'start' : i === label.length - 1 ? 'end' : 'middle'} y={tinggi - 6} class="sumbu">{l}</text>
 			{/if}
 		{/each}
 	</svg>

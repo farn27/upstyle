@@ -5,6 +5,7 @@ import { eq, and, sql } from 'drizzle-orm';
 import { getCurrentUserId } from '$lib/server/getUser';
 import { cekBatasUnit } from '$lib/server/planLimits';
 import { hapusSemuaSesiUser } from '$lib/server/session';
+import { kirimVerifikasi } from '$lib/server/verifikasiEmail';
 import argon2 from 'argon2';
 import { z } from 'zod';
 import { log } from '$lib/server/logger';
@@ -112,9 +113,12 @@ export const actions = {
 				return fail(400, { message: 'Email sudah dipakai akun lain' });
 			}
 
+			const [lama] = await db.select({ email: users.email }).from(users).where(eq(users.id, userId)).limit(1);
+			const gantiEmail = String(lama?.email || '').toLowerCase() !== email;
 			await db.update(users)
-				.set({ username, email, avatarUrl: avatarUrl || null })
+				.set({ username, email, avatarUrl: avatarUrl || null, ...(gantiEmail ? { emailVerifiedAt: null } : {}) })
 				.where(eq(users.id, userId));
+			if (gantiEmail) await kirimVerifikasi({ id: userId, username, email });
 
 			return { success: true, message: 'Profil berhasil diperbarui' };
 		} catch (err) {

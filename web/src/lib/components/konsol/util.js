@@ -40,6 +40,31 @@ export function singkat(n) {
 /** @param {number | null | undefined} n */
 export const rupiah = (n) => (n == null ? '–' : `Rp${singkat(n)}`);
 
+/**
+ * Pemilik yang digambar di peta orbit: paling banyak `maks` pemilik teraktif dan `maksUnit` planet,
+ * supaya halaman tetap ringan saat penggunanya ribuan.
+ * @template {{ id: number }} P
+ * @template {{ pemilik: number, trx30: number, pos30: number }} U
+ * @param {P[]} pemilik @param {U[]} units @param {number} [maks] @param {number} [maksUnit]
+ * @returns {{ p: P, unit: U[] }[]}
+ */
+export function pilihOrbit(pemilik, units, maks = 24, maksUnit = 120) {
+	const akt = (/** @type {U} */ u) => u.trx30 + u.pos30;
+	/** @type {Map<number, U[]>} */
+	const milik = new Map();
+	for (const u of units) milik.set(u.pemilik, [...(milik.get(u.pemilik) || []), u]);
+	let sisa = maksUnit;
+	return pemilik
+		.map((p) => ({ p, unit: (milik.get(p.id) || []).sort((a, b) => akt(b) - akt(a)) }))
+		.sort((a, b) => b.unit.reduce((s, u) => s + akt(u), 0) - a.unit.reduce((s, u) => s + akt(u), 0))
+		.slice(0, maks)
+		.map((x) => {
+			const unit = x.unit.slice(0, Math.max(1, Math.min(12, sisa)));
+			sisa = Math.max(0, sisa - unit.length);
+			return { ...x, unit };
+		});
+}
+
 /** Byte → KB/MB. @param {number} b */
 export function ukuranBerkas(b) {
 	if (b >= 1048576) return `${(b / 1048576).toLocaleString('id-ID', { maximumFractionDigits: 1 })} MB`;
@@ -79,7 +104,8 @@ export function durasi(detik) {
 }
 
 /**
- * Kurva halus (Catmull-Rom → Bezier) melalui titik-titik.
+ * Kurva halus (Catmull-Rom → Bezier) melalui titik-titik. Titik kendali dijepit di antara dua titiknya
+ * supaya garis tidak pernah melewati data (mis. turun ke bawah nol).
  * @param {Array<[number, number]>} p
  */
 export function kurva(p) {
@@ -92,7 +118,8 @@ export function kurva(p) {
 		const c = p[i + 1];
 		const e = p[i + 2] || c;
 		const k = 0.18;
-		d += ` C${b[0] + (c[0] - a[0]) * k},${b[1] + (c[1] - a[1]) * k} ${c[0] - (e[0] - b[0]) * k},${c[1] - (e[1] - b[1]) * k} ${c[0]},${c[1]}`;
+		const jepit = (/** @type {number} */ v) => Math.min(Math.max(b[1], c[1]), Math.max(Math.min(b[1], c[1]), v));
+		d += ` C${b[0] + (c[0] - a[0]) * k},${jepit(b[1] + (c[1] - a[1]) * k)} ${c[0] - (e[0] - b[0]) * k},${jepit(c[1] - (e[1] - b[1]) * k)} ${c[0]},${c[1]}`;
 	}
 	return d;
 }

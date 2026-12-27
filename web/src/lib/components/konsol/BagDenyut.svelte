@@ -32,7 +32,7 @@
 		<h4 class="sub-judul">Konfigurasi</h4>
 		<div class="env">
 			{#each data.konfigurasi as k (k.kunci)}
-				<span class="env-item" class:ada={k.ada} title={k.kunci}><i></i>{k.label}</span>
+				<span class="env-item" class:ada={k.ada} class:opsional={k.opsional && !k.ada} title={k.kunci}><i></i>{k.label}{k.ada ? '' : k.opsional ? ' · belum dipakai' : ' · belum diisi'}</span>
 			{/each}
 		</div>
 	</section>
@@ -118,6 +118,13 @@
 		height: 6px;
 		border-radius: 50%;
 		background: var(--mawar);
+	}
+	.env-item.opsional {
+		border-color: rgb(var(--kisi-rgb) / 0.2);
+		color: var(--redup);
+	}
+	.env-item.opsional i {
+		background: var(--redup-3);
 	}
 	.env-item.ada {
 		border-color: rgb(var(--aksen-rgb) / 0.3);

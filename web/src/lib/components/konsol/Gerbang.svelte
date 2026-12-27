@@ -4,7 +4,7 @@
 	import { onMount } from 'svelte';
 
 	/**
-	 * @type {{ gerbang: { terdaftar: boolean, terkunci: number, uri?: string, qr?: string, rahasia?: string }, nama: string, peran: string }}
+	 * @type {{ gerbang: { perluEmail?: boolean, terdaftar: boolean, terkunci: number, uri?: string, qr?: string, rahasia?: string }, nama: string, peran: string }}
 	 */
 	let { gerbang, nama, peran } = $props();
 	let kode = $state('');
@@ -12,6 +12,7 @@
 	let sibuk = $state(false);
 	let terkunci = $state(0);
 	let tersalin = $state(false);
+	let terkirim = $state(false);
 	/** @type {HTMLInputElement} */
 	let isian;
 
@@ -48,6 +49,23 @@
 		}
 	}
 
+	async function kirimTautan() {
+		if (sibuk) return;
+		sibuk = true;
+		pesan = '';
+		try {
+			const r = await fetch('/api/konsol/verifikasi-email', { method: 'POST', headers: { 'x-konsol': '1' } });
+			const j = await r.json().catch(() => ({}));
+			if (j.sudah) return void (await invalidateAll());
+			terkirim = r.ok;
+			if (!r.ok) pesan = j.message || 'Gagal mengirim tautan';
+		} catch {
+			pesan = 'Tidak dapat terhubung. Periksa koneksi.';
+		} finally {
+			sibuk = false;
+		}
+	}
+
 	async function salin() {
 		try {
 			await navigator.clipboard.writeText((gerbang.rahasia || '').replace(/\s/g, ''));
@@ -72,9 +90,14 @@
 			</svg>
 		</div>
 		<span class="kode-atas">VERIFIKASI DUA LANGKAH</span>
-		<h1>{gerbang.terdaftar ? 'Buka Ruang Kendali' : 'Aktifkan Kunci Kedua'}</h1>
+		<h1>{gerbang.perluEmail ? 'Buktikan Email Dulu' : gerbang.terdaftar ? 'Buka Ruang Kendali' : 'Aktifkan Kunci Kedua'}</h1>
 		<p class="sapa">Halo <b>{nama}</b> · peran <span class="peran">{peran}</span></p>
 
+		{#if gerbang.perluEmail}
+			<p class="sapa">Emailmu ada di daftar tim, tapi belum terbukti milikmu. Keluar lalu masuk lewat Google dengan email yang sama, atau buka tautan verifikasi dari emailmu.</p>
+			<button type="button" class="masuk" onclick={kirimTautan} disabled={sibuk || terkirim}>{terkirim ? 'Tautan terkirim, cek emailmu' : sibuk ? 'Mengirim…' : 'Kirim tautan verifikasi'}</button>
+			{#if pesan}<p class="galat" role="alert">{pesan}</p>{/if}
+		{:else}
 		{#if !gerbang.terdaftar}
 			<ol class="langkah">
 				<li>Pasang <b>Google Authenticator</b> (atau Microsoft Authenticator / Authy) di HP-mu.</li>
@@ -113,6 +136,7 @@
 			</button>
 			{#if pesan}<p class="galat" role="alert">{pesan}</p>{/if}
 		</form>
+		{/if}
 
 		<div class="etik">
 			<b>Dengan masuk, kamu terikat Kode Etik Akses Data:</b>
@@ -134,6 +158,7 @@
 		z-index: 2;
 		min-height: 100vh;
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		place-items: center;
 		padding: 32px 16px;
 	}
@@ -149,6 +174,8 @@
 		animation: naik 0.6s cubic-bezier(0.2, 0.9, 0.3, 1) both;
 	}
 	.gembok svg {
+		display: block;
+		margin: 0 auto;
 		overflow: visible;
 	}
 	.cincin {
@@ -214,7 +241,7 @@
 	}
 	.daftar {
 		display: grid;
-		grid-template-columns: auto 1fr;
+		grid-template-columns: auto minmax(0, 1fr);
 		gap: 16px;
 		align-items: center;
 		text-align: left;
@@ -333,11 +360,16 @@
 		}
 	}
 	@media (max-width: 520px) {
+		.kartu {
+			padding: 24px 18px 20px;
+		}
 		.daftar {
-			grid-template-columns: 1fr;
+			grid-template-columns: minmax(0, 1fr);
 			justify-items: center;
 		}
 		input {
+			min-width: 0;
+			width: 100%;
 			letter-spacing: 8px;
 		}
 	}

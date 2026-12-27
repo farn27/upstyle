@@ -158,20 +158,39 @@ async function ukur(fn) {
 	}
 }
 
-/** Nama env penting yang dicek keberadaannya (nilai TIDAK pernah dikirim). */
+/**
+ * Env yang dicek keberadaannya (nilai TIDAK pernah dikirim): [kunci, label, opsional].
+ * Kunci berisi beberapa nama dipisah "+" (semua harus ada) atau "|" (salah satu cukup).
+ * @type {[string, string, boolean?][]}
+ */
 const ENV_PENTING = [
 	['DATABASE_URL', 'Basis data'],
-	['UPSTASH_REDIS_REST_URL', 'Redis (cache, kuota, sesi)'],
+	['ENCRYPTION_KEY', 'Kunci enkripsi'],
+	['ORIGIN', 'Alamat aplikasi'],
+	['UPSTASH_REDIS_REST_URL+UPSTASH_REDIS_REST_TOKEN', 'Redis (cache, kuota, sesi)'],
+	['GOOGLE_CLIENT_ID+GOOGLE_CLIENT_SECRET', 'Login Google'],
+	['SUPABASE_URL+SUPABASE_SERVICE_KEY|R2_ACCOUNT_ID+R2_ACCESS_KEY_ID', 'Penyimpanan foto & berkas'],
 	['GROQ_API_KEY', 'AI (Groq)'],
-	['GROQ_VISION_MODEL', 'Model visi khusus (opsional)'],
-	['SOCKET_SERVER_URL', 'Server realtime (Socket.io)'],
-	['SOCKET_API_KEY', 'Kunci server realtime'],
+	['SOCKET_SERVER_URL+SOCKET_API_KEY', 'Server realtime'],
 	['RESEND_API_KEY', 'Email (Resend)'],
 	['MIDTRANS_SERVER_KEY', 'Pembayaran (Midtrans)'],
-	['GOOGLE_CLIENT_ID', 'Login Google'],
-	['SUPERADMIN_EMAILS', 'Akses Ruang Kendali'],
-	['ORIGIN', 'Origin aplikasi']
+	['SUPERADMIN_EMAILS|SUPERADMIN_USER_IDS', 'Akses Ruang Kendali'],
+	['KONSOL_NOTIF_EMAIL', 'Email saat konsol dibuka', true],
+	['GEMINI_API_KEY', 'Foto & video iklan AI (Gemini)', true],
+	['GROQ_VISION_MODEL', 'Model visi khusus', true],
+	['META_APP_ID+META_APP_SECRET', 'Iklan Meta', true],
+	['TIKTOK_ADS_APP_ID+TIKTOK_ADS_SECRET', 'Iklan TikTok', true],
+	['GOOGLE_ADS_CLIENT_ID+GOOGLE_ADS_CLIENT_SECRET+GOOGLE_ADS_DEVELOPER_TOKEN', 'Iklan Google', true],
+	['SENTRY_DSN', 'Pelacak galat (Sentry)', true]
 ];
+
+/**
+ * @param {string} kunci
+ * @param {Record<string, string | undefined>} [sumber]
+ */
+export function envAda(kunci, sumber = { ...process.env, ...env }) {
+	return kunci.split('|').some((pilihan) => pilihan.split('+').every((k) => Boolean(sumber[k])));
+}
 
 export async function kesehatan() {
 	await pastikanTabel().catch(() => null);
@@ -258,7 +277,7 @@ export async function kesehatan() {
 			pesanCommit: (env.VERCEL_GIT_COMMIT_MESSAGE || process.env.VERCEL_GIT_COMMIT_MESSAGE || '').split('\n')[0].slice(0, 120) || null,
 			cabang: env.VERCEL_GIT_COMMIT_REF || process.env.VERCEL_GIT_COMMIT_REF || null
 		},
-		konfigurasi: ENV_PENTING.map(([k, label]) => ({ kunci: k, label, ada: Boolean(env[k] || process.env[k]) })),
+		konfigurasi: ENV_PENTING.map(([k, label, opsional]) => ({ kunci: k, label, ada: envAda(k), opsional: Boolean(opsional) })),
 		tabel: tabel.ok ? (tabel.nilai || []).map((/** @type {any} */ t) => ({ nama: t.nama ?? t.TABLE_NAME, baris: angka(t.baris ?? t.TABLE_ROWS), ukuran: angka(t.ukuran) })) : [],
 		galat: galatTerakhir.map((r) => ({ id: r.id, waktu: r.waktu, level: r.level, sumber: r.sumber, pesan: samarkanTeks(r.pesan), status: r.status })),
 		galatPerJam: deretJam(24).map((j) => ({ jam: j, ...(gj.get(j) || { error: 0, warn: 0 }) }))

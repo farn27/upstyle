@@ -3,7 +3,7 @@
 	 * Sistem orbit tenant: inti = Bizgrow, setiap pemilik punya lintasan, setiap unit bisnis = planet.
 	 * Ukuran planet ∝ √aktivitas 30 hari, warna = kategori usaha, halo berdenyut = aktif 24 jam terakhir.
 	 */
-	import { warnaDari, angka, relatif } from './util.js';
+	import { warnaDari, angka, relatif, pilihOrbit } from './util.js';
 
 	/** @type {{ units: any[], pemilik: { id: number, nama: string }[], pilih?: (u: any) => void }} */
 	let { units = [], pemilik = [], pilih } = $props();
@@ -15,11 +15,11 @@
 
 	const lintasan = $derived.by(() => {
 		const daftar = pemilik.length ? pemilik : [...new Set(units.map((u) => u.pemilik))].map((id) => ({ id, nama: `#${id}` }));
-		const n = Math.max(1, daftar.length);
-		const maksAkt = Math.max(1, ...units.map((u) => u.trx30 + u.pos30));
-		return daftar.map((p, i) => {
+		const pilihan = pilihOrbit(daftar, units);
+		const n = Math.max(1, pilihan.length);
+		const maksAkt = Math.max(1, ...pilihan.flatMap((x) => x.unit.map((u) => u.trx30 + u.pos30)));
+		return pilihan.map(({ p, unit: milik }, i) => {
 			const r = n === 1 ? 165 : 92 + (i * (238 - 92)) / (n - 1);
-			const milik = units.filter((u) => u.pemilik === p.id);
 			const durasi = 70 + i * 28;
 			const awal = (i * 137.5) % 360;
 			return {
@@ -42,7 +42,8 @@
 		});
 	});
 
-	const kategori = $derived([...new Set(units.map((u) => u.kategori))]);
+	const digambar = $derived(lintasan.flatMap((l) => l.planet));
+	const kategori = $derived([...new Set(digambar.map((u) => u.kategori))]);
 	const aktif = $derived(units.filter((u) => u.aktif24).length);
 
 	/** @param {PointerEvent} e @param {any} p */
@@ -125,7 +126,7 @@
 			<circle cx={C} cy={C} r="60" class="putus tipis" />
 		</g>
 		<circle cx={C} cy={C} r="38" fill="url(#inti)" class="jantung" />
-		<text x={C} y={C + 1} class="label-inti">{units.length}</text>
+		<text x={C} y={C + 1} class="label-inti">{angka(units.length)}</text>
 		<text x={C} y={C + 17} class="sub-inti">UNIT</text>
 	</svg>
 
@@ -144,9 +145,18 @@
 			<span><i class="titik" style={`background:${warnaDari(k)}`}></i>{k}</span>
 		{/each}
 	</div>
+	{#if digambar.length < units.length}
+		<p class="sebagian">Digambar {digambar.length} unit dari {angka(lintasan.length)} pemilik teraktif. Semua unit ada di stasiun Rasi.</p>
+	{/if}
 </div>
 
 <style>
+	.sebagian {
+		margin: 10px 0 0;
+		text-align: center;
+		font-size: 12px;
+		color: var(--redup);
+	}
 	.orbit {
 		position: relative;
 		width: 100%;

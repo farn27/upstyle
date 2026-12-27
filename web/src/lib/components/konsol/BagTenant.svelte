@@ -7,6 +7,13 @@
 	let { data, pilihUnit } = $props();
 	let cari = $state('');
 	let urut = $state('aktif');
+	/** Kartu digambar bertahap supaya tetap ringan saat pemiliknya ribuan. */
+	const SEKALI = 24;
+	let batas = $state(SEKALI);
+	$effect(() => {
+		void cari, urut;
+		batas = SEKALI;
+	});
 
 	const daftar = $derived.by(() => {
 		const q = cari.trim().toLowerCase();
@@ -32,13 +39,13 @@
 			<button class:aktif={urut === k} onclick={() => (urut = k)}>{l}</button>
 		{/each}
 	</div>
-	<span class="hitung">{daftar.length} pemilik · {daftar.reduce((/** @type {number} */ s, /** @type {any} */ p) => s + p.units.length, 0)} unit</span>
+	<span class="hitung">{angka(daftar.length)} pemilik · {angka(daftar.reduce((/** @type {number} */ s, /** @type {any} */ p) => s + p.units.length, 0))} unit</span>
 </div>
 
 {#if daftar.length}
 	<div class="rasi">
-		{#each daftar as p, i (p.id)}
-			<article class="kartu" style={`animation-delay:${Math.min(i, 12) * 60}ms`}>
+		{#each daftar.slice(0, batas) as p, i (p.id)}
+			<article class="kartu" style={`animation-delay:${Math.min(i % SEKALI, 12) * 60}ms`}>
 				<header>
 					<div class="avatar" style={`--w:${warnaDari(p.nama)}`}>{p.nama.slice(0, 1).toUpperCase()}</div>
 					<div class="identitas">
@@ -79,11 +86,30 @@
 			</article>
 		{/each}
 	</div>
+	{#if batas < daftar.length}
+		<button class="lagi" type="button" onclick={() => (batas += SEKALI)}>Tampilkan lagi <small>{angka(batas)} dari {angka(daftar.length)}</small></button>
+	{/if}
 {:else}
 	<Satelit teks="Tidak ada tenant yang cocok." />
 {/if}
 
 <style>
+	.lagi {
+		display: block;
+		margin: 18px auto 0;
+		padding: 11px 20px;
+		border-radius: 12px;
+		border: 1px solid rgb(var(--kisi-rgb) / 0.2);
+		background: var(--kolom-bg);
+		color: var(--kuat);
+		font: 600 14px var(--f-tampil, sans-serif);
+		cursor: pointer;
+	}
+	.lagi small {
+		margin-left: 6px;
+		font-weight: 400;
+		color: var(--redup);
+	}
 	.alat {
 		display: flex;
 		flex-wrap: wrap;

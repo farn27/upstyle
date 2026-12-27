@@ -5,10 +5,8 @@ import { redirect, fail } from '@sveltejs/kit';
 import argon2 from 'argon2';
 import { checkRateLimit, getClientIP, REGISTER_LIMIT } from '$lib/server/rateLimit';
 import { registerSchema, formDataToObject } from '$lib/server/validation';
-import { createVerifyToken } from '$lib/server/emailToken';
-import { sendVerifyEmail } from '$lib/server/email';
+import { kirimVerifikasi } from '$lib/server/verifikasiEmail';
 import { log } from '$lib/server/logger';
-import { env } from '$env/dynamic/private';
 
 export const actions = {
 	default: async ({ request }) => {
@@ -76,20 +74,8 @@ export const actions = {
 				role: 'free'
 			});
 
-			// Kirim email verifikasi (non-blocking jika Resend belum dikonfigurasi)
-			try {
-				const newUser = await db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
-				if (newUser.length > 0) {
-					const userId = newUser[0].id;
-					const token = await createVerifyToken(userId);
-					const origin = (env.ORIGIN || 'http://localhost:5173').replace(/\/$/, '');
-					const verifyUrl = `${origin}/auth/verify-email?token=${token}`;
-					await sendVerifyEmail({ to: email, username, verifyUrl });
-				}
-			} catch (emailErr) {
-				// Jangan gagalkan register jika email error
-				log.auth.warn({ err: emailErr.message }, '[Register] Gagal kirim email verifikasi');
-			}
+			const [baru] = await db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
+			if (baru) await kirimVerifikasi({ id: baru.id, username, email });
 		} catch (err) {
 			log.auth.error({ err }, '[Register] Error');
 			return fail(500, {

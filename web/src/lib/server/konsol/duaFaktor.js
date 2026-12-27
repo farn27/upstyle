@@ -201,7 +201,9 @@ export async function periksaKode(userId, kode) {
 	const langkah = cocokTotp(decrypt(r.rahasia), kode);
 	if (langkah == null) return { ok: false, alasan: 'Kode salah' };
 	if (r.langkah_terakhir != null && langkah <= Number(r.langkah_terakhir)) return { ok: false, alasan: 'Kode ini sudah dipakai. Tunggu kode berikutnya.' };
-	await p.query('UPDATE konsol_2fa SET aktif = 1, langkah_terakhir = ?, terakhir = ? WHERE user_id = ?', [langkah, waktu(), userId]);
+	// Syarat langkah diulang di sini supaya dua permintaan serentak tidak bisa memakai kode yang sama
+	const [u] = await p.query('UPDATE konsol_2fa SET aktif = 1, langkah_terakhir = ?, terakhir = ? WHERE user_id = ? AND (langkah_terakhir IS NULL OR langkah_terakhir < ?)', [langkah, waktu(), userId, langkah]);
+	if (!(/** @type {any} */ (u).affectedRows)) return { ok: false, alasan: 'Kode ini sudah dipakai. Tunggu kode berikutnya.' };
 	return { ok: true, baruAktif: !r.aktif };
 }
 
@@ -228,22 +230,28 @@ export async function sisaKunci(userId) {
 	return Math.ceil((l.sampai - Date.now()) / 1000);
 }
 
-/** Catat satu kegagalan; kembalikan sisa percobaan. @param {number} userId */
-export async function catatGagal(userId) {
+/**
+ * Pakai satu jatah percobaan (dikembalikan oleh hapusGagal bila kodenya benar).
+ * @param {number} userId
+ * @returns {Promise<number>} sisa percobaan; negatif = terkunci, kode tidak boleh diperiksa
+ */
+export async function pakaiJatah(userId) {
 	if (redis) {
 		try {
 			const n = Number(await redis.incr(kunciGagal(userId)));
 			if (n === 1 || n === MAKS_GAGAL) await redis.expire(kunciGagal(userId), KUNCI_DETIK);
-			return Math.max(0, MAKS_GAGAL - n);
+			return MAKS_GAGAL - n;
 		} catch {
 			/* jatuh ke memori */
 		}
 	}
 	const k = kunciGagal(userId);
 	const l = lokal.get(k);
-	const n = l && l.sampai > Date.now() ? l.n + 1 : 1;
-	lokal.set(k, { n, sampai: Date.now() + KUNCI_DETIK * 1000 });
-	return Math.max(0, MAKS_GAGAL - n);
+	const jalan = l && l.sampai > Date.now();
+	const n = jalan ? l.n + 1 : 1;
+	// Percobaan saat terkunci tidak memperpanjang kunci
+	lokal.set(k, { n, sampai: jalan && n > MAKS_GAGAL ? l.sampai : Date.now() + KUNCI_DETIK * 1000 });
+	return MAKS_GAGAL - n;
 }
 
 /** @param {number} userId */

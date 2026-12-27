@@ -11,14 +11,16 @@ const RESET_TTL  = 60 * 60;          // 1 jam
 // ─── Email Verification ────────────────────────────────────────────────────────
 
 /**
- * Buat token verifikasi email
+ * Buat token verifikasi email. Token terikat ke alamatnya: tautan untuk email lama
+ * tidak boleh mengesahkan email baru setelah profil diganti.
  * @param {number} userId
+ * @param {string} email
  * @returns {Promise<string>} token
  */
-export async function createVerifyToken(userId) {
+export async function createVerifyToken(userId, email) {
 	const token = crypto.randomBytes(32).toString('hex');
 	try {
-		await redis.set(`verify_email:${token}`, String(userId), { ex: VERIFY_TTL });
+		await redis.set(`verify_email:${token}`, `${userId}|${email}`, { ex: VERIFY_TTL });
 	} catch (e) {
 		// Redis down — token akan gagal saat verify, tapi jangan crash register
 		console.warn('[EmailToken] Redis error saat simpan verify token:', e?.message);
@@ -29,14 +31,15 @@ export async function createVerifyToken(userId) {
 /**
  * Validasi & consume token verifikasi (one-time use)
  * @param {string} token
- * @returns {Promise<number|null>} userId atau null
+ * @returns {Promise<{ userId: number, email: string } | null>}
  */
 export async function consumeVerifyToken(token) {
 	const key = `verify_email:${token}`;
-	const userId = await redis.get(key);
-	if (!userId) return null;
+	const isi = await redis.get(key);
+	if (!isi) return null;
 	await redis.del(key); // one-time use
-	return Number(userId);
+	const [, id, email] = /^(\d+)\|(.+)$/.exec(String(isi)) || [];
+	return email ? { userId: Number(id), email } : null;
 }
 
 // ─── Password Reset ────────────────────────────────────────────────────────────
