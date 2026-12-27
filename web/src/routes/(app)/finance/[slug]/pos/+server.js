@@ -3,9 +3,14 @@ import { pesanAman } from '$lib/server/pesanAman';
 import { db } from '$lib/server/drizzle';
 import { log } from '$lib/server/logger.js';
 import { resolvePosUnitAccess } from '$lib/server/posAuth';
-import { prosesCheckoutPos, siarkanCheckoutPos, PosError } from '$lib/server/posCheckout';
+import { and, eq } from 'drizzle-orm';
+import { posOrders } from '$lib/server/schema';
+import { prosesCheckoutPos, siarkanCheckoutPos, waktuOrderOffline, PosError } from '$lib/server/posCheckout';
 import { ambilProfilPos } from '$lib/server/posProfil';
 import { siapkanCheckoutProfil } from '$lib/server/posResto';
+
+/** Nomor transaksi buatan aplikasi desktop (sama dengan aplikasi HP): waktu penjualan + kode acak. */
+const NOMOR_DESKTOP = /^ORD-\d{13}-[A-Z0-9]{4,12}$/;
 
 /** POST /finance/[slug]/pos — checkout kasir web. Logika ada di lib/server/posCheckout.js (dipakai juga oleh app mobile). */
 export async function POST({ request, cookies, params, locals }) {
@@ -19,7 +24,9 @@ export async function POST({ request, cookies, params, locals }) {
         } catch {
             return json({ error: 'Data tidak valid' }, { status: 400 });
         }
-        const { cart, bill_id, bill_versi, isian, payment_method, payments, amount_paid, keterangan, customer_id, customer_name, voucher_id, discount_value, order_type, table_number, queue_number, kenai_ppn, ppn_inklusif } = body || {};
+        const { cart, bill_id, bill_versi, isian, payment_method, payments, amount_paid, keterangan, customer_id, customer_name, voucher_id, discount_value, order_type, table_number, queue_number, kenai_ppn, ppn_inklusif, order_number, offline } = body || {};
+        // Dari aplikasi desktop: nomor dibuat di kasir supaya kiriman ulang tidak tercatat dua kali
+        const nomorDesktop = NOMOR_DESKTOP.test(String(order_number || '')) ? String(order_number) : null;
 
         const unit = {
             id: akses.unit.id,
@@ -51,7 +58,7 @@ export async function POST({ request, cookies, params, locals }) {
             items: itemsKlien
         });
 
-        const hasil = await prosesCheckoutPos(db, {
+        const checkout = () => prosesCheckoutPos(db, {
             unit,
             kasirPemilik: Boolean(akses.isOwner),
             namaKasir: akses.isStaff ? (akses.staffSession?.full_name || 'Kasir') : null,
@@ -71,8 +78,21 @@ export async function POST({ request, cookies, params, locals }) {
             queueNumber: ekstra.queueNumber ?? queue_number,
             notes: [ekstra.catatanTambahan, keterangan].filter(Boolean).join(' | '),
             kenaiPpn: kenai_ppn === true,
-            ppnInklusif: ppn_inklusif === true
+            ppnInklusif: ppn_inklusif === true,
+            orderNumber: nomorDesktop,
+            // Penjualan saat internet mati: barang sudah dibawa pembeli, jadi tetap dicatat dengan jam aslinya
+            waktu: nomorDesktop && offline === true ? waktuOrderOffline(nomorDesktop) : null,
+            izinkanStokKurang: Boolean(nomorDesktop) && offline === true
         });
+
+        let hasil;
+        try {
+            hasil = await checkout();
+        } catch (e) {
+            const lama = nomorDesktop ? await orderSudahAda(e, unit.id, nomorDesktop) : null;
+            if (lama) return json(lama);
+            throw e;
+        }
 
         await siarkanCheckoutPos(unit, hasil);
 
@@ -96,4 +116,27 @@ export async function POST({ request, cookies, params, locals }) {
         log.pos.error({ err: err instanceof Error ? err.message : String(err) }, 'POS transaction error');
         return json({ error: 'Transaksi gagal diproses. Coba lagi.' }, { status: 500 });
     }
+}
+
+/**
+ * Nomor transaksi unik: kalau sudah ada, balasan pertama hilang di jalan. Bagi kasir transaksinya tetap berhasil.
+ * @param {unknown} e galat checkout @param {number} unitId @param {string} nomor
+ */
+async function orderSudahAda(e, unitId, nomor) {
+    const asal = /** @type {any} */ (e)?.cause ?? e; // Drizzle membungkus galat MySQL di `cause`
+    if (asal?.code !== 'ER_DUP_ENTRY') return null;
+    const [o] = await db.select().from(posOrders).where(and(eq(posOrders.orderNumber, nomor), eq(posOrders.unitId, unitId))).limit(1);
+    if (!o) return null;
+    return {
+        success: true,
+        message: 'Transaksi ini sudah tercatat',
+        orderNumber: o.orderNumber,
+        orderId: o.id,
+        subtotal: Number(o.subtotal),
+        discount: Number(o.discount),
+        queueNumber: o.queueNumber,
+        total: Number(o.total),
+        paid: Number(o.amountPaid),
+        change: Number(o.change)
+    };
 }

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-cetak-struk"
+description = "Enables the cetak_struk command without any pre-configured scope."
+commands.allow = ["cetak_struk"]
+
+[[permission]]
+identifier = "deny-cetak-struk"
+description = "Denies the cetak_struk command without any pre-configured scope."
+commands.deny = ["cetak_struk"]

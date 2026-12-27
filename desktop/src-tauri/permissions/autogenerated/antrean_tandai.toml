@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-antrean-tandai"
+description = "Enables the antrean_tandai command without any pre-configured scope."
+commands.allow = ["antrean_tandai"]
+
+[[permission]]
+identifier = "deny-antrean-tandai"
+description = "Denies the antrean_tandai command without any pre-configured scope."
+commands.deny = ["antrean_tandai"]

@@ -5,9 +5,9 @@
  * Jenis data: products (produk), finance (transaksi), customers (kontak CRM).
  */
 import crypto from 'crypto';
-import ExcelJS from 'exceljs';
 import { and, desc, eq, gte, isNull, lte } from 'drizzle-orm';
 import { products, kategoriProduk, transaksi, crmContacts } from '$lib/server/schema';
+import { buatExcel } from '$lib/server/excel/index.js';
 import { exportProdukExcel, exportTransaksiExcel } from '$lib/server/excelExport.js';
 import { generateLaporanPDF } from '$lib/server/pdfGenerator.js';
 import { normalisasiJenis } from '$lib/jenisProduk';
@@ -90,6 +90,7 @@ export async function bacaBarisFile(buffer) {
 	const isXlsx = buffer.length > 4 && buffer[0] === 0x50 && buffer[1] === 0x4b; // file zip "PK"
 	try {
 		if (isXlsx) {
+			const { default: ExcelJS } = await import('exceljs'); // besar; hanya dimuat saat impor
 			const wb = new ExcelJS.Workbook();
 			await wb.xlsx.load(/** @type {any} */ (buffer));
 			const ws = wb.worksheets[0];
@@ -293,12 +294,8 @@ function keCsv(kolom, baris) {
 }
 
 /** @param {string} judul @param {string[]} kolom @param {any[][]} baris */
-async function keXlsx(judul, kolom, baris) {
-	const wb = new ExcelJS.Workbook();
-	const ws = wb.addWorksheet(judul.replace(/[\\/?*[\]:]/g, ' ').slice(0, 31) || 'Data');
-	ws.addRow(kolom);
-	for (const b of baris) ws.addRow(b);
-	return Buffer.from(await wb.xlsx.writeBuffer());
+function keXlsx(judul, kolom, baris) {
+	return buatExcel({ nama: judul.replace(/[\\/?*[\]:]/g, ' ').slice(0, 31) || 'Data', baris: [kolom, ...baris] });
 }
 
 const JENIS_FILE = {
@@ -360,6 +357,6 @@ export async function buatFileEkspor(db, { unitId, unitName, dataType, format, s
 	const list = await db.select().from(crmContacts).where(eq(crmContacts.unitId, unitId)).orderBy(desc(crmContacts.id));
 	const kolom = ['nama', 'telepon', 'email', 'perusahaan', 'stage', 'sumber'];
 	const baris = list.map((/** @type {any} */ c) => [c.nama, c.telepon || '', c.email || '', c.perusahaan || '', c.stage || '', c.sumber || '']);
-	const buffer = format === 'excel' ? await keXlsx('Pelanggan', kolom, baris) : keCsv(kolom, baris);
+	const buffer = format === 'excel' ? keXlsx('Pelanggan', kolom, baris) : keCsv(kolom, baris);
 	return { buffer, contentType, fileName: namaFile, recordCount: list.length };
 }

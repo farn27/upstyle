@@ -4,10 +4,7 @@
     import { goto, invalidateAll } from '$app/navigation'; 
     import { onMount } from 'svelte'; 
     import { financeUpdate } from '$lib/realtimeStore';
-    import jsPDF from 'jspdf';
-    import autoTable from 'jspdf-autotable'; 
     import { toastPesan, showRedDot } from '$lib/notifStore';
-    import * as XLSX from 'xlsx';
     import { formatRupiah } from '$lib/rupiah.js';
 
     export let data;
@@ -114,8 +111,10 @@
     }
 
     // --- 3. EXPORT PDF ---
-    function exportPDF() {
+    // Pembuat PDF/Excel (±280 KB) baru diunduh saat tombolnya ditekan, supaya halaman cepat terbuka
+    async function exportPDF() {
         try {
+            const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
             const doc = new jsPDF('l', 'mm', 'a4');
             const formatIndo = (dateStr) => {
                 if (!dateStr) return "";
@@ -169,11 +168,12 @@
                 }
             });
             doc.save(`Jurnal_${$page.params.slug}_${new Date().getTime()}.pdf`);
-        } catch (error) { console.error("Gagal ekspor PDF:", error); }
+        } catch (error) { console.error("Gagal ekspor PDF:", error); toastPesan.set('PDF gagal dibuat. Coba lagi.'); setTimeout(() => toastPesan.set(''), 3000); }
     }
 
     // --- 4. EXPORT EXCEL ---
-    function exportExcel() {
+    async function exportExcel() {
+        const XLSX = await import('xlsx');
         const dataToExport = sortedTransactions.map(trx => {
             const { isMasuk, isKeluar } = getKategoriInfo(trx);
             return {

@@ -23,7 +23,7 @@ export const TOPIK = [
 	{ key: 'tren', pola: /\b(tren|trend|grafik|chart|perkembangan|naik|turun|bandingkan|banding|dibanding(kan)?|perbandingan|meningkat|menurun|pertumbuhan|ramai|sepi|sibuk)\b|\bjam\s+berapa\b/ },
 	{ key: 'riwayat', pola: /\b(transaksi|riwayat|catatan|mutasi)\b/ },
 	{ key: 'piutang', pola: /\b(piutang|hutang|utang|tagihan|jatuh\s+tempo|invoice|faktur|bon|kasbon|berutang|belum\s+(bayar|lunas))\b/ },
-	{ key: 'karyawan', pola: /\b(karyawan|pegawai|staf|staff|sdm|absen|absensi|hadir|kehadiran|cuti|lembur|payroll|gaji|gajian)\b/ },
+	{ key: 'karyawan', pola: /\b(karyawan|pegawai|staf|staff|sdm|absen|absensi|hadir|kehadiran|cuti|lembur|payroll|gaji|gajian|telat(?!\s+(?:bayar|lunas))|terlambat(?!\s+(?:bayar|lunas)))\b/ },
 	{ key: 'kpi', pola: /\b(kpi|penilaian\s+kinerja|kinerja\s+karyawan|performa\s+karyawan)\b/ },
 	{ key: 'penggajian', pola: /\b(komponen\s+gaji|tunjangan|potongan\s+gaji|slip\s+gaji|bpjs)\b/ },
 	{ key: 'pelanggan', pola: /\b(pelanggan|customer|klien|kontak|prospek|crm|deal|pipeline|langganan)\b/ },
@@ -59,7 +59,7 @@ export function deteksiTopik(teks, maks = 3) {
 
 // ─── Jenis pesan ────────────────────────────────────────────────────────────
 
-const POLA_SAPAAN = /^(halo+|hai+|hi+|hello|hey|pagi|siang|sore|malam|selamat\s+(pagi|siang|sore|malam)|assalamu.?alaikum|permisi|terima\s*kasih|makasih|makasi|thanks?|thx|ok(e|ey|ay)?|sip|siap|mantap|baik|good|nice|wah|wkwk+|haha+|test|tes)\b(\s+(ya|yaa|kak|banyak|bang|min|deh|dong|sekali|bro|sis|juga|semua))*[\s!.,?🙏😊👍]*$/i;
+const POLA_SAPAAN = /^(halo+|hai+|hi+|hello|hey|pagi|siang|sore|malam|selamat\s+(pagi|siang|sore|malam)|assalamu.?alaikum|permisi|terima\s*kasih|makasih|makasi|thanks?|thx|ok(e|ey|ay)?|sip|siap|mantap|baik|good|nice|wah|wkwk+|haha+|test|tes|p+|(?:apa|gimana)\s+kabar(?:nya)?|siapa\s+(?:kamu|ini|nama\s*mu|namamu)|kamu\s+(?:itu\s+)?siapa|(?:kamu|ini)\s+(?:itu\s+)?(?:robot|bot|ai|manusia)(?:\s+(?:atau|apa|bukan)\s*(?:manusia|orang|robot|bot)?)?)\b(\s+(ya|yaa|kak|banyak|bang|min|deh|dong|sekali|bro|sis|juga|semua))*[\s!.,?🙏😊👍]*$/i;
 
 /**
  * Sapaan / basa-basi singkat: tidak butuh data usaha sama sekali.

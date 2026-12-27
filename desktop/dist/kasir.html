@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Bizgrow · Kasir offline</title>
+<style>
+  :root { color-scheme: light; --tinta: #1d1d1f; --redup: #6e6e73; --garis: #e5e5ea; --biru: #0071e3; }
+  * { box-sizing: border-box; margin: 0; }
+  body { height: 100vh; display: grid; grid-template-rows: auto 1fr; overflow: hidden; background: #f5f5f7; color: var(--tinta);
+    font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--biru); outline-offset: 1px; }
+  header { display: flex; align-items: center; gap: 12px; padding: 12px 20px; background: #fff; border-bottom: 1px solid var(--garis); }
+  header h1 { font-size: 16px; font-weight: 650; }
+  header select { max-width: 280px; }
+  .status { margin-left: auto; font-size: 13px; color: var(--redup); }
+  .isian { width: 100%; border: 1px solid var(--garis); border-radius: 10px; padding: 9px 12px; background: #fff; }
+  .utama { border: 0; border-radius: 12px; background: var(--biru); color: #fff; font-weight: 600; padding: 12px 18px; }
+  .utama:disabled { opacity: .4; cursor: default; }
+  .biasa { border: 1px solid var(--garis); border-radius: 12px; background: #fff; font-weight: 600; padding: 11px 18px; }
+  main { display: grid; grid-template-columns: 1fr 380px; min-height: 0; }
+  .produk { display: grid; grid-template-rows: auto 1fr; gap: 14px; padding: 18px 20px 0; min-height: 0; }
+  .cari { display: flex; gap: 10px; }
+  .cari select { width: 200px; }
+  .petak { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; align-content: start; overflow-y: auto; padding-bottom: 20px; }
+  .petak button { text-align: left; background: #fff; border: 1px solid var(--garis); border-radius: 14px; padding: 14px; min-height: 84px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; }
+  .petak button:hover { border-color: var(--biru); }
+  .petak b { font-weight: 550; overflow-wrap: anywhere; }
+  .petak span { color: var(--redup); font-variant-numeric: tabular-nums; }
+  aside { display: grid; grid-template-rows: 1fr auto; background: #fff; border-left: 1px solid var(--garis); min-height: 0; }
+  .keranjang { overflow-y: auto; padding: 18px 20px; }
+  .baris { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 10px 0; border-bottom: 1px solid #f0f0f3; }
+  .baris .nilai { font-variant-numeric: tabular-nums; }
+  .jumlah { display: flex; align-items: center; gap: 10px; color: var(--redup); }
+  .jumlah button { width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--garis); background: #fff; }
+  .bawah { border-top: 1px solid var(--garis); padding: 16px 20px 20px; display: grid; gap: 10px; }
+  .dua { display: flex; justify-content: space-between; color: var(--redup); font-variant-numeric: tabular-nums; }
+  .total { font-size: 22px; font-weight: 680; color: var(--tinta); }
+  .kosong { color: var(--redup); text-align: center; padding: 48px 24px; }
+  label { display: grid; gap: 4px; font-size: 12px; color: var(--redup); }
+  label.kotak { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .rinci { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .tirai { position: fixed; inset: 0; display: grid; place-items: center; background: rgb(0 0 0 / .35); padding: 20px; }
+  .kartu { width: 100%; max-width: 400px; background: #fff; border-radius: 20px; padding: 26px; display: grid; gap: 14px; }
+  .kartu h2 { font-size: 20px; font-weight: 680; }
+  .kartu p { color: var(--redup); }
+  .galat { color: #c5221f; font-size: 13px; }
+  .galat:empty { display: none; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Kasir offline</h1>
+  <select id="unit" class="isian" aria-label="Unit usaha"></select>
+  <span class="status" id="status"></span>
+  <button class="biasa" id="kembali" type="button">Kembali ke Bizgrow</button>
+</header>
+<main>
+  <section class="produk">
+    <div class="cari">
+      <input id="cari" class="isian" placeholder="Cari produk atau pindai barcode" autocomplete="off" autofocus />
+      <select id="kategori" class="isian" aria-label="Kategori"></select>
+    </div>
+    <div class="petak" id="petak"></div>
+  </section>
+  <aside>
+    <div class="keranjang" id="keranjang"></div>
+    <form class="bawah" id="bayar">
+      <div class="rinci" id="rinci"></div>
+      <div id="biaya"></div>
+      <div class="dua total"><span>Total</span><span id="total"></span></div>
+      <div class="rinci">
+        <label>Metode<select id="metode" class="isian"><option value="TUNAI">Tunai</option><option value="QRIS">QRIS</option><option value="DEBIT">Debit</option></select></label>
+        <label id="kolomUang">Uang diterima<input id="uang" class="isian" inputmode="numeric" autocomplete="off" /></label>
+      </div>
+      <div class="dua" id="barisKembali"><span>Kembali</span><span id="kembalian"></span></div>
+      <p class="galat" id="galat" role="alert"></p>
+      <button class="utama" id="simpan">Bayar</button>
+    </form>
+  </aside>
+</main>
+<div class="tirai" id="selesai" hidden>
+  <div class="kartu" role="dialog" aria-modal="true">
+    <h2>Transaksi tersimpan</h2>
+    <p id="ringkas"></p>
+    <p>Tersimpan di komputer ini. Otomatis tercatat di Bizgrow setelah internet tersambung dan aplikasi dibuka.</p>
+    <p class="galat" id="galatCetak" role="alert"></p>
+    <button class="biasa" id="cetak" type="button">Cetak struk</button>
+    <button class="utama" id="baru" type="button">Transaksi baru</button>
+  </div>
+</div>
+<script type="module" src="kasir.js"></script>
+</body>
+</html>

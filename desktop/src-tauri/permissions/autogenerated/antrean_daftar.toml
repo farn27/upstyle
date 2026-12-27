@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-antrean-daftar"
+description = "Enables the antrean_daftar command without any pre-configured scope."
+commands.allow = ["antrean_daftar"]
+
+[[permission]]
+identifier = "deny-antrean-daftar"
+description = "Denies the antrean_daftar command without any pre-configured scope."
+commands.deny = ["antrean_daftar"]

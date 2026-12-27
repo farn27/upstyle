@@ -345,6 +345,198 @@
       "description": "Permission identifier",
       "oneOf": [
         {
+          "description": "Enables the antrean_daftar command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-antrean-daftar",
+          "markdownDescription": "Enables the antrean_daftar command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the antrean_selesai command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-antrean-selesai",
+          "markdownDescription": "Enables the antrean_selesai command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the antrean_simpan command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-antrean-simpan",
+          "markdownDescription": "Enables the antrean_simpan command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the antrean_tandai command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-antrean-tandai",
+          "markdownDescription": "Enables the antrean_tandai command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the app_version command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-app-version",
+          "markdownDescription": "Enables the app_version command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the buka_laci command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-buka-laci",
+          "markdownDescription": "Enables the buka_laci command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the cetak_struk command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-cetak-struk",
+          "markdownDescription": "Enables the cetak_struk command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the cetak_uji command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-cetak-uji",
+          "markdownDescription": "Enables the cetak_uji command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the katalog_baca command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-katalog-baca",
+          "markdownDescription": "Enables the katalog_baca command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the katalog_simpan command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-katalog-simpan",
+          "markdownDescription": "Enables the katalog_simpan command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the open_external command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-open-external",
+          "markdownDescription": "Enables the open_external command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the printer_baca command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-printer-baca",
+          "markdownDescription": "Enables the printer_baca command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the printer_daftar command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-printer-daftar",
+          "markdownDescription": "Enables the printer_daftar command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the printer_simpan command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-printer-simpan",
+          "markdownDescription": "Enables the printer_simpan command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the server_url command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-server-url",
+          "markdownDescription": "Enables the server_url command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the show_notification command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-show-notification",
+          "markdownDescription": "Enables the show_notification command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the antrean_daftar command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-antrean-daftar",
+          "markdownDescription": "Denies the antrean_daftar command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the antrean_selesai command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-antrean-selesai",
+          "markdownDescription": "Denies the antrean_selesai command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the antrean_simpan command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-antrean-simpan",
+          "markdownDescription": "Denies the antrean_simpan command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the antrean_tandai command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-antrean-tandai",
+          "markdownDescription": "Denies the antrean_tandai command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the app_version command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-app-version",
+          "markdownDescription": "Denies the app_version command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the buka_laci command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-buka-laci",
+          "markdownDescription": "Denies the buka_laci command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the cetak_struk command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-cetak-struk",
+          "markdownDescription": "Denies the cetak_struk command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the cetak_uji command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-cetak-uji",
+          "markdownDescription": "Denies the cetak_uji command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the katalog_baca command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-katalog-baca",
+          "markdownDescription": "Denies the katalog_baca command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the katalog_simpan command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-katalog-simpan",
+          "markdownDescription": "Denies the katalog_simpan command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the open_external command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-open-external",
+          "markdownDescription": "Denies the open_external command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the printer_baca command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-printer-baca",
+          "markdownDescription": "Denies the printer_baca command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the printer_daftar command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-printer-daftar",
+          "markdownDescription": "Denies the printer_daftar command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the printer_simpan command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-printer-simpan",
+          "markdownDescription": "Denies the printer_simpan command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the server_url command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-server-url",
+          "markdownDescription": "Denies the server_url command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the show_notification command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-show-notification",
+          "markdownDescription": "Denies the show_notification command without any pre-configured scope."
+        },
+        {
           "description": "Default core plugins set.\n#### This default permission set includes:\n\n- `core:path:default`\n- `core:event:default`\n- `core:window:default`\n- `core:webview:default`\n- `core:app:default`\n- `core:image:default`\n- `core:resources:default`\n- `core:menu:default`\n- `core:tray:default`",
           "type": "string",
           "const": "core:default",

@@ -4,6 +4,7 @@
  *
  * Perintah yang tersedia di aplikasi desktop (desktop/src-tauri/src/lib.rs):
  *   server_url, app_version, open_external, show_notification
+ *   printer & kasir offline → lihat desktopKasir.js
  */
 
 /** Apakah halaman sedang berjalan di dalam aplikasi desktop Bizgrow? */
@@ -14,7 +15,7 @@ export const isTauri = () =>
  * @param {string} cmd
  * @param {Record<string, any>} [args]
  */
-function invoke(cmd, args) {
+export function panggilDesktop(cmd, args) {
   // @ts-ignore — disuntikkan oleh Tauri; tanpa paket @tauri-apps/api agar bundle web tetap ringan
   return window.__TAURI_INTERNALS__.invoke(cmd, args);
 }
@@ -25,7 +26,7 @@ function invoke(cmd, args) {
  * @param {string} body
  */
 export async function sendNotification(title, body) {
-  if (isTauri()) return invoke('show_notification', { title, body });
+  if (isTauri()) return panggilDesktop('show_notification', { title, body });
   if (typeof Notification === 'undefined') return;
   if (Notification.permission === 'granted') new Notification(title, { body });
   else if (Notification.permission !== 'denied' && (await Notification.requestPermission()) === 'granted') new Notification(title, { body });
@@ -36,12 +37,12 @@ export async function sendNotification(title, body) {
  * @param {string} url
  */
 export async function openInBrowser(url) {
-  if (isTauri()) return invoke('open_external', { url });
+  if (isTauri()) return panggilDesktop('open_external', { url });
   window.open(url, '_blank', 'noopener,noreferrer');
 }
 
 /** Versi aplikasi desktop; string kosong di browser. */
 export async function getAppVersion() {
   if (!isTauri()) return '';
-  try { return await invoke('app_version'); } catch { return ''; }
+  try { return await panggilDesktop('app_version'); } catch { return ''; }
 }

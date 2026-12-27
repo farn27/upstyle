@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-cetak-uji"
+description = "Enables the cetak_uji command without any pre-configured scope."
+commands.allow = ["cetak_uji"]
+
+[[permission]]
+identifier = "deny-cetak-uji"
+description = "Denies the cetak_uji command without any pre-configured scope."
+commands.deny = ["cetak_uji"]
