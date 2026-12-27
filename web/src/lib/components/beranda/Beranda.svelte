@@ -1,264 +1,186 @@
 <script>
+	/** Beranda: pintu masuk sebelum memilih unit usaha. Tampilan mengikuti landing page. */
 	import { onMount } from 'svelte';
-	import { ChartNoAxesColumn, ChevronRight, HeartHandshake, History, LifeBuoy, Lightbulb, Megaphone, Package, PanelsTopLeft, PencilLine, ShoppingCart, Store, Users } from 'lucide-svelte';
+	import { ArrowRight, Plus, X } from 'lucide-svelte';
+	import { gambarKategori, namaKategori } from '$lib/kategoriUnit';
 
-	/** @type {{ nama: string, beranda: any, riwayat?: any[] }} */
-	let { nama, beranda, riwayat = [] } = $props();
+	/** @typedef {{ id: number, nama: string, slug: string, kategori: string | null, induk: string }} Unit */
+	/** @type {{ nama: string, units: Unit[] | null }} */
+	let { nama, units } = $props();
 
-	const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-	const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-	const rp = (/** @type {number} */ n) => `${n < 0 ? '-' : ''}Rp${Math.abs(Math.round(n)).toLocaleString('id-ID')}`;
-	const tgl = (/** @type {string} */ d) => `${Number(d.slice(8, 10))} ${BULAN[Number(d.slice(5, 7)) - 1].slice(0, 3)}`;
-	const hariKe = (/** @type {string} */ d) => HARI[new Date(d + 'T00:00:00Z').getUTCDay()];
+	const TAMPIL = 6;
+	const divisi = [
+		{ nama: 'Keuangan & kasir', isi: 'Penjualan, stok, dan laporan', gambar: 'kasir', href: '/finance', ke: (/** @type {string} */ s) => `/finance/${s}` },
+		{ nama: 'Pelanggan & penjualan', isi: 'Kontak, penawaran, dan deal', gambar: 'sasaran', href: '/finance', ke: (/** @type {string} */ s) => `/finance/${s}/crm` },
+		{ nama: 'Pemasaran & iklan', isi: 'Foto, video, dan laba iklan', gambar: 'megafon', href: '/ecommerce', ke: (/** @type {string} */ s) => `/ecommerce/${s}/iklan` },
+		{ nama: 'Toko online', isi: 'Katalog, pesanan, dan website', gambar: 'tas', href: '/ecommerce', ke: (/** @type {string} */ s) => `/ecommerce/${s}` },
+		{ nama: 'Layanan pelanggan', isi: 'Keluhan dan pertanyaan', gambar: 'chat', href: '/ecommerce', ke: (/** @type {string} */ s) => `/ecommerce/${s}/layanan` },
+		{ nama: 'Rencana usaha', isi: 'Susun usaha baru dari nol', gambar: 'grafik', href: '/finance/planning', ke: null }
+	];
+
 	const sapa = (/** @type {number} */ jam) => (jam >= 4 && jam < 11 ? 'pagi' : jam >= 11 && jam < 15 ? 'siang' : jam >= 15 && jam < 18 ? 'sore' : 'malam');
-
 	// Server memakai WIB; setelah tampil, sapaan mengikuti jam di perangkat (WITA/WIT)
 	let waktu = $state(sapa(new Date(Date.now() + 7 * 3600_000).getUTCHours()));
-	let pilihan = $state(0);
-	let sorot = $state(-1);
+	onMount(() => { waktu = sapa(new Date().getHours()); });
 
-	const units = $derived(beranda?.units ?? []);
-	const omzet = $derived(beranda?.omzet);
-	const unit = $derived(units.find((/** @type {any} */ u) => u.id === pilihan) ?? units[0]);
-	const puncak = $derived(Math.max(0, ...(omzet?.harian ?? []).map((/** @type {any} */ h) => h.masuk)));
-	const titik = $derived(sorot >= 0 ? omzet?.harian[sorot] : null);
-	const angka = $derived(omzet ? rp(omzet.hariIni) : '');
-	const beda = $derived(omzet?.bulanLalu > 0 ? Math.round(((omzet.bulanIni - omzet.bulanLalu) / omzet.bulanLalu) * 100) : null);
-	const rentang = $derived(omzet ? `${Number(omzet.banding.dari.slice(8))}–${tgl(omzet.banding.sampai)}` : '');
+	let tuju = $state(divisi[0]);
+	/** @type {HTMLDialogElement} */ let dialog;
 
-	const menu = $derived(
-		unit
-			? [
-					['Kasir', ShoppingCart, `/finance/${unit.slug}/pos`],
-					['Catat transaksi', PencilLine, `/finance/${unit.slug}/entry`],
-					['Produk', Package, `/finance/${unit.slug}/produk`],
-					['Laporan', ChartNoAxesColumn, `/finance/${unit.slug}/laporan`],
-					['Riwayat', History, `/finance/${unit.slug}/history`],
-					['Karyawan', Users, `/finance/${unit.slug}/hr`],
-					['Pelanggan', HeartHandshake, `/finance/${unit.slug}/crm`],
-					['Toko online', Store, `/ecommerce/${unit.slug}`],
-					['Iklan', Megaphone, `/ecommerce/${unit.slug}/iklan`],
-					['Landing page', PanelsTopLeft, `/ecommerce/${unit.slug}/landing-page`],
-					['Layanan', LifeBuoy, `/ecommerce/${unit.slug}/layanan`],
-					['Rencana usaha', Lightbulb, '/finance/planning']
-				]
-			: []
-	);
+	const ajakan = $derived(!units ? 'Daftar unit usahamu belum bisa dimuat. Data yang tersimpan tetap aman.' : units.length === 1 ? `${units[0].nama} siap dibuka.` : units.length ? 'Mau masuk ke usaha yang mana?' : 'Buat unit usaha pertamamu. Satu unit untuk satu toko atau cabang.');
+	const ket = (/** @type {Unit} */ u) => (u.induk ? `Cabang ${u.induk}` : namaKategori(u.kategori) || 'Unit usaha');
 
-	/** @param {any} p */
-	function kalimat(p) {
-		const diUnit = p.unit > 1 ? ` di ${p.unit} unit` : '';
-		if (p.jenis === 'pesanan') return { judul: `${p.n} pesanan online belum diproses`, ket: `Total ${rp(p.total)}${diUnit}` };
-		if (p.jenis === 'hutang') return { judul: p.lewat ? `${p.lewat} hutang lewat jatuh tempo` : `${p.n} hutang jatuh tempo minggu ini`, ket: `${p.lewat && p.n > p.lewat ? `${p.n - p.lewat} lagi menyusul minggu ini. ` : ''}Total ${rp(p.total)}${diUnit}` };
-		if (p.jenis === 'piutang') return { judul: `${p.n} piutang sudah waktunya ditagih`, ket: `Total ${rp(p.total)}${diUnit}` };
-		const contoh = p.contoh.map((/** @type {any} */ c) => `${c.nama} (${c.stok})`).join(', ');
-		return { judul: `${p.n} produk stoknya menipis`, ket: contoh + (p.n > p.contoh.length ? `, dan ${p.n - p.contoh.length} lagi` : '') };
+	/** Satu unit langsung ke tujuannya; lebih dari satu memilih unit dulu. @param {typeof divisi[number]} d */
+	const alamat = (d) => (!d.ke || !units ? d.href : units.length === 1 ? d.ke(units[0].slug) : units.length ? d.href : '/finance/create');
+
+	/** @param {MouseEvent} e @param {typeof divisi[number]} d */
+	function buka(e, d) {
+		if (!d.ke || !units || units.length < 2 || e.ctrlKey || e.metaKey || e.shiftKey) return;
+		e.preventDefault();
+		tuju = d;
+		dialog.showModal();
 	}
-
-	/** @param {any} w */
-	function kapan(w) {
-		const s = String(w ?? '').replace('T', ' ');
-		if (!/^\d{4}-\d\d-\d\d/.test(s)) return '';
-		return s.slice(0, 10) === beranda?.hariIni ? s.slice(11, 16).replace(':', '.') : tgl(s);
-	}
-
-	/** @param {PointerEvent & { currentTarget: HTMLElement }} e */
-	function geser(e) {
-		const k = e.currentTarget.getBoundingClientRect();
-		sorot = Math.min(omzet.harian.length - 1, Math.max(0, Math.floor(((e.clientX - k.left) / k.width) * omzet.harian.length)));
-	}
-
-	function pilihUnit() {
-		try { localStorage.setItem('beranda_unit', String(pilihan)); } catch { /* penyimpanan diblokir */ }
-	}
-
-	onMount(() => {
-		waktu = sapa(new Date().getHours());
-		try { pilihan = Number(localStorage.getItem('beranda_unit')) || 0; } catch { /* penyimpanan diblokir */ }
-	});
 </script>
 
 <svelte:head><title>Beranda | Bizgrow</title></svelte:head>
 
 <div class="bd">
 	<header>
-		{#if beranda}<p>{hariKe(beranda.hariIni)}, {Number(beranda.hariIni.slice(8))} {BULAN[Number(beranda.hariIni.slice(5, 7)) - 1]}</p>{/if}
-		<h1>Selamat {waktu}, {nama}</h1>
+		<div>
+			<h1><span>Selamat {waktu},</span> {nama}</h1>
+			<p>{ajakan}</p>
+			{#if !units}<button class="tombol" onclick={() => location.reload()}>Coba lagi</button>
+			{:else if !units.length}<a class="tombol" href="/finance/create">Buat unit usaha</a>{/if}
+		</div>
+		<img src="/beranda/sambut.webp" alt="" width="1160" height="581" fetchpriority="high" />
 	</header>
 
-	{#if !beranda}
-		<section class="panel kosong">
-			<h2>Data usahamu belum bisa dimuat</h2>
-			<p>Sambungan ke database sedang terganggu. Data yang sudah tersimpan tetap aman.</p>
-			<div class="baris"><button class="tombol" onclick={() => location.reload()}>Coba lagi</button><a class="tombol garis" href="/finance">Buka daftar unit</a></div>
-		</section>
-	{:else if !units.length}
-		<section class="panel kosong">
-			<h2>Mulai dari unit usaha pertamamu</h2>
-			<p>Satu unit untuk satu toko atau cabang. Setelah dibuat, kasir, stok, dan laporannya langsung bisa dipakai.</p>
-			<div class="baris"><a class="tombol" href="/finance/create">Buat unit usaha</a><a class="tombol garis" href="/finance/planning">Susun rencana dulu</a></div>
-		</section>
-	{:else}
-		<section class="panel" aria-label="Omzet">
-			<div class="utama">
-				<h2 class="label">Omzet hari ini</h2>
-				<p class="angka" style="--n:{angka.length}">{angka}</p>
-				<p class="redup">Kemarin {rp(omzet.kemarin)}{units.length > 1 ? `, dari ${units.length} unit` : ''}</p>
-			</div>
-
-			<div class="grafik">
-				<p class="baca"><span>{titik ? `${hariKe(titik.hari)}, ${tgl(titik.hari)}` : '14 hari terakhir'}</span>{#if titik}<b>{rp(titik.masuk)}</b>{/if}</p>
-				{#if puncak > 0}
-					<div class="batang" aria-hidden="true" onpointermove={geser} onpointerdown={geser} onpointerleave={(e) => { if (e.pointerType === 'mouse') sorot = -1; }}>
-						{#each omzet.harian as h, i (h.hari)}
-							<span class:kini={i === omzet.harian.length - 1} class:sorot={i === sorot}><i style="height:{h.masuk > 0 ? Math.max(3, (h.masuk / puncak) * 100) : 0}%"></i></span>
-						{/each}
-					</div>
-					<p class="sumbu" aria-hidden="true"><span>{tgl(omzet.harian[0].hari)}</span><span>Hari ini</span></p>
-					<table class="sr-only">
-						<caption>Omzet 14 hari terakhir</caption>
-						<tbody>{#each omzet.harian as h (h.hari)}<tr><th scope="row">{tgl(h.hari)}</th><td>{rp(h.masuk)}</td></tr>{/each}</tbody>
-					</table>
-				{:else}
-					<p class="redup">Belum ada penjualan yang tercatat.</p>
-				{/if}
-			</div>
-
-			<dl>
-				<div><dt>Omzet bulan ini</dt><dd>{rp(omzet.bulanIni)}</dd><dd class="redup">{beda === null ? '' : beda === 0 ? `Sama dengan ${rentang}` : `${beda > 0 ? 'Naik' : 'Turun'} ${Math.abs(beda).toLocaleString('id-ID')}% dari ${rentang}`}</dd></div>
-				<div><dt>Pengeluaran bulan ini</dt><dd>{rp(omzet.keluarBulanIni)}</dd><dd class="redup">Hari ini {rp(omzet.keluarHariIni)}</dd></div>
-			</dl>
-		</section>
-
-		<section class="menu">
+	{#if units?.length}
+		<section aria-labelledby="bd-unit">
 			<div class="kepala">
-				<h2>Buka menu</h2>
-				{#if units.length > 1}
-					<select aria-label="Unit usaha" value={unit.id} onchange={(e) => { pilihan = Number(e.currentTarget.value); pilihUnit(); }}>
-						{#each units as u (u.id)}<option value={u.id}>{u.nama}</option>{/each}
-					</select>
-				{/if}
+				<h2 id="bd-unit">Unit usaha</h2>
+				<a href="/finance/create"><Plus size={18} strokeWidth={1.8} />Tambah unit</a>
 			</div>
-			<nav aria-label="Menu {unit.nama}">
-				{#each menu as [label, Ikon, href] (label)}
-					<a {href}><span><Ikon size={22} strokeWidth={1.6} /></span>{label}</a>
+			<ul class="unit">
+				{#each units.slice(0, TAMPIL) as u (u.id)}
+					<li><a href="/finance/{u.slug}">
+						<em><img src="/beranda/{gambarKategori(u.kategori)}.webp" alt="" width="320" height="320" /></em>
+						<span><b>{u.nama}</b><small>{ket(u)}</small></span>
+						<i><ArrowRight size={20} strokeWidth={1.7} /></i>
+					</a></li>
 				{/each}
-			</nav>
+			</ul>
+			{#if units.length > TAMPIL}<a class="tombol garis" href="/finance">Lihat semua {units.length} unit</a>{/if}
 		</section>
-
-		<div class="dua">
-			<section>
-				<div class="kepala"><h2>Perlu dicek</h2></div>
-				{#if beranda.perlu.length}
-					<ul class="daftar">
-						{#each beranda.perlu as p (p.jenis)}
-							{@const k = kalimat(p)}
-							<li><a href={p.href}><span><b>{k.judul}</b><small>{k.ket}</small></span><ChevronRight size={18} strokeWidth={1.6} /></a></li>
-						{/each}
-					</ul>
-				{:else}
-					<p class="tenang">Tidak ada yang mendesak. Stok, hutang, piutang, dan pesanan online aman.</p>
-				{/if}
-			</section>
-
-			<section>
-				<div class="kepala"><h2>Unit usaha</h2><a href="/finance/create">Tambah unit</a></div>
-				<ul class="daftar">
-					{#each units.slice(0, 5) as u (u.id)}
-						<li><a href="/finance/{u.slug}"><span><b>{u.nama}</b><small>Bulan ini {rp(u.bulanIni)}</small></span><em>{rp(u.hariIni)}<small>hari ini</small></em></a></li>
-					{/each}
-				</ul>
-				{#if units.length > 5}<a class="semua" href="/finance">Lihat semua {units.length} unit</a>{/if}
-			</section>
-		</div>
-
-		{#if riwayat.length}
-			<section>
-				<div class="kepala"><h2>Aktivitas terakhir</h2><a href="/notification">Lihat semua</a></div>
-				<ul class="daftar catatan">
-					{#each riwayat.slice(0, 5) as r (r.id)}
-						<li><svelte:element this={r.link ? 'a' : 'div'} href={r.link || undefined}><span>{r.pesan}</span><time>{kapan(r.waktu)}</time></svelte:element></li>
-					{/each}
-				</ul>
-			</section>
-		{/if}
 	{/if}
+
+	<section aria-labelledby="bd-divisi">
+		<div class="kepala"><h2 id="bd-divisi">Langsung ke bagian</h2></div>
+		<ul class="divisi">
+			{#each divisi as d (d.nama)}
+				<li><a href={alamat(d)} onclick={(e) => buka(e, d)}>
+					<img src="/beranda/{d.gambar}.webp" alt="" width="320" height="320" loading="lazy" decoding="async" />
+					<b>{d.nama}</b><small>{d.isi}</small>
+				</a></li>
+			{/each}
+		</ul>
+	</section>
+
+	<footer>
+		<p>Butuh bantuan memakai Bizgrow?</p>
+		<a href="/help">Buka pusat bantuan</a>
+	</footer>
+
+	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+	<dialog bind:this={dialog} aria-labelledby="bd-pilih" onclick={(e) => { if (e.target === dialog) dialog.close(); }}>
+		<div>
+			<div class="kepala">
+				<h2 id="bd-pilih">{tuju.nama} untuk unit mana?</h2>
+				<button aria-label="Tutup" onclick={() => dialog.close()}><X size={22} strokeWidth={1.7} /></button>
+			</div>
+			<ul>
+				{#each units ?? [] as u (u.id)}
+					<li><a href={tuju.ke?.(u.slug) ?? tuju.href}><span><b>{u.nama}</b><small>{ket(u)}</small></span><ArrowRight size={20} strokeWidth={1.7} /></a></li>
+				{/each}
+			</ul>
+		</div>
+	</dialog>
 </div>
 
 <style>
 	/* Warna dan huruf mengikuti landing page: kabut, kertas, tinta. */
-	.bd { --kabut: #e6e3ea; --kertas: #f5f4f7; --kartu: #fff; --tinta: #262033; --redup: #655e74; --batang: #a59db5; --garis: rgb(38 32 51 / 0.12); max-width: 1120px; margin: 0 auto; padding: 8px 0 96px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; font-size: 16px; line-height: 1.5; color: var(--tinta); }
-	:global(html.dark) .bd { --kabut: #262033; --kertas: #1d1928; --kartu: #1d1928; --tinta: #f3f1f6; --redup: #aca5ba; --batang: #6f6785; --garis: rgb(255 255 255 / 0.14); }
+	.bd { --kabut: #e6e3ea; --kertas: #f5f4f7; --kartu: #fff; --tinta: #262033; --redup: #655e74; --garis: rgb(38 32 51 / 0.12); max-width: 1180px; margin: 0 auto; padding: 0 0 104px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 48px; font-size: 16px; line-height: 1.45; color: var(--tinta); }
+	:global(html.dark) .bd { --kabut: #262033; --kertas: #1d1928; --kartu: #262033; --tinta: #f3f1f6; --redup: #aca5ba; --garis: rgb(255 255 255 / 0.14); }
 	:global(html:not(.dark) body:has(.bd) .bg-slate-50.min-h-screen) { background: #f5f4f7; }
+	:global(html.dark body:has(.bd) .bg-slate-50.min-h-screen) { background: #14111c; }
 
-	h1, h2 { font-weight: 500; line-height: 1.12; text-wrap: balance; }
-	h1 { font-size: clamp(30px, 4.4vw, 46px); letter-spacing: -0.045em; overflow-wrap: anywhere; }
-	h2 { font-size: 22px; letter-spacing: -0.03em; }
-	header p { margin-bottom: 6px; color: var(--redup); }
-	.redup { color: var(--redup); font-size: 15px; }
-	small { display: block; font-size: 14px; color: var(--redup); }
-	.bd :is(a, button, select):focus-visible { outline: 2px solid var(--tinta); outline-offset: 3px; border-radius: 10px; }
+	h1, h2 { font-weight: 500; line-height: 1.08; }
+	h2 { text-wrap: balance; }
+	h1 { font-size: clamp(38px, 5vw, 64px); letter-spacing: -0.05em; overflow-wrap: anywhere; }
+	h1 span { white-space: nowrap; }
+	h2 { font-size: clamp(24px, 2.6vw, 32px); letter-spacing: -0.04em; }
+	b { display: block; font-weight: 600; letter-spacing: -0.015em; overflow-wrap: anywhere; }
+	small { display: block; font-size: 14px; color: var(--redup); overflow-wrap: anywhere; }
+	img { height: auto; }
+	.bd :is(a, button):focus-visible { outline: 2px solid var(--tinta); outline-offset: 3px; }
 
-	.panel { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; padding: 24px; border-radius: 28px; background: var(--kabut); }
-	.label { font-size: 16px; letter-spacing: 0; font-weight: 500; }
-	.angka { margin: 2px 0 6px; font-size: min(72px, calc(170cqi / var(--n))); font-weight: 500; letter-spacing: -0.055em; line-height: 1.1; white-space: nowrap; }
-	.baca { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--redup); }
-	.baca b { font-weight: 600; color: var(--tinta); font-variant-numeric: tabular-nums; }
-	.batang { display: flex; height: 112px; margin-top: 10px; touch-action: pan-y; border-bottom: 1px solid var(--garis); }
-	.batang span { flex: 1; display: flex; align-items: flex-end; padding-inline: 2px; }
-	.batang i { width: 100%; max-width: 26px; margin-inline: auto; border-radius: 4px 4px 0 0; background: var(--batang); transition: background-color 0.2s; }
-	.batang :is(.kini, .sorot) i { background: var(--tinta); }
-	.sumbu { display: flex; justify-content: space-between; margin-top: 6px; font-size: 13px; color: var(--redup); }
-	dl { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding-top: 20px; border-top: 1px solid var(--garis); }
-	dt { font-size: 14px; color: var(--redup); }
-	dd:not(.redup) { font-size: clamp(17px, 5.2cqi, 24px); font-weight: 500; letter-spacing: -0.03em; }
-	dd.redup { font-size: 14px; }
+	header { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 32px 24px 20px; border-radius: 28px; background: var(--kabut); overflow: hidden; }
+	header p { margin-top: 14px; max-width: 24em; font-size: 18px; color: var(--redup); }
+	header img { width: 100%; max-width: 580px; margin: 0 auto; }
 
-	.kosong { padding: clamp(28px, 6vw, 56px); gap: 12px; }
-	.kosong h2 { font-size: clamp(26px, 4vw, 40px); letter-spacing: -0.045em; }
-	.kosong p { max-width: 34em; color: var(--redup); }
-	.baris { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
-	.tombol { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 24px; background: var(--tinta); color: var(--kertas); font-weight: 600; }
+	.tombol { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; margin-top: 24px; padding: 0 26px; border-radius: 26px; background: var(--tinta); color: var(--kertas); font-weight: 600; }
 	.garis { background: transparent; color: inherit; box-shadow: inset 0 0 0 1px currentColor; }
 
-	.kepala { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 32px; }
-	.kepala a, .semua { font-size: 15px; font-weight: 500; text-decoration: underline; text-decoration-color: var(--garis); text-underline-offset: 4px; }
-	.kepala a:hover, .semua:hover { text-decoration-color: currentColor; }
-	.semua { display: inline-block; margin-top: 14px; }
-	select { max-width: min(56%, 320px); min-height: 40px; padding: 0 34px 0 14px; border: 1px solid var(--garis); border-radius: 20px; background-color: var(--kartu); color: inherit; font-size: 15px; font-weight: 500; text-overflow: ellipsis; }
+	.kepala { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+	.kepala a { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-weight: 500; }
+	.kepala a:hover { text-decoration: underline; text-underline-offset: 4px; }
 
-	nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px 6px; margin-top: 18px; }
-	nav a { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; line-height: 1.25; text-align: center; }
-	nav span { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 18px; background: var(--kartu); box-shadow: inset 0 0 0 1px var(--garis); transition: background-color 0.25s, color 0.25s; }
-	nav a:hover span { background: var(--tinta); color: var(--kertas); }
+	.unit { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+	.unit a { display: flex; align-items: center; gap: 14px; height: 100%; padding: 12px 18px 12px 12px; border-radius: 24px; background: var(--kartu); }
+	.unit em { flex: none; width: 76px; border-radius: 16px; background: var(--kabut); overflow: hidden; }
+	.unit img { width: 100%; transform: translateY(-9%) scale(1.3); }
+	:global(html.dark) .unit em { background: var(--kertas); }
+	.unit span { flex: 1; min-width: 0; }
+	.unit b { font-size: 18px; line-height: 1.25; }
+	.unit small { margin-top: 2px; }
+	.unit i { flex: none; color: var(--redup); transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1), color 0.35s; }
+	.unit a:hover i { transform: translateX(4px); color: var(--tinta); }
 
-	.dua { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; }
-	.dua > section { min-width: 0; }
-	.daftar { margin-top: 12px; border-top: 1px solid var(--garis); }
-	.daftar li { border-bottom: 1px solid var(--garis); }
-	.daftar li > :global(*) { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; padding: 12px 0; }
-	.daftar span { min-width: 0; overflow-wrap: anywhere; }
-	.daftar b { font-weight: 600; }
-	.daftar a:hover b { text-decoration: underline; text-underline-offset: 3px; }
-	.daftar em { flex: none; font-style: normal; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
-	.daftar em small { font-weight: 400; }
-	.daftar :global(svg) { flex: none; color: var(--redup); }
-	.catatan li > :global(*) { min-height: 52px; font-size: 15px; }
-	time { flex: none; font-size: 14px; color: var(--redup); font-variant-numeric: tabular-nums; }
-	.tenang { margin-top: 12px; padding-top: 16px; border-top: 1px solid var(--garis); color: var(--redup); }
+	.divisi { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+	.divisi a { display: block; height: 100%; padding: 12px 16px 20px; border-radius: 24px; background: var(--kabut); }
+	.divisi img { width: 100%; max-width: 128px; margin: 0 auto 6px; transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1); }
+	.divisi a:hover img { transform: translateY(-6px); }
+	.divisi b { line-height: 1.25; }
+	.divisi small { margin-top: 4px; line-height: 1.35; }
 
-	@media (min-width: 860px) {
-		.bd { gap: 52px; padding-top: 24px; }
-		.panel { grid-template-columns: 1fr 1.1fr; gap: 32px 56px; padding: 36px 40px; }
-		.kosong { grid-template-columns: 1fr; padding: 56px; gap: 12px; }
-		.angka { font-size: min(72px, calc(76cqi / var(--n))); }
-		.batang { height: 150px; }
-		dl { grid-column: 1 / -1; grid-template-columns: 1fr 1.1fr; gap: 56px; }
-		dd:not(.redup) { font-size: 26px; }
-		nav { grid-template-columns: repeat(6, 1fr); gap: 28px 12px; }
-		nav a { font-size: 14px; }
-		nav span { width: 64px; height: 64px; border-radius: 20px; }
-		.dua { grid-template-columns: 1fr 1fr; gap: 64px; }
+	footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 24px; padding-top: 24px; border-top: 1px solid var(--garis); }
+	footer p { color: var(--redup); }
+	footer a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 500; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--garis); }
+
+	dialog { width: 100%; max-width: 100%; max-height: 80dvh; margin: auto 0 0; padding: 0; border: 0; border-radius: 28px 28px 0 0; background: var(--kertas); color: inherit; overflow: auto; overscroll-behavior: contain; }
+	dialog::backdrop { background: rgb(29 25 40 / 0.5); }
+	dialog > div { padding: 24px 24px max(24px, env(safe-area-inset-bottom)); }
+	dialog .kepala { align-items: flex-start; margin-bottom: 12px; }
+	dialog .kepala button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -8px -10px 0 0; }
+	dialog li + li { border-top: 1px solid var(--garis); }
+	dialog li a { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 68px; padding: 10px 0; }
+	dialog li a:hover b { text-decoration: underline; text-underline-offset: 4px; }
+	dialog li :global(svg) { flex: none; color: var(--redup); }
+
+	@media (min-width: 640px) {
+		.unit { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+		.divisi { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+		.divisi a { padding: 20px 28px 28px; }
+		.divisi img { max-width: 168px; }
+		.divisi b { font-size: 20px; letter-spacing: -0.025em; }
+		.divisi small { font-size: 15px; }
+		dialog { width: 480px; margin: auto; border-radius: 28px; }
+	}
+	@media (min-width: 960px) {
+		.bd { gap: 64px; }
+		header { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: center; gap: 32px; padding: 36px 40px 36px 48px; }
+		.unit { gap: 16px; }
+		.unit:has(li:nth-child(3)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+		.unit em { width: 92px; }
 	}
 	@media (prefers-reduced-motion: reduce) { .bd :global(*) { transition: none !important; } }
 </style>
