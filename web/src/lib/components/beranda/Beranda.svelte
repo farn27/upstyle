@@ -116,27 +116,27 @@
 </div>
 
 <style>
-	.bd { --padat: #fff; --kartu: rgb(255 255 255 / 0.55); --tepi: rgb(255 255 255 / 0.85); --kaca: blur(18px) saturate(1.4); --tinta: #1c1926; --redup: #56515f; --garis: rgb(28 25 38 / 0.12); max-width: 1120px; margin: 0 auto; padding: 4px 0 104px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 36px; font-size: 16px; line-height: 1.45; color: var(--tinta); }
-	:global(html.dark) .bd { --padat: #0f172a; --kartu: rgb(15 23 42 / 0.55); --tepi: rgb(255 255 255 / 0.16); --tinta: #f1f3f7; --redup: #a3adbd; --garis: rgb(255 255 255 / 0.13); }
+	.bd { --padat: #fff; --kartu: rgb(255 255 255 / 0.88); --tepi: rgb(28 25 38 / 0.1); --kaca: blur(18px) saturate(1.4); --tinta: #1c1926; --redup: #45414f; --garis: rgb(28 25 38 / 0.12); max-width: 1120px; margin: 0 auto; padding: 4px 0 104px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 36px; font-size: 16px; line-height: 1.45; color: var(--tinta); }
+	:global(html.dark) .bd { --padat: #0f172a; --kartu: rgb(15 23 42 / 0.88); --tepi: rgb(255 255 255 / 0.16); --tinta: #f1f3f7; --redup: #c3cbd8; --garis: rgb(255 255 255 / 0.13); }
 
 	.bd > :is(header, section) { position: relative; z-index: 1; min-width: 0; }
 
 	:global(html.dark) .tambah { border-color: rgb(255 255 255 / 0.25); }
 
-	h1, h2 { font-weight: 600; line-height: 1.2; letter-spacing: -0.025em; }
+	h1, h2 { font-weight: 700; line-height: 1.2; letter-spacing: -0.025em; }
 	h1 { font-size: 26px; overflow-wrap: anywhere; }
 	h2 { font-size: 19px; }
-	header p { margin-top: 4px; color: var(--redup); }
-	b { display: block; font-weight: 600; letter-spacing: -0.01em; overflow-wrap: anywhere; }
-	small { display: block; font-size: 14px; color: var(--redup); }
+	header p { margin-top: 4px; font-weight: 500; }
+	b { display: block; font-size: 17px; font-weight: 700; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+	small { display: block; font-size: 15px; font-weight: 500; color: var(--redup); }
 	.bd :global(:is(a, button):focus-visible) { outline: 2px solid var(--tinta); outline-offset: 3px; }
 
 	.kepala { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 32px; margin-bottom: 12px; }
 	.kepala a { font-size: 15px; font-weight: 500; text-decoration: underline; text-underline-offset: 4px; }
 
 	.lain { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
-	.tambah { display: flex; flex-direction: column; justify-content: space-between; min-height: 132px; height: 100%; padding: 16px; border: 1.5px dashed rgb(28 25 38 / 0.28); border-radius: 18px; -webkit-backdrop-filter: var(--kaca); backdrop-filter: var(--kaca); font-weight: 500; color: var(--redup); transition: color 0.25s, border-color 0.25s; }
-	.tambah:hover { color: var(--tinta); border-color: currentColor; }
+	.tambah { display: flex; flex-direction: column; justify-content: space-between; min-height: 132px; height: 100%; padding: 16px; border: 1.5px dashed rgb(28 25 38 / 0.28); border-radius: 18px; background: var(--kartu); -webkit-backdrop-filter: var(--kaca); backdrop-filter: var(--kaca); font-weight: 600; color: var(--tinta); transition: color 0.25s, border-color 0.25s; }
+	.tambah:hover { border-color: currentColor; }
 	li:has(.lebar) { grid-column: 1 / -1; }
 	.lebar { flex-direction: row; justify-content: flex-start; align-items: center; gap: 12px; min-height: 64px; }
 

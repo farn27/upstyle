@@ -30,7 +30,7 @@
 		function gambar(t) {
 			if (!titik) return;
 			const gelap = document.documentElement.classList.contains('dark');
-			const dasar = gelap ? [2, 6, 23] : [248, 250, 252], kuat = gelap ? 0.55 : 0.44;
+			const dasar = gelap ? [2, 6, 23] : [248, 250, 252], kuat = gelap ? 0.2 : 0.28;
 			const { width: lw, height: lh, data } = titik, panjang = Math.max(w, 760), skala = Math.min(1.6, Math.max(0.9, w / 800));
 			const berkas = BERKAS.map((b) => ({
 				...b, rgb: warna[b.w].split(' ').map(Number), f: t * b.laju + b.fase, per: 1 / (b.tebal * skala) ** 2,
