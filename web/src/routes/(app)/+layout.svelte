@@ -1,4 +1,5 @@
 <script>
+  import { browser } from '$app/environment';
   import "../../app.css";
   import { page } from '$app/stores';
   import { fade, fly } from 'svelte/transition';
@@ -33,6 +34,9 @@
   // --- LOGIC NAVIGASI ---
   $: isPosSide = $page.url.pathname.includes('/pos'); 
   $: activeSlug = $page.params.slug || '';
+  // Unit yang terakhir dibuka tampil paling besar di beranda
+  $: unitDibuka = $page.url.pathname.match(/^\/(?:finance|ecommerce)\/(?!create(?:\/|$)|planning(?:\/|$))([\w-]+)/)?.[1];
+  $: if (browser && unitDibuka) document.cookie = `unit_terakhir=${unitDibuka}; path=/; max-age=31536000; samesite=lax`;
   $: linkNavigasi = [
     { nama: "Beranda", href: "/", activePattern: "^/$" },
     { nama: "Operasional", href: activeSlug ? `/finance/${activeSlug}` : "/finance", activePattern: "^/finance" },
@@ -143,7 +147,7 @@
           <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 6h16M4 12h16M4 18h16"/></svg>
         </button>
         <a href="/" class="flex items-center gap-2.5">
-          <div class="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center text-white font-bold text-sm shadow-sm">B</div>
+          <div class="w-8 h-8 bg-[#262033] dark:bg-[#f3f1f6] rounded-[9px] flex items-center justify-center text-white dark:text-[#262033] font-semibold text-sm">B</div>
           <span class="text-base font-bold tracking-tight text-slate-900 dark:text-white">Bizgrow</span>
         </a>
 
@@ -162,7 +166,7 @@
           {#each linkNavigasi as link}
             <a 
               href={link.href} 
-              class="px-3 py-2 rounded-lg text-xs font-semibold uppercase tracking-wide whitespace-nowrap transition-all { new RegExp(link.activePattern).test($page.url.pathname) ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800' }"
+              class="px-3 py-2 rounded-lg text-xs font-semibold uppercase tracking-wide whitespace-nowrap transition-all { new RegExp(link.activePattern).test($page.url.pathname) ? 'bg-[#262033] text-white dark:bg-[#f3f1f6] dark:text-[#262033]' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800' }"
             >
               {link.nama}
             </a>
