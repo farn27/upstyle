@@ -50,6 +50,24 @@ jobs:
         with:
           workspaces: desktop/src-tauri -> target
 
+      - name: Tes
+        working-directory: desktop/src-tauri
+        run: cargo test --lib
+
+      # Printer sungguhan milik Windows yang menulis ke file: memastikan byte struk sampai utuh lewat spooler
+      - name: Tes cetak lewat printer Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        working-directory: desktop/src-tauri
+        env:
+          BIZGROW_UJI_PRINTER: Struk Uji
+          BIZGROW_UJI_HASIL: C:\struk-uji.prn
+        run: |
+          Add-PrinterDriver -Name "Generic / Text Only"
+          Add-PrinterPort -Name $env:BIZGROW_UJI_HASIL
+          Add-Printer -Name $env:BIZGROW_UJI_PRINTER -DriverName "Generic / Text Only" -PortName $env:BIZGROW_UJI_HASIL
+          cargo test --lib kirim_ke_printer_sistem -- --ignored --nocapture
+
       - name: Pasang Tauri CLI
         working-directory: desktop
         run: npm ci

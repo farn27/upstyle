@@ -278,7 +278,7 @@ dependencies = [
 
 [[package]]
 name = "bizgrow-desktop"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -288,6 +288,8 @@ dependencies = [
  "tauri-plugin-opener",
  "tauri-plugin-single-instance",
  "tauri-plugin-window-state",
+ "tempfile",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

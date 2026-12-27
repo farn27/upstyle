@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-printer-daftar"
+description = "Enables the printer_daftar command without any pre-configured scope."
+commands.allow = ["printer_daftar"]
+
+[[permission]]
+identifier = "deny-printer-daftar"
+description = "Denies the printer_daftar command without any pre-configured scope."
+commands.deny = ["printer_daftar"]

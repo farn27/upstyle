@@ -1,179 +1,121 @@
 /**
- * Excel Export — ExcelJS
- * Generate Excel reports dengan styling proper.
- * Melengkapi xlsx yang sudah ada (xlsx untuk simple, ExcelJS untuk styled reports).
+ * Ekspor Excel bergaya (transaksi, produk, karyawan). Tata letak di sini, filenya ditulis Rust (lib/server/excel).
  */
-import ExcelJS from 'exceljs';
+import { buatExcel } from './excel/index.js';
 
-const IDR = (n) => Number(n || 0).toLocaleString('id-ID');
+const BIRU = '1E3A8A';
+const HIJAU = '16A34A';
+const MERAH = 'DC2626';
+/** @type {import('./excel/index.js').Gaya} */
+const KEPALA = { tebal: true, tengah: true, ukuran: 10, warna: 'FFFFFF', latar: BIRU, garisBawah: ['thin', '3B82F6'] };
+/** @type {import('./excel/index.js').Gaya} */
+const JUDUL = { tebal: true, tengah: true, ukuran: 14, warna: BIRU };
+const RIBUAN = '#,##0';
 
-/**
- * Style helper
- */
-function headerStyle(ws, row, cols) {
-  for (let c = 1; c <= cols; c++) {
-    const cell = ws.getCell(row, c);
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E3A8A' } };
-    cell.font = { color: { argb: 'FFFFFFFF' }, bold: true, size: 10 };
-    cell.alignment = { vertical: 'middle', horizontal: 'center' };
-    cell.border = { bottom: { style: 'thin', color: { argb: 'FF3B82F6' } } };
-  }
-}
-
-/**
- * Export transaksi keuangan ke Excel
- */
+/** Export transaksi keuangan ke Excel @param {{ unitName: string, transactions?: any[], periode?: string }} p */
 export async function exportTransaksiExcel({ unitName, transactions = [], periode = '' }) {
-  const wb = new ExcelJS.Workbook();
-  wb.creator = 'Bizgrow ERP';
-  wb.created = new Date();
-
-  const ws = wb.addWorksheet('Transaksi Keuangan');
-
-  // Title row
-  ws.mergeCells('A1:F1');
-  ws.getCell('A1').value = `Laporan Transaksi Keuangan — ${unitName}`;
-  ws.getCell('A1').font = { bold: true, size: 14, color: { argb: 'FF1E3A8A' } };
-  ws.getCell('A1').alignment = { horizontal: 'center' };
-
-  ws.mergeCells('A2:F2');
-  ws.getCell('A2').value = periode || new Date().toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
-  ws.getCell('A2').font = { size: 10, color: { argb: 'FF64748B' } };
-  ws.getCell('A2').alignment = { horizontal: 'center' };
-
-  // Header
-  ws.addRow([]);
-  const headerRow = ws.addRow(['No', 'Tanggal', 'Keterangan', 'Kategori', 'Nominal (Rp)', 'Metode']);
-  headerStyle(ws, 4, 6);
-
-  ws.columns = [
-    { key: 'no', width: 5 },
-    { key: 'tanggal', width: 14 },
-    { key: 'keterangan', width: 40 },
-    { key: 'kategori', width: 12 },
-    { key: 'nominal', width: 18 },
-    { key: 'metode', width: 12 },
-  ];
-
-  // Data
-  let totalMasuk = 0, totalKeluar = 0;
-  transactions.forEach((tx, i) => {
-    const isMasuk = tx.kategoriTrx === 'MASUK';
-    const nominal = Number(tx.nominal || 0);
-    if (isMasuk) totalMasuk += nominal; else totalKeluar += nominal;
-
-    const row = ws.addRow([
-      i + 1,
-      new Date(tx.tanggal).toLocaleDateString('id-ID'),
-      tx.keterangan || '',
-      tx.kategoriTrx,
-      nominal,
-      tx.metodeBayar || 'KAS',
-    ]);
-
-    // Color berdasarkan kategori
-    row.getCell(4).font = { color: { argb: isMasuk ? 'FF16A34A' : 'FFDC2626' }, bold: true };
-    row.getCell(5).numFmt = '#,##0';
-    row.getCell(5).font = { color: { argb: isMasuk ? 'FF16A34A' : 'FFDC2626' } };
-    row.eachCell(c => { c.border = { bottom: { style: 'hair', color: { argb: 'FFE2E8F0' } } }; });
-  });
-
-  // Summary row
-  ws.addRow([]);
-  const sumRow = ws.addRow(['', '', '', 'TOTAL MASUK', totalMasuk, '']);
-  sumRow.getCell(4).font = { bold: true };
-  sumRow.getCell(5).numFmt = '#,##0';
-  sumRow.getCell(5).font = { bold: true, color: { argb: 'FF16A34A' } };
-
-  const sumRow2 = ws.addRow(['', '', '', 'TOTAL KELUAR', totalKeluar, '']);
-  sumRow2.getCell(4).font = { bold: true };
-  sumRow2.getCell(5).numFmt = '#,##0';
-  sumRow2.getCell(5).font = { bold: true, color: { argb: 'FFDC2626' } };
-
-  const laba = totalMasuk - totalKeluar;
-  const labaRow = ws.addRow(['', '', '', 'LABA / RUGI', laba, '']);
-  labaRow.getCell(4).font = { bold: true, size: 11 };
-  labaRow.getCell(5).numFmt = '#,##0';
-  labaRow.getCell(5).font = { bold: true, size: 11, color: { argb: laba >= 0 ? 'FF16A34A' : 'FFDC2626' } };
-
-  const buf = await wb.xlsx.writeBuffer();
-  return Buffer.from(buf);
+	/** @type {['hair', string]} */
+	const garisBawah = ['hair', 'E2E8F0'];
+	const gaya = [
+		JUDUL,
+		{ tengah: true, ukuran: 10, warna: '64748B' },
+		KEPALA,
+		{ garisBawah },
+		{ garisBawah, tebal: true, warna: HIJAU },
+		{ garisBawah, tebal: true, warna: MERAH },
+		{ garisBawah, warna: HIJAU, format: RIBUAN },
+		{ garisBawah, warna: MERAH, format: RIBUAN },
+		{ tebal: true },
+		{ tebal: true, warna: HIJAU, format: RIBUAN },
+		{ tebal: true, warna: MERAH, format: RIBUAN },
+		{ tebal: true, ukuran: 11 },
+		{ tebal: true, ukuran: 11, warna: HIJAU, format: RIBUAN },
+		{ tebal: true, ukuran: 11, warna: MERAH, format: RIBUAN }
+	];
+	const tgl = new Intl.DateTimeFormat('id-ID'); // satu pemformat untuk semua baris; membuatnya per baris lambat
+	let masuk = 0;
+	let keluar = 0;
+	/** @type {import('./excel/index.js').Sel[][]} */
+	const baris = [
+		[[0, `Laporan Transaksi Keuangan — ${unitName}`]],
+		[[1, periode || new Date().toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })]],
+		[],
+		['No', 'Tanggal', 'Keterangan', 'Kategori', 'Nominal (Rp)', 'Metode'].map((k) => [2, k])
+	];
+	transactions.forEach((tx, i) => {
+		const isMasuk = tx.kategoriTrx === 'MASUK';
+		const nominal = Number(tx.nominal || 0);
+		if (isMasuk) masuk += nominal;
+		else keluar += nominal;
+		const waktu = new Date(tx.tanggal);
+		baris.push([
+			[3, i + 1],
+			[3, Number.isNaN(waktu.getTime()) ? '' : tgl.format(waktu)],
+			[3, tx.keterangan || ''],
+			[isMasuk ? 4 : 5, tx.kategoriTrx],
+			[isMasuk ? 6 : 7, nominal],
+			[3, tx.metodeBayar || 'KAS']
+		]);
+	});
+	const laba = masuk - keluar;
+	baris.push(
+		[],
+		[null, null, null, [8, 'TOTAL MASUK'], [9, masuk]],
+		[null, null, null, [8, 'TOTAL KELUAR'], [10, keluar]],
+		[null, null, null, [11, 'LABA / RUGI'], [laba >= 0 ? 12 : 13, laba]]
+	);
+	return buatExcel({ nama: 'Transaksi Keuangan', pembuat: 'Bizgrow ERP', lebar: [5, 14, 40, 12, 18, 12], gaya, gabung: [[0, 0, 5], [1, 0, 5]], baris });
 }
 
-/**
- * Export data produk ke Excel
- */
+/** Export data produk ke Excel @param {{ unitName: string, products?: any[] }} p */
 export async function exportProdukExcel({ unitName, products = [] }) {
-  const wb = new ExcelJS.Workbook();
-  const ws = wb.addWorksheet('Katalog Produk');
-
-  ws.mergeCells('A1:H1');
-  ws.getCell('A1').value = `Katalog Produk — ${unitName}`;
-  ws.getCell('A1').font = { bold: true, size: 14, color: { argb: 'FF1E3A8A' } };
-  ws.getCell('A1').alignment = { horizontal: 'center' };
-
-  ws.addRow([]);
-  ws.addRow(['No', 'SKU', 'Nama Produk', 'Kategori', 'Harga Beli', 'Harga Jual', 'Stok', 'Status']);
-  headerStyle(ws, 3, 8);
-
-  ws.columns = [
-    { width: 5 }, { width: 14 }, { width: 35 }, { width: 16 },
-    { width: 16 }, { width: 16 }, { width: 8 }, { width: 10 },
-  ];
-
-  products.forEach((p, i) => {
-    const row = ws.addRow([
-      i + 1, p.sku || '', p.nama, p.kategori || 'UMUM',
-      Number(p.hargaBeli || 0), Number(p.hargaJual || 0), p.stok || 0,
-      p.status || 'active',
-    ]);
-    row.getCell(5).numFmt = '#,##0';
-    row.getCell(6).numFmt = '#,##0';
-
-    // Low stock highlight
-    if ((p.stok || 0) <= (p.minStok || 5)) {
-      row.getCell(7).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF2F2' } };
-      row.getCell(7).font = { color: { argb: 'FFDC2626' }, bold: true };
-    }
-  });
-
-  const buf = await wb.xlsx.writeBuffer();
-  return Buffer.from(buf);
+	/** @type {import('./excel/index.js').Sel[][]} */
+	const baris = [
+		[[0, `Katalog Produk — ${unitName}`]],
+		[],
+		['No', 'SKU', 'Nama Produk', 'Kategori', 'Harga Beli', 'Harga Jual', 'Stok', 'Status'].map((k) => [1, k]),
+		...products.map((p, i) => /** @type {import('./excel/index.js').Sel[]} */ ([
+			i + 1,
+			p.sku || '',
+			p.nama,
+			p.kategori || 'UMUM',
+			[2, Number(p.hargaBeli || 0)],
+			[2, Number(p.hargaJual || 0)],
+			(p.stok || 0) <= (p.minStok || 5) ? [3, p.stok || 0] : p.stok || 0, // stok tipis disorot
+			p.status || 'active'
+		]))
+	];
+	return buatExcel({
+		nama: 'Katalog Produk',
+		lebar: [5, 14, 35, 16, 16, 16, 8, 10],
+		gaya: [JUDUL, KEPALA, { format: RIBUAN }, { tebal: true, warna: MERAH, latar: 'FEF2F2' }],
+		gabung: [[0, 0, 7]],
+		baris
+	});
 }
 
-/**
- * Export data karyawan ke Excel
- */
+/** Export data karyawan ke Excel @param {{ unitName: string, employees?: any[] }} p */
 export async function exportKaryawanExcel({ unitName, employees = [] }) {
-  const wb = new ExcelJS.Workbook();
-  const ws = wb.addWorksheet('Data Karyawan');
-
-  ws.mergeCells('A1:G1');
-  ws.getCell('A1').value = `Data Karyawan — ${unitName}`;
-  ws.getCell('A1').font = { bold: true, size: 14, color: { argb: 'FF1E3A8A' } };
-  ws.getCell('A1').alignment = { horizontal: 'center' };
-
-  ws.addRow([]);
-  ws.addRow(['No', 'Nama Lengkap', 'Jabatan', 'Divisi', 'Gaji Pokok', 'Status', 'Tanggal Gabung']);
-  headerStyle(ws, 3, 7);
-
-  ws.columns = [
-    { width: 5 }, { width: 30 }, { width: 20 }, { width: 18 },
-    { width: 16 }, { width: 10 }, { width: 14 },
-  ];
-
-  employees.forEach((e, i) => {
-    const row = ws.addRow([
-      i + 1, e.fullName || '', e.position || '', e.division || '',
-      Number(e.salary || 0), e.status || 'active',
-      e.joinDate || '',
-    ]);
-    row.getCell(5).numFmt = '#,##0';
-    if (e.status === 'inactive') {
-      row.eachCell(c => { c.font = { color: { argb: 'FF94A3B8' } }; });
-    }
-  });
-
-  const buf = await wb.xlsx.writeBuffer();
-  return Buffer.from(buf);
+	/** @type {import('./excel/index.js').Sel[][]} */
+	const baris = [
+		[[0, `Data Karyawan — ${unitName}`]],
+		[],
+		['No', 'Nama Lengkap', 'Jabatan', 'Divisi', 'Gaji Pokok', 'Status', 'Tanggal Gabung'].map((k) => [1, k]),
+		...employees.map((e, i) => {
+			const nonaktif = e.status === 'inactive';
+			const sel = (/** @type {any} */ v) => /** @type {import('./excel/index.js').Sel} */ (nonaktif ? [4, v] : v);
+			return [
+				sel(i + 1), sel(e.fullName || ''), sel(e.position || ''), sel(e.division || ''),
+				/** @type {import('./excel/index.js').Sel} */ ([nonaktif ? 3 : 2, Number(e.salary || 0)]),
+				sel(e.status || 'active'), sel(e.joinDate || '')
+			];
+		})
+	];
+	return buatExcel({
+		nama: 'Data Karyawan',
+		lebar: [5, 30, 20, 18, 16, 10, 14],
+		gaya: [JUDUL, KEPALA, { format: RIBUAN }, { warna: '94A3B8', format: RIBUAN }, { warna: '94A3B8' }],
+		gabung: [[0, 0, 6]],
+		baris
+	});
 }

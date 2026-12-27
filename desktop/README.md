@@ -22,9 +22,11 @@ database di PC kasir. Fitur khusus desktop:
 
 | Fitur | Perilaku |
 |---|---|
+| Cetak struk | Langsung ke printer thermal (USB, Bluetooth, Wi-Fi/LAN) tanpa jendela cetak, kertas 58/80 mm, potong kertas, laci kas. Atur lewat ikon printer di halaman Kasir |
+| Kasir offline | Internet mati: penjualan disimpan di komputer, struk tetap tercetak, lalu terkirim otomatis saat tersambung lagi |
 | Layar pembuka | Logo + "Menghubungkan…"; bila offline tampil pesan dan coba lagi tiap 10 detik |
 | Tutup jendela | Aplikasi diperkecil ke tray (sesi & notifikasi tetap jalan). Keluar lewat menu tray |
-| Tray | Tampilkan · Muat ulang · Buka di browser · Keluar (klik kiri = tampilkan) |
+| Tray | Tampilkan · Muat ulang · Kasir offline · Buka di browser · Keluar (klik kiri = tampilkan) |
 | Satu instance | Membuka aplikasi lagi hanya memunculkan jendela yang sudah ada |
 | Tautan luar | WhatsApp, invoice, Midtrans, dll. dibuka di browser/aplikasi bawaan |
 | Unduhan | Ekspor Excel/PDF tersimpan di folder Unduhan + notifikasi |
@@ -40,8 +42,25 @@ Untuk memakai server lain (mis. instalasi on-premise), buat file `server_url.txt
 - Linux: `~/.config/id.bizgrow.desktop/server_url.txt`
 
 Alamat bawaan saat build juga bisa diganti dengan env `BIZGROW_SERVER_URL`.
-Tambahkan alamat tersebut ke `remote.urls` di `src-tauri/capabilities/main.json` agar notifikasi
-desktop bisa dipanggil dari halaman.
+Izin memanggil printer, antrean offline, dan notifikasi otomatis diberikan hanya ke alamat server yang dipakai.
+
+### Printer struk dan kasir offline
+
+| Berkas | Isi |
+|---|---|
+| `src-tauri/src/struk.rs` | Data transaksi → perintah ESC/POS. Halaman web tidak pernah mengirim byte mentah |
+| `src-tauri/src/printer.rs` | Pengiriman: spooler Windows, CUPS (macOS/Linux), atau IP lokal port 9100–9109 |
+| `src-tauri/src/antrean.rs` | Satu transaksi satu file di folder data aplikasi (`kasir/antrean`), plus salinan produk |
+| `dist/kasir.html`, `kasir.js`, `hitung.js` | Layar kasir offline. Rumus total dijaga sama dengan server oleh `web/src/tests/kasir-desktop.test.js` |
+| `web/src/lib/desktopKasir.js` | Sisi web: menyusun struk dan mengirim ulang antrean |
+
+- Kasir offline memakai salinan produk terakhir. Buka halaman Kasir satu kali saat online untuk membuatnya.
+- Nomor transaksi (`ORD-<waktu>-<acak>`) dibuat di komputer. Server menolak nomor yang sama, jadi kiriman ulang tidak dobel.
+- Yang ditolak server (misalnya harga sudah naik sehingga uangnya kurang) tetap tersimpan beserta alasannya di ikon printer.
+- Voucher, diskon, dan bill meja yang masih terbuka butuh internet.
+
+Perintah baru harus didaftarkan di tiga tempat: `generate_handler!` di `src/lib.rs`, `PERINTAH` di `build.rs`, dan izinnya di
+`IZIN_SERVER` (dipanggil dari web) atau `capabilities/main.json` (dipanggil dari `dist/`).
 
 ## Mengunduh installer
 
@@ -70,6 +89,8 @@ npm ci
 npm run dev
 # atau server lokal (web/: npm run dev)
 BIZGROW_DEV_URL=http://localhost:5173 npm run dev
+# tes
+cargo test --lib --manifest-path src-tauri/Cargo.toml
 # installer untuk OS saat ini
 npm run build
 ```

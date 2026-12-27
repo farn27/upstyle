@@ -10,7 +10,28 @@
     import { getIndustryGroup } from '$lib/posFeatures';
     import DenahMeja from '$lib/components/pos/DenahMeja.svelte';
     import { hitungBiayaTambahan, LABEL_JENIS_PESANAN, cekIsianWajib, PROFIL_POS } from '$lib/posProfil';
+    import KasirDesktop from '$lib/components/pos/KasirDesktop.svelte';
+    import { antreanKasir, bacaPrinter, dataKatalog, dataStruk, nomorOrderBaru, simpanOffline } from '$lib/desktopKasir';
+    import { panggilDesktop } from '$lib/tauri';
     export let data;
+
+    // --- Aplikasi desktop: struk langsung ke printer, penjualan tetap jalan saat internet mati ---
+    /** null = browser biasa atau aplikasi desktop versi lama → perilaku lama */
+    /** @type {import('$lib/desktopKasir').PengaturanPrinter | null} */
+    let printer = null;
+    let showPrinter = false;
+    let sibukBayar = false;
+    $: if (printer) panggilDesktop('katalog_simpan', { slug: $page.params.slug, isi: dataKatalog(data, $page.params.slug, cashierName) }).catch((e) => console.error('[kasir desktop] katalog', e));
+
+    /** @param {boolean} [laci] uang tunai baru saja diterima */
+    async function cetakStruk(laci = false) {
+        if (!printer?.tujuan) return window.print();
+        try {
+            await panggilDesktop('cetak_struk', { struk: dataStruk(receipt, { usaha: data.unitName, kasir: cashierName }), laci });
+        } catch (e) {
+            kabar(String(e));
+        }
+    }
 
     // --- Profil kasir (unit yang memakai kustomisasi kasir). Unit tanpa profil: pp = null → kasir lama ---
     $: profilPos = data.profilPos || null;
@@ -562,17 +583,20 @@
             alert("Uang pembayaran belum cukup!");
             return;
         }
+        if (sibukBayar) return; // klik dua kali tidak membuat dua transaksi
+        sibukBayar = true;
 
         const daftarBarang = cart.map(item =>
             `${item.qty}x ${item.nama} @Rp${item.harga_jual?.toLocaleString('id-ID') || 0}`
         ).join(", ");
         const keteranganSesi = `CUSTOMER: ${customerName.toUpperCase()} | ITEMS: ${daftarBarang}`;
 
+        const nomor = printer ? nomorOrderBaru() : null;
         try {
-            const res = await fetch(`/finance/${$page.params.slug}/pos`, {
-                method: 'POST',
-                body: JSON.stringify({
-                    cart,
+            const kiriman = {
+                    // hanya yang dipakai server; foto produk tidak ikut dikirim
+                    cart: cart.map(({ id, variantId, qty, harga_jual, nama, catatan }) => ({ id, variantId, qty, harga_jual, nama, catatan })),
+                    order_number: nomor,
                     total_harga: total,
                     payments,
                     amount_paid: amountPaid,
@@ -590,17 +614,40 @@
                     bill_id: billAktif?.id || null,
                     bill_versi: billAktif?.versi ?? null,
                     isian: pp ? isianNilai : null
-                }),
-            });
+            };
+            /** @type {Response | null} */
+            let res = null;
+            let resData = null;
+            let offline = false;
+            try {
+                res = await fetch(`/finance/${$page.params.slug}/pos`, {
+                    method: 'POST',
+                    body: JSON.stringify(kiriman),
+                    signal: nomor ? AbortSignal.timeout(20_000) : undefined
+                });
+                resData = await res.json().catch(() => ({}));
+            } catch (e) {
+                if (!nomor) throw e;
+            }
+            // Desktop: tidak ada jawaban, server bermasalah, atau yang menjawab bukan Bizgrow → simpan di komputer.
+            // Nomor transaksinya sama saat dikirim ulang, jadi tidak tercatat dua kali.
+            if (nomor && (!res || res.status >= 500 || (res.ok && resData.orderNumber !== nomor))) {
+                if (billAktif) throw new Error('Bill terbuka perlu internet. Periksa koneksi, lalu coba lagi.');
+                await simpanOffline({ nomor, slug: $page.params.slug, total, kiriman });
+                offline = true;
+                resData = { orderNumber: nomor, servis: biayaTambahan?.servis, pajakResto: biayaTambahan?.pajak };
+            }
 
-            if (res.ok) {
-                const resData = await res.json().catch(() => ({}));
+            if (offline || res?.ok) {
                 // Nilai resmi dihitung server (harga dari database, voucher divalidasi ulang)
                 const totalResmi = typeof resData.total === 'number' ? resData.total : total;
                 const diskonResmi = typeof resData.discount === 'number' ? resData.discount : discountAmount;
                 receipt = {
                     id: resData.orderNumber || ('TRX-' + Math.random().toString(36).substr(2, 9).toUpperCase()),
                     orderId: resData.orderId || null,
+                    offline,
+                    ppn: ppnAmount,
+                    ppnInklusif,
                     date: new Date().toLocaleString('id-ID'),
                     items: [...cart],
                     subtotal: typeof resData.subtotal === 'number' ? resData.subtotal : subtotal,
@@ -627,16 +674,21 @@
                 showPaymentModal = false;
                 
                 // Auto print receipt if feature is enabled
-                if (autoPrintReceipt) {
+                const tunai = payments.some((p) => p.method === 'TUNAI' && Number(p.amount) > 0);
+                if (printer?.tujuan) {
+                    if (printer.otomatis) cetakStruk(tunai);
+                    else if (printer.laci && tunai) panggilDesktop('buka_laci').catch((e) => kabar(String(e)));
+                } else if (autoPrintReceipt) {
                     setTimeout(() => window.print(), 500);
                 }
             } else {
-                const err = await res.json().catch(() => ({}));
-                alert("Error: " + (err.error || "Gagal memproses pembayaran"));
-                if (res.status === 409 && billAktif) { lepasBill(); muatBill(); }
+                alert("Error: " + (resData?.error || "Gagal memproses pembayaran"));
+                if (res?.status === 409 && billAktif) { lepasBill(); muatBill(); }
             }
         } catch (e) {
-            alert("Error: " + e.message);
+            alert("Error: " + (e?.message || e));
+        } finally {
+            sibukBayar = false;
         }
     }
 
@@ -656,9 +708,8 @@
         return 'Rp' + Math.round(Number(num) || 0).toLocaleString('id-ID');
     }
 
-    onMount(() => {
-        // Pusher client is now handled globally in +layout.svelte via realtimeStore
-    });
+    // Realtime (Pusher) ditangani +layout.svelte lewat realtimeStore
+    onMount(async () => { printer = await bacaPrinter(); });
 </script>
 
 <div class="flex h-[100dvh] w-full bg-gradient-to-br from-slate-50 to-slate-100 font-sans antialiased text-slate-900 dark:text-white overflow-hidden pb-14 md:pb-0">
@@ -845,6 +896,16 @@
                     </button>
                 {/if}
 
+                {#if printer}
+                <button on:click={() => showPrinter = true}
+                        title="Printer struk & transaksi offline"
+                        class="relative p-2 lg:p-2.5 bg-slate-100 dark:bg-slate-800/80 hover:bg-blue-100 dark:hover:bg-blue-900/30 hover:text-blue-600 text-slate-400 dark:text-slate-500 rounded-xl transition-all">
+                    <svg class="w-4 h-4 lg:w-5 lg:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                    {#if $antreanKasir.length > 0}
+                        <span class="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-white text-[9px] font-bold flex items-center justify-center" data-testid="jumlah-antrean-desktop">{$antreanKasir.length}</span>
+                    {/if}
+                </button>
+                {/if}
                 <button on:click={openOrderHistory}
                         title="Riwayat Transaksi & Retur"
                         class="p-2 lg:p-2.5 bg-slate-100 dark:bg-slate-800/80 hover:bg-blue-100 dark:hover:bg-blue-900/30 hover:text-blue-600 text-slate-400 dark:text-slate-500 rounded-xl transition-all mr-1 lg:mr-2">
@@ -1461,7 +1522,7 @@
                     Batal
                 </button>
                 <button on:click={processPayment}
-                        disabled={amountPaid < total}
+                        disabled={amountPaid < total || sibukBayar}
                         class="flex-[2] py-3 lg:py-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-black uppercase text-[10px] lg:text-xs shadow-xl shadow-blue-200 hover:shadow-2xl hover:shadow-blue-300 transition-all disabled:opacity-40 disabled:cursor-not-allowed">
                     Konfirmasi Bayar
                 </button>
@@ -1473,6 +1534,9 @@
 {#if showDenah && pp}
     <DenahMeja pengaturan={pp} bill={billTerbuka} billAktifId={billAktif?.id || null}
         onPilihMeja={pilihMeja} onBukaBill={bukaBill} onBillBaru={billBaru} onMuatUlang={muatBill} onTutup={() => showDenah = false} />
+{/if}
+{#if showPrinter && printer}
+    <KasirDesktop {printer} onSimpan={(p) => printer = p} onTutup={() => showPrinter = false} />
 {/if}
 {#if pesanKasir}
     <div class="fixed left-1/2 -translate-x-1/2 bottom-20 md:bottom-6 z-[120] px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold shadow-xl" role="status" transition:fly={{ y: 16, duration: 200 }}>{pesanKasir}</div>
@@ -1490,6 +1554,9 @@
             <h2 class="text-xl lg:text-2xl font-black text-slate-900 dark:text-white uppercase tracking-tighter mb-1">Pembayaran Sukses!</h2>
             <p class="text-[9px] lg:text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-[0.2em] mb-1">{receipt.date}</p>
             <p class="text-[10px] font-bold text-blue-600 uppercase mb-6 lg:mb-8">{receipt.customer}</p>
+            {#if receipt.offline}
+                <p class="receipt-actions -mt-4 mb-6 rounded-xl bg-amber-50 dark:bg-amber-900/30 px-3 py-2 text-[11px] font-semibold text-amber-700 dark:text-amber-300" data-testid="struk-offline">Internet terputus. Transaksi tersimpan di komputer ini dan dikirim otomatis saat tersambung lagi.</p>
+            {/if}
 
             <!-- Order Info -->
             <div class="flex flex-wrap items-center justify-center gap-2 mb-6">
@@ -1583,7 +1650,7 @@
 
             <!-- Actions — disembunyikan saat print -->
             <div class="receipt-actions grid grid-cols-4 gap-2">
-                <button on:click={() => window.print()}
+                <button on:click={() => cetakStruk()}
                         class="py-3 lg:py-4 rounded-2xl border-2 border-slate-200 dark:border-slate-700 font-black uppercase text-[9px] lg:text-[10px] tracking-widest hover:bg-slate-50 dark:hover:bg-slate-700/50 dark:bg-slate-900 transition-all flex items-center justify-center gap-1.5">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                     Cetak

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-printer-simpan"
+description = "Enables the printer_simpan command without any pre-configured scope."
+commands.allow = ["printer_simpan"]
+
+[[permission]]
+identifier = "deny-printer-simpan"
+description = "Denies the printer_simpan command without any pre-configured scope."
+commands.deny = ["printer_simpan"]
