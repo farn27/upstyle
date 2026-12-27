@@ -2,7 +2,8 @@
 	/** Beranda: pintu masuk sebelum memilih unit usaha. */
 	import { onMount } from 'svelte';
 	import { ArrowRight, ChevronRight, CircleHelp, Compass, HeartHandshake, Megaphone, MessageCircle, Plus, Store, Wallet, X } from 'lucide-svelte';
-	import { namaKategori } from '$lib/kategoriUnit';
+	import { namaKategori, polaKartu } from '$lib/kategoriUnit';
+	import GarisLatar from './GarisLatar.svelte';
 	import KartuUsaha from './KartuUsaha.svelte';
 
 	/** @typedef {{ id: number, nama: string, slug: string, kategori: string | null, alamat: string | null, induk: string }} Unit */
@@ -53,6 +54,7 @@
 <svelte:head><title>Beranda | Bizgrow</title></svelte:head>
 
 <div class="bd">
+	<GarisLatar warna={utama ? polaKartu(utama.id).warna : undefined} />
 	<header>
 		<h1>Selamat {waktu}, {nama}</h1>
 		<p>{hari}</p>
@@ -114,8 +116,10 @@
 </div>
 
 <style>
-	.bd { --kartu: #fff; --tinta: #1c1926; --redup: #625e6e; --garis: rgb(28 25 38 / 0.12); max-width: 1120px; margin: 0 auto; padding: 4px 0 104px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 36px; font-size: 16px; line-height: 1.45; color: var(--tinta); }
-	:global(html.dark) .bd { --kartu: #0f172a; --tinta: #f1f3f7; --redup: #a3adbd; --garis: rgb(255 255 255 / 0.13); }
+	.bd { --dasar: #f8fafc; --kartu: #fff; --tinta: #1c1926; --redup: #625e6e; --garis: rgb(28 25 38 / 0.12); max-width: 1120px; margin: 0 auto; padding: 4px 0 104px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 36px; font-size: 16px; line-height: 1.45; color: var(--tinta); }
+	:global(html.dark) .bd { --dasar: #020617; --kartu: #0f172a; --tinta: #f1f3f7; --redup: #a3adbd; --garis: rgb(255 255 255 / 0.13); }
+
+	.bd > :is(header, section) { position: relative; z-index: 1; min-width: 0; }
 
 	h1, h2 { font-weight: 600; line-height: 1.2; letter-spacing: -0.025em; }
 	h1 { font-size: 26px; overflow-wrap: anywhere; }
@@ -129,7 +133,7 @@
 	.kepala a { font-size: 15px; font-weight: 500; text-decoration: underline; text-underline-offset: 4px; }
 
 	.lain { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
-	.tambah { display: flex; flex-direction: column; justify-content: space-between; min-height: 132px; height: 100%; padding: 16px; border: 1.5px dashed var(--garis); border-radius: 18px; font-weight: 500; color: var(--redup); transition: color 0.25s, border-color 0.25s; }
+	.tambah { display: flex; flex-direction: column; justify-content: space-between; min-height: 132px; height: 100%; padding: 16px; border: 1.5px dashed var(--garis); border-radius: 18px; background: var(--dasar); font-weight: 500; color: var(--redup); transition: color 0.25s, border-color 0.25s; }
 	.tambah:hover { color: var(--tinta); border-color: currentColor; }
 	li:has(.lebar) { grid-column: 1 / -1; }
 	.lebar { flex-direction: row; justify-content: flex-start; align-items: center; gap: 12px; min-height: 64px; }
