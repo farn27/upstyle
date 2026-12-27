@@ -623,7 +623,7 @@
                 res = await fetch(`/finance/${$page.params.slug}/pos`, {
                     method: 'POST',
                     body: JSON.stringify(kiriman),
-                    signal: nomor ? AbortSignal.timeout(20_000) : undefined
+                    signal: nomor ? AbortSignal.timeout(10_000) : undefined
                 });
                 resData = await res.json().catch(() => ({}));
             } catch (e) {
