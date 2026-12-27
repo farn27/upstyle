@@ -1,8 +1,7 @@
 <script>
 	/**
-	 * Latar selayar penuh: berkas cahaya yang bergerak pelan di balik kaca bergaris (fluted glass).
-	 * Cahaya dihitung per titik di gambar sangat kecil (mulus tanpa filter blur), lalu tiap bilah kaca mengambil potongan yang lebih lebar dari dirinya,
-	 * persis seperti kaca sungguhan membiaskan benda di belakangnya. Kilau tepi bilah cukup dengan CSS.
+	 * Latar selayar penuh: berkas cahaya yang bergerak pelan, seperti terlihat dari balik kaca buram.
+	 * Cahaya dihitung per titik di gambar kecil lalu dibesarkan browser, jadi mulus tanpa filter blur yang berat.
 	 * Berhenti saat tab tidak terlihat, dan diam bila gerak dikurangi atau mode hemat data.
 	 */
 	import { onMount } from 'svelte';
@@ -12,11 +11,7 @@
 	/** @type {HTMLCanvasElement} */ let kanvas;
 
 	/** Satu titik gambar cahaya mewakili sekian px layar */
-	const KECIL = 12;
-	/** Lebar satu bilah kaca (px); sama dengan --bilah di CSS */
-	const BILAH = 36;
-	/** Seberapa lebar pemandangan yang dimampatkan ke dalam satu bilah */
-	const BIAS = 5;
+	const KECIL = 8;
 	/** Tiap berkas: tinggi (0–1), kemiringan, ayunan, gelombang, laju ayun, laju luncur, tebal, fase, warna ke- */
 	const BERKAS = [
 		{ y: 0.14, miring: 0.4, ayun: 0.09, gel: 0.7, laju: 0.3, luncur: 0.05, tebal: 60, fase: 0.3, w: 0 },
@@ -26,9 +21,7 @@
 	];
 
 	onMount(() => {
-		const layar = /** @type {CanvasRenderingContext2D} */ (kanvas.getContext('2d', { alpha: false }));
-		const sumber = document.createElement('canvas');
-		const k = /** @type {CanvasRenderingContext2D} */ (sumber.getContext('2d'));
+		const k = /** @type {CanvasRenderingContext2D} */ (kanvas.getContext('2d', { alpha: false }));
 		const diam = matchMedia('(prefers-reduced-motion: reduce)').matches || /** @type {any} */ (navigator).connection?.saveData;
 		let w = 0, h = 0, lalu = 0, nomor = 0;
 		/** @type {ImageData} */ let titik;
@@ -62,26 +55,13 @@
 				}
 			}
 			k.putImageData(titik, 0, 0);
-			// kaca: potongan selebar BIAS bilah dimampatkan (dan dibalik, seperti lensa) ke satu bilah
-			const s = 1 / KECIL, lebar = BILAH * BIAS;
-			for (let x = 0; x < w; x += BILAH) {
-				const kiri = Math.min(Math.max(0, x + BILAH / 2 - lebar / 2), Math.max(0, w - lebar));
-				layar.save();
-				layar.translate(x + BILAH, 0);
-				layar.scale(-1, 1);
-				layar.drawImage(sumber, kiri * s, 0, Math.min(lebar, w) * s, h * s, 0, 0, BILAH, kanvas.height);
-				layar.restore();
-			}
 		}
 
 		function ukur() {
 			w = kanvas.clientWidth; h = kanvas.clientHeight;
 			if (!w || !h) return;
-			sumber.width = Math.ceil(w / KECIL); sumber.height = Math.ceil(h / KECIL);
-			// mendatar setajam layar supaya batas bilah rapi, tegak cukup setengahnya
-			kanvas.width = w; kanvas.height = Math.ceil(h / 2);
-			layar.imageSmoothingQuality = 'high';
-			titik = k.createImageData(sumber.width, sumber.height);
+			kanvas.width = Math.ceil(w / KECIL); kanvas.height = Math.ceil(h / KECIL);
+			titik = k.createImageData(kanvas.width, kanvas.height);
 			gambar(lalu / 1000);
 		}
 		/** @param {number} kini */
@@ -102,12 +82,8 @@
 	});
 </script>
 
-<div aria-hidden="true"><canvas bind:this={kanvas}></canvas></div>
+<canvas bind:this={kanvas} aria-hidden="true"></canvas>
 
 <style>
-	div { --bilah: 36px; position: fixed; inset: 0; z-index: 0; height: 100vh; height: 100lvh; pointer-events: none; }
-	canvas { display: block; width: 100%; height: 100%; }
-	/* kilau dan bayangan di tiap tepi bilah kaca */
-	div::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, rgb(255 255 255 / 0.42) 0, rgb(255 255 255 / 0.1) 8px, transparent 18px, rgb(28 25 38 / 0.012) calc(var(--bilah) - 7px), rgb(28 25 38 / 0.04) var(--bilah)); }
-	:global(html.dark) div::after { background: repeating-linear-gradient(90deg, rgb(255 255 255 / 0.07) 0, rgb(255 255 255 / 0.02) 8px, transparent 18px, rgb(0 0 0 / 0.08) calc(var(--bilah) - 7px), rgb(0 0 0 / 0.22) var(--bilah)); }
+	canvas { position: fixed; inset: 0; z-index: 0; width: 100vw; height: 100vh; height: 100lvh; pointer-events: none; }
 </style>
