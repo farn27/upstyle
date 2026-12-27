@@ -28,6 +28,16 @@ describe('panduan dari Pusat Bantuan', () => {
 		['kamu bisa apa saja', /dilakukan asisten AI/]
 	])('%s', (t, pola) => expect(jawabBantuan(t)?.reply).toMatch(pola));
 	it.each(['resep nasi goreng', 'cuaca hari ini', 'cara memasak rendang'])('di luar aplikasi tidak dijawab asal: %s', (t) => expect(jawabBantuan(t)).toBeNull());
+	it('panduan modul khusus tidak menyerobot, yang mirip ditawarkan sebagai pilihan', () => {
+		expect(jawabBantuan('cara ganti harga produk', true)?.reply).not.toMatch(/landing|blok Produk/i);
+		const r = jawabBantuan('cara hapus produk', true);
+		expect(r?.intent).toBe('klarifikasi:bantuan');
+		expect(r?.suggestions.length).toBeGreaterThan(1);
+	});
+	it('keluhan aplikasi dan pertanyaan identitas dijawab langsung', () => {
+		expect(jawabBantuan('aplikasi error terus')?.intent).toBe('instan:bantuan');
+		expect(balasSapaan('siapa kamu', { jam: '08:00', unit: null }).reply).toContain('Bizgrow AI');
+	});
 	it('kata bawaan JavaScript tidak membuat galat', () => {
 		for (const k of ['constructor', '__proto__ toString', 'cara constructor']) expect(() => jawabBantuan(k)).not.toThrow();
 	});
@@ -59,7 +69,7 @@ describe('data untuk model', () => {
 		const d = [{ nama: 'Bubur Ayam Biasa' }, { nama: 'Bubur Ayam Spesial' }, { nama: 'Nasi Spesial' }];
 		expect(pasanganProduk('lebih baik jual bubur ayam biasa atau spesial', d[0], d)).toEqual([d[1]]);
 	});
-	it.each([['qris masuk berapa bulan ini', /omzet qris/], ['es teh keluar berapa porsi kemarin', /laku berapa/], ['uang habis buat apa aja bulan ini', /pengeluaran terbesar/]])('%s dibaca sebagai pertanyaan data', (t, p) => {
+	it.each([['qris masuk berapa bulan ini', /omzet qris/], ['es teh keluar berapa porsi kemarin', /laku berapa/], ['uang habis buat apa aja bulan ini', /pengeluaran terbesar/], ['duit kemana aja minggu ini', /^pengeluaran terbesar minggu/], ['pagi kak stok es teh berapa', /^stok es teh/]])('%s dibaca sebagai pertanyaan data', (t, p) => {
 		expect(normalisasi(t).teks).toMatch(p);
 	});
 });

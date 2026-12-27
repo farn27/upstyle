@@ -580,6 +580,26 @@ export async function daftarPiutang(unitId) {
 	return rows.map((r) => ({ ...r, nama: String(r.nama || 'tanpa nama'), sisa: Number(r.sisa || 0), jt: tglPendek(r.jt) }));
 }
 
+/**
+ * Daftar yang dipotong tetap menyebut sisanya, supaya jumlahnya tidak menyesatkan.
+ * @template T @param {T[]} d @param {number} maks @param {(x: T) => string} fmt
+ */
+const sebagian = (d, maks, fmt) => d.slice(0, maks).map(fmt).join('; ') + (d.length > maks ? `; dan ${d.length - maks} lainnya` : '');
+
+/** Nomor telepon dari kolom kontak (JSON dari aplikasi, atau teks biasa). @param {string | null} kontak */
+function teleponKontak(kontak) {
+	if (!kontak) return '';
+	let telp = '';
+	try {
+		const k = JSON.parse(kontak);
+		telp = typeof k === 'object' && k ? String(k.phone || '') : String(k);
+	} catch {
+		telp = kontak;
+	}
+	const cocok = /\+?\d[\d\s-]{7,16}\d/.exec(telp);
+	return cocok ? ` (${cocok[0].trim()})` : '';
+}
+
 /** @type {Record<string, Pemuat>} */
 const MODUL = {
 	async piutang({ unitId }) {
@@ -619,12 +639,12 @@ const MODUL = {
 		const k = kondisiKaryawan(l);
 		const hariIni = kalender().hariIni;
 		const [aktif, absen, cuti] = await Promise.all([
-			db.select({ nama: employees.fullName, posisi: employees.position, gaji: employees.salary }).from(employees).where(and(k, eq(employees.status, 'active'))).limit(20),
+			db.select({ nama: employees.fullName, posisi: employees.position, gaji: employees.salary }).from(employees).where(and(k, eq(employees.status, 'active'))).limit(300),
 			db.select({ nama: employees.fullName, st: attendance.status, masuk: attendance.checkIn }).from(attendance).innerJoin(employees, eq(attendance.employeeId, employees.id)).where(and(k, gte(attendance.checkIn, hariIni + ' 00:00:00'))).limit(20),
 			db.select({ nama: employees.fullName, a: leaveRequests.startDate, b: leaveRequests.endDate }).from(leaveRequests).innerJoin(employees, eq(leaveRequests.employeeId, employees.id)).where(and(k, eq(leaveRequests.status, 'pending'))).limit(5)
 		]);
-		const out = [`KARYAWAN AKTIF (${aktif.length}): ${aktif.length ? aktif.map((e) => `${e.nama} (${e.posisi || '-'}, gaji ${rp(e.gaji)})`).join('; ') : 'belum ada'}`];
-		out.push(`ABSENSI HARI INI: ${absen.length ? absen.map((a) => `${a.nama} ${a.st} ${waktuPendek(a.masuk).slice(6)}`).join('; ') : 'belum ada yang absen'}`);
+		const out = [`KARYAWAN AKTIF (${aktif.length}): ${aktif.length ? sebagian(aktif, 20, (e) => `${e.nama} (${e.posisi || '-'}, gaji ${rp(e.gaji)})`) : 'belum ada'}`];
+		out.push(`ABSENSI HARI INI: ${absen.length ? absen.map((a) => `${a.nama} ${{ present: 'tepat waktu', late: 'terlambat', absent: 'tidak masuk', on_leave: 'cuti' }[a.st ?? 'present']} ${waktuPendek(a.masuk).slice(6)}`).join('; ') : 'belum ada yang absen'}`);
 		if (cuti.length) out.push(`CUTI MENUNGGU PERSETUJUAN: ${cuti.map((c) => `${c.nama} ${tglPendek(c.a)} s/d ${tglPendek(c.b)}`).join('; ')}`);
 		return { teks: out.join('\n'), saran: ['Siapa yang belum absen hari ini?', 'Total gaji karyawan per bulan'] };
 	},
@@ -639,10 +659,10 @@ const MODUL = {
 	async pengadaan({ unitId }) {
 		const u = /** @type {number} */ (unitId);
 		const [sup, po] = await Promise.all([
-			db.select({ nama: suppliers.namaSupplier }).from(suppliers).where(eq(suppliers.unitId, u)).limit(10),
+			db.select({ nama: suppliers.namaSupplier, kontak: suppliers.kontak }).from(suppliers).where(eq(suppliers.unitId, u)).limit(300),
 			db.select({ no: purchaseOrders.poNumber, total: purchaseOrders.totalAmount, st: purchaseOrders.status }).from(purchaseOrders).where(and(eq(purchaseOrders.unitId, u), inArray(purchaseOrders.status, ['DRAFT', 'SENT', 'PARTIAL']))).limit(6)
 		]);
-		return { teks: `SUPPLIER: ${sup.length ? sup.map((s) => s.nama).join(', ') : 'belum ada'}\nPO BELUM SELESAI: ${po.length ? po.map((p) => `${p.no} ${rp(p.total)} ${p.st}`).join('; ') : 'tidak ada'}`, saran: ['Barang yang perlu di-restock'] };
+		return { teks: `SUPPLIER${sup.length ? ` (${sup.length})` : ''}: ${sup.length ? sebagian(sup, 20, (s) => `${s.nama}${teleponKontak(s.kontak)}`) : 'belum ada'}\nPO BELUM SELESAI: ${po.length ? po.map((p) => `${p.no} ${rp(p.total)} ${p.st}`).join('; ') : 'tidak ada'}`, saran: ['Barang yang perlu di-restock'] };
 	},
 	async aset({ unitId }) {
 		const r = await db.select({ nama: fixedAssets.namaAset, oleh: fixedAssets.nilaiPerolehan, buku: fixedAssets.nilaiBuku }).from(fixedAssets).where(eq(fixedAssets.unitId, /** @type {number} */ (unitId))).limit(10);

@@ -664,7 +664,7 @@ export async function POST({ request, cookies }) {
 
 		// Pesan tidak dikenali sama sekali (mis. "asdf qwer") → tanya balik dengan pilihan, tanpa memanggil model
 		if (!basaBasi && !susulan && !topik.length && !sebutProduk && !periode.length && tidakDikenali(pesanN)) {
-			const bantuan = jawabBantuan(pesanN);
+			const bantuan = jawabBantuan(pesanN, true);
 			if (bantuan) return balas({ ...bantuan, reply: bantuan.reply + dibaca });
 			const pilihan = tebakMaksud(pesanN);
 			return balas({
@@ -684,8 +684,8 @@ export async function POST({ request, cookies }) {
 				return balas({ reply: saringTautan(instan.reply, unit?.slug ?? null) + dibaca, suggestions: instan.suggestions, chartData: instan.chartData ?? null, transactionPreviews: null, intent: instan.intent });
 			}
 			// Cara memakai aplikasi → Pusat Bantuan; hitungan dan data modul → langsung dari basis data
-			const caraPakai = hanyaBantuan || (!periode.length && /^(?:kenapa|mengapa|bagaimana|gimana|cara|apa\s+(?:itu|bedanya|arti)|apakah|di\s*mana)\b/.test(pesanN));
-			const siap = (caraPakai && !mintaNasihat(pesanN) && jawabBantuan(pesanN, hanyaBantuan)) || (!hanyaBantuan && ((await jawabBanding({ pesan: pesanN, unit, periode })) || (await jawabHitungan({ pesan: pesanN, unit, unitIds: semuaUnit.map((u) => u.id), userId, topik, periode })) || (await jawabModul({ pesan: pesanN, unit, unitIds: semuaUnit.map((u) => u.id), userId, topik, periode }))));
+			const caraPakai = hanyaBantuan || /^(?:kamu|ai|asisten|bot)?\s*bisa\s+(?:apa|ngapain|bantu)\b/.test(pesanN) || (!periode.length && /^(?:kenapa|mengapa|bagaimana|gimana|cara|apa\s+(?:itu|bedanya|arti)|apakah|bisa(?:kah)?|di\s*mana)\b/.test(pesanN));
+			const siap = (caraPakai && !mintaNasihat(pesanN) && jawabBantuan(pesanN, hanyaBantuan || /^(?:apakah\s+)?bisa(?:kah)?\b/.test(pesanN))) || (!hanyaBantuan && ((await jawabBanding({ pesan: pesanN, unit, periode })) || (await jawabHitungan({ pesan: pesanN, unit, unitIds: semuaUnit.map((u) => u.id), userId, topik, periode })) || (await jawabModul({ pesan: pesanN, unit, unitIds: semuaUnit.map((u) => u.id), userId, topik, periode }))));
 			if (siap) return balas({ reply: saringTautan(siap.reply, unit?.slug ?? null) + dibaca, suggestions: siap.suggestions, transactionPreviews: null, intent: siap.intent });
 		}
 
