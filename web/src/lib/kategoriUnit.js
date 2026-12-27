@@ -1,4 +1,4 @@
-/** Nama, gambar, dan urutan unit usaha untuk daftar unit. Aman dipakai di browser. */
+/** Nama jenis usaha, pola kartu, dan urutan unit untuk daftar unit. Aman dipakai di browser. */
 import { ALL_BUSINESS_CATEGORIES } from './businessCategories.js';
 
 /** Kategori yang hanya ada di formulir "Daftarkan unit baru" @type {Record<string, string>} */
@@ -15,14 +15,21 @@ const NAMA = {
 /** Kategori isian bebas ditampilkan apa adanya. @param {string | null | undefined} kategori */
 export const namaKategori = (kategori) => (kategori ? (NAMA[kategori] ?? kategori) : '');
 
-/** Gambar porselen di /beranda/*.webp. @param {string | null | undefined} kategori */
-export function gambarKategori(kategori) {
-	const k = (kategori || '').toUpperCase();
-	if (/GROSIR|LOGISTIK|TRAVEL|OTOMOTIF|EKSPEDISI/.test(k)) return 'truk';
-	if (/AKUNTAN|KONSULT/.test(k)) return 'kalkulator';
-	if (/^FNB|KOPI|CAFE|KAFE|RESTO|WARUNG|MAKAN|KULINER/.test(k)) return 'kopi';
-	if (/^RETAIL|TOKO|APOTEK|MANUFAKTUR|AGRI/.test(k)) return 'stok';
-	return 'cabang';
+/** Warna tinta kartu usaha: gelap dan tenang, tulisan putih terbaca di atas semuanya. */
+export const WARNA_KARTU = ['#262033', '#1d3a34', '#1f2e4b', '#4a2431', '#43301f'];
+
+/**
+ * Pola garis kartu usaha, seperti ukiran pada uang kertas. Satu kurva tertutup yang nanti diputar berulang;
+ * bentuknya ditentukan nomor unit, jadi tiap usaha punya pola sendiri yang tidak berubah.
+ * @param {number} id
+ */
+export function polaKartu(id) {
+	const kelopak = 3 + (id % 4), riak = kelopak * (2 + (Math.floor(id / 4) % 3)), dalam = 0.2 + (id % 5) * 0.035;
+	const titik = Array.from({ length: 180 }, (_, i) => {
+		const a = (i / 180) * Math.PI * 2, r = 76 * (1 - dalam + dalam * Math.cos(kelopak * a) + 0.07 * Math.cos(riak * a));
+		return `${(r * Math.cos(a)).toFixed(1)} ${(r * Math.sin(a)).toFixed(1)}`;
+	});
+	return { warna: WARNA_KARTU[id % WARNA_KARTU.length], garis: `M${titik.join('L')}Z`, putar: Array.from({ length: 14 }, (_, i) => (i * 360) / kelopak / 14) };
 }
 
 /**

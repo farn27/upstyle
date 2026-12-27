@@ -7,7 +7,7 @@
 </script>
 
 {#if data.user}
-	<Beranda nama={data.user.username} units={data.units} />
+	<Beranda nama={data.user.username} units={data.units} terakhir={data.terakhir} />
 {:else}
 	<LandingPage />
 {/if}

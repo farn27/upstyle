@@ -1,4 +1,5 @@
 <script>
+  import { browser } from '$app/environment';
   import "../../app.css";
   import { page } from '$app/stores';
   import { fade, fly } from 'svelte/transition';
@@ -33,6 +34,9 @@
   // --- LOGIC NAVIGASI ---
   $: isPosSide = $page.url.pathname.includes('/pos'); 
   $: activeSlug = $page.params.slug || '';
+  // Unit yang terakhir dibuka tampil paling besar di beranda
+  $: unitDibuka = $page.url.pathname.match(/^\/(?:finance|ecommerce)\/(?!create(?:\/|$)|planning(?:\/|$))([\w-]+)/)?.[1];
+  $: if (browser && unitDibuka) document.cookie = `unit_terakhir=${unitDibuka}; path=/; max-age=31536000; samesite=lax`;
   $: linkNavigasi = [
     { nama: "Beranda", href: "/", activePattern: "^/$" },
     { nama: "Operasional", href: activeSlug ? `/finance/${activeSlug}` : "/finance", activePattern: "^/finance" },

@@ -7,7 +7,7 @@ export async function load({ cookies }) {
 	const userId = await getCurrentUserId(cookies);
 	if (!userId) return { units: [] };
 	try {
-		return { units: await unitBeranda(Number(userId)) };
+		return { units: await unitBeranda(Number(userId)), terakhir: cookies.get('unit_terakhir') ?? '' };
 	} catch (err) {
 		log.api.error({ err }, 'GAGAL LOAD BERANDA');
 		return { units: null };

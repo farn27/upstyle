@@ -1,38 +1,47 @@
 <script>
-	/** Beranda: pintu masuk sebelum memilih unit usaha. Tampilan mengikuti landing page. */
+	/** Beranda: pintu masuk sebelum memilih unit usaha. */
 	import { onMount } from 'svelte';
-	import { ArrowRight, Plus, X } from 'lucide-svelte';
-	import { gambarKategori, namaKategori } from '$lib/kategoriUnit';
+	import { ArrowRight, ChevronRight, CircleHelp, Compass, HeartHandshake, Megaphone, MessageCircle, Plus, Store, Wallet, X } from 'lucide-svelte';
+	import { namaKategori } from '$lib/kategoriUnit';
+	import KartuUsaha from './KartuUsaha.svelte';
 
-	/** @typedef {{ id: number, nama: string, slug: string, kategori: string | null, induk: string }} Unit */
-	/** @type {{ nama: string, units: Unit[] | null }} */
-	let { nama, units } = $props();
+	/** @typedef {{ id: number, nama: string, slug: string, kategori: string | null, alamat: string | null, induk: string }} Unit */
+	/** @type {{ nama: string, units: Unit[] | null, terakhir?: string }} */
+	let { nama, units, terakhir = '' } = $props();
 
-	const TAMPIL = 6;
-	const divisi = [
-		{ nama: 'Keuangan & kasir', isi: 'Penjualan, stok, dan laporan', gambar: 'kasir', href: '/finance', ke: (/** @type {string} */ s) => `/finance/${s}` },
-		{ nama: 'Pelanggan & penjualan', isi: 'Kontak, penawaran, dan deal', gambar: 'sasaran', href: '/finance', ke: (/** @type {string} */ s) => `/finance/${s}/crm` },
-		{ nama: 'Pemasaran & iklan', isi: 'Foto, video, dan laba iklan', gambar: 'megafon', href: '/ecommerce', ke: (/** @type {string} */ s) => `/ecommerce/${s}/iklan` },
-		{ nama: 'Toko online', isi: 'Katalog, pesanan, dan website', gambar: 'tas', href: '/ecommerce', ke: (/** @type {string} */ s) => `/ecommerce/${s}` },
-		{ nama: 'Layanan pelanggan', isi: 'Keluhan dan pertanyaan', gambar: 'chat', href: '/ecommerce', ke: (/** @type {string} */ s) => `/ecommerce/${s}/layanan` },
-		{ nama: 'Rencana usaha', isi: 'Susun usaha baru dari nol', gambar: 'grafik', href: '/finance/planning', ke: null }
+	/** Banyaknya kartu kecil di bawah kartu utama */
+	const TAMPIL = 5;
+	const bagian = [
+		{ nama: 'Keuangan & kasir', isi: 'Penjualan, stok, dan laporan', Ikon: Wallet, href: '/finance', ke: (/** @type {string} */ s) => `/finance/${s}` },
+		{ nama: 'Pelanggan & penjualan', isi: 'Kontak, penawaran, dan deal', Ikon: HeartHandshake, href: '/finance', ke: (/** @type {string} */ s) => `/finance/${s}/crm` },
+		{ nama: 'Pemasaran & iklan', isi: 'Foto, video, dan laba iklan', Ikon: Megaphone, href: '/ecommerce', ke: (/** @type {string} */ s) => `/ecommerce/${s}/iklan` },
+		{ nama: 'Toko online', isi: 'Katalog, pesanan, dan website', Ikon: Store, href: '/ecommerce', ke: (/** @type {string} */ s) => `/ecommerce/${s}` },
+		{ nama: 'Layanan pelanggan', isi: 'Keluhan dan pertanyaan', Ikon: MessageCircle, href: '/ecommerce', ke: (/** @type {string} */ s) => `/ecommerce/${s}/layanan` },
+		{ nama: 'Rencana usaha', isi: 'Susun usaha baru dari nol', Ikon: Compass, href: '/finance/planning', ke: null },
+		{ nama: 'Pusat bantuan', isi: 'Panduan dan tanya jawab', Ikon: CircleHelp, href: '/help', ke: null }
 	];
 
 	const sapa = (/** @type {number} */ jam) => (jam >= 4 && jam < 11 ? 'pagi' : jam >= 11 && jam < 15 ? 'siang' : jam >= 15 && jam < 18 ? 'sore' : 'malam');
-	// Server memakai WIB; setelah tampil, sapaan mengikuti jam di perangkat (WITA/WIT)
+	const tulisHari = (/** @type {Date} */ d, /** @type {string} */ timeZone) => new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', timeZone }).format(d);
+	// Server memakai WIB; setelah tampil, sapaan dan tanggal mengikuti perangkat (WITA/WIT)
 	let waktu = $state(sapa(new Date(Date.now() + 7 * 3600_000).getUTCHours()));
-	onMount(() => { waktu = sapa(new Date().getHours()); });
+	let hari = $state(tulisHari(new Date(), 'Asia/Jakarta'));
+	onMount(() => {
+		waktu = sapa(new Date().getHours());
+		hari = tulisHari(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone);
+	});
 
-	let tuju = $state(divisi[0]);
+	const utama = $derived(units?.find((u) => u.slug === terakhir) ?? units?.[0]);
+	const lain = $derived((units ?? []).filter((u) => u !== utama));
+	let tuju = $state(bagian[0]);
 	/** @type {HTMLDialogElement} */ let dialog;
 
-	const ajakan = $derived(!units ? 'Daftar unit usahamu belum bisa dimuat. Data yang tersimpan tetap aman.' : units.length === 1 ? `${units[0].nama} siap dibuka.` : units.length ? 'Mau masuk ke usaha yang mana?' : 'Buat unit usaha pertamamu. Satu unit untuk satu toko atau cabang.');
 	const ket = (/** @type {Unit} */ u) => (u.induk ? `Cabang ${u.induk}` : namaKategori(u.kategori) || 'Unit usaha');
 
-	/** Satu unit langsung ke tujuannya; lebih dari satu memilih unit dulu. @param {typeof divisi[number]} d */
+	/** Satu unit langsung ke tujuannya; lebih dari satu memilih unit dulu. @param {typeof bagian[number]} d */
 	const alamat = (d) => (!d.ke || !units ? d.href : units.length === 1 ? d.ke(units[0].slug) : units.length ? d.href : '/finance/create');
 
-	/** @param {MouseEvent} e @param {typeof divisi[number]} d */
+	/** @param {MouseEvent} e @param {typeof bagian[number]} d */
 	function buka(e, d) {
 		if (!d.ke || !units || units.length < 2 || e.ctrlKey || e.metaKey || e.shiftKey) return;
 		e.preventDefault();
@@ -45,56 +54,54 @@
 
 <div class="bd">
 	<header>
-		<div>
-			<h1><span>Selamat {waktu},</span> {nama}</h1>
-			<p>{ajakan}</p>
-			{#if !units}<button class="tombol" onclick={() => location.reload()}>Coba lagi</button>
-			{:else if !units.length}<a class="tombol" href="/finance/create">Buat unit usaha</a>{/if}
-		</div>
-		<img src="/beranda/sambut.webp" alt="" width="1160" height="581" fetchpriority="high" />
+		<h1>Selamat {waktu}, {nama}</h1>
+		<p>{hari}</p>
 	</header>
 
-	{#if units?.length}
-		<section aria-labelledby="bd-unit">
-			<div class="kepala">
-				<h2 id="bd-unit">Unit usaha</h2>
-				<a href="/finance/create"><Plus size={18} strokeWidth={1.8} />Tambah unit</a>
+	<section aria-labelledby="bd-unit">
+		{#if !units}
+			<div class="kosong">
+				<h2 id="bd-unit">Daftar usahamu belum bisa dimuat</h2>
+				<p>Sambungan ke database sedang terganggu. Data yang tersimpan tetap aman.</p>
+				<button onclick={() => location.reload()}>Coba lagi</button>
 			</div>
-			<ul class="unit">
-				{#each units.slice(0, TAMPIL) as u (u.id)}
-					<li><a href="/finance/{u.slug}">
-						<em><img src="/beranda/{gambarKategori(u.kategori)}.webp" alt="" width="320" height="320" /></em>
-						<span><b>{u.nama}</b><small>{ket(u)}</small></span>
-						<i><ArrowRight size={20} strokeWidth={1.7} /></i>
-					</a></li>
-				{/each}
+		{:else if !utama}
+			<div class="kosong">
+				<h2 id="bd-unit">Buat unit usaha pertamamu</h2>
+				<p>Satu unit untuk satu toko atau cabang. Kasir, stok, dan laporannya langsung bisa dipakai.</p>
+				<a href="/finance/create">Buat unit usaha</a>
+			</div>
+		{:else}
+			<div class="kepala">
+				<h2 id="bd-unit">Usahamu</h2>
+				{#if lain.length > TAMPIL}<a href="/finance">Lihat semua ({units.length})</a>{/if}
+			</div>
+			<KartuUsaha unit={utama} ket={ket(utama)} utama />
+			<ul class="lain">
+				{#each lain.slice(0, TAMPIL) as u (u.id)}<li><KartuUsaha unit={u} ket={ket(u)} /></li>{/each}
+				<li><a class="tambah" class:lebar={!lain.length} href="/finance/create"><Plus size={22} strokeWidth={1.7} />Tambah usaha</a></li>
 			</ul>
-			{#if units.length > TAMPIL}<a class="tombol garis" href="/finance">Lihat semua {units.length} unit</a>{/if}
-		</section>
-	{/if}
+		{/if}
+	</section>
 
-	<section aria-labelledby="bd-divisi">
-		<div class="kepala"><h2 id="bd-divisi">Langsung ke bagian</h2></div>
-		<ul class="divisi">
-			{#each divisi as d (d.nama)}
+	<section aria-labelledby="bd-bagian">
+		<div class="kepala"><h2 id="bd-bagian">Buka bagian</h2></div>
+		<ul class="bagian">
+			{#each bagian as d (d.nama)}
 				<li><a href={alamat(d)} onclick={(e) => buka(e, d)}>
-					<img src="/beranda/{d.gambar}.webp" alt="" width="320" height="320" loading="lazy" decoding="async" />
-					<b>{d.nama}</b><small>{d.isi}</small>
+					<d.Ikon size={24} strokeWidth={1.5} />
+					<span><b>{d.nama}</b><small>{d.isi}</small></span>
+					<ChevronRight size={18} strokeWidth={1.7} />
 				</a></li>
 			{/each}
 		</ul>
 	</section>
 
-	<footer>
-		<p>Butuh bantuan memakai Bizgrow?</p>
-		<a href="/help">Buka pusat bantuan</a>
-	</footer>
-
 	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 	<dialog bind:this={dialog} aria-labelledby="bd-pilih" onclick={(e) => { if (e.target === dialog) dialog.close(); }}>
 		<div>
 			<div class="kepala">
-				<h2 id="bd-pilih">{tuju.nama} untuk unit mana?</h2>
+				<h2 id="bd-pilih">{tuju.nama} untuk usaha mana?</h2>
 				<button aria-label="Tutup" onclick={() => dialog.close()}><X size={22} strokeWidth={1.7} /></button>
 			</div>
 			<ul>
@@ -107,80 +114,61 @@
 </div>
 
 <style>
-	/* Warna dan huruf mengikuti landing page: kabut, kertas, tinta. */
-	.bd { --kabut: #e6e3ea; --kertas: #f5f4f7; --kartu: #fff; --tinta: #262033; --redup: #655e74; --garis: rgb(38 32 51 / 0.12); max-width: 1180px; margin: 0 auto; padding: 0 0 104px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 48px; font-size: 16px; line-height: 1.45; color: var(--tinta); }
-	:global(html.dark) .bd { --kabut: #262033; --kertas: #1d1928; --kartu: #262033; --tinta: #f3f1f6; --redup: #aca5ba; --garis: rgb(255 255 255 / 0.14); }
-	:global(html:not(.dark) body:has(.bd) .bg-slate-50.min-h-screen) { background: #f5f4f7; }
-	:global(html.dark body:has(.bd) .bg-slate-50.min-h-screen) { background: #14111c; }
+	.bd { --kartu: #fff; --tinta: #1c1926; --redup: #625e6e; --garis: rgb(28 25 38 / 0.12); max-width: 1120px; margin: 0 auto; padding: 4px 0 104px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 36px; font-size: 16px; line-height: 1.45; color: var(--tinta); }
+	:global(html.dark) .bd { --kartu: #0f172a; --tinta: #f1f3f7; --redup: #a3adbd; --garis: rgb(255 255 255 / 0.13); }
 
-	h1, h2 { font-weight: 500; line-height: 1.08; }
-	h2 { text-wrap: balance; }
-	h1 { font-size: clamp(38px, 5vw, 64px); letter-spacing: -0.05em; overflow-wrap: anywhere; }
-	h1 span { white-space: nowrap; }
-	h2 { font-size: clamp(24px, 2.6vw, 32px); letter-spacing: -0.04em; }
-	b { display: block; font-weight: 600; letter-spacing: -0.015em; overflow-wrap: anywhere; }
-	small { display: block; font-size: 14px; color: var(--redup); overflow-wrap: anywhere; }
-	img { height: auto; }
-	.bd :is(a, button):focus-visible { outline: 2px solid var(--tinta); outline-offset: 3px; }
+	h1, h2 { font-weight: 600; line-height: 1.2; letter-spacing: -0.025em; }
+	h1 { font-size: 26px; overflow-wrap: anywhere; }
+	h2 { font-size: 19px; }
+	header p { margin-top: 4px; color: var(--redup); }
+	b { display: block; font-weight: 600; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+	small { display: block; font-size: 14px; color: var(--redup); }
+	.bd :global(:is(a, button):focus-visible) { outline: 2px solid var(--tinta); outline-offset: 3px; }
 
-	header { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 32px 24px 20px; border-radius: 28px; background: var(--kabut); overflow: hidden; }
-	header p { margin-top: 14px; max-width: 24em; font-size: 18px; color: var(--redup); }
-	header img { width: 100%; max-width: 580px; margin: 0 auto; }
+	.kepala { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 32px; margin-bottom: 12px; }
+	.kepala a { font-size: 15px; font-weight: 500; text-decoration: underline; text-underline-offset: 4px; }
 
-	.tombol { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; margin-top: 24px; padding: 0 26px; border-radius: 26px; background: var(--tinta); color: var(--kertas); font-weight: 600; }
-	.garis { background: transparent; color: inherit; box-shadow: inset 0 0 0 1px currentColor; }
+	.lain { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+	.tambah { display: flex; flex-direction: column; justify-content: space-between; min-height: 132px; height: 100%; padding: 16px; border: 1.5px dashed var(--garis); border-radius: 18px; font-weight: 500; color: var(--redup); transition: color 0.25s, border-color 0.25s; }
+	.tambah:hover { color: var(--tinta); border-color: currentColor; }
+	li:has(.lebar) { grid-column: 1 / -1; }
+	.lebar { flex-direction: row; justify-content: flex-start; align-items: center; gap: 12px; min-height: 64px; }
 
-	.kepala { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
-	.kepala a { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-weight: 500; }
-	.kepala a:hover { text-decoration: underline; text-underline-offset: 4px; }
+	.bagian { padding: 0 18px; border-radius: 24px; background: var(--kartu); box-shadow: inset 0 0 0 1px var(--garis); }
+	.bagian li + li, dialog li + li { border-top: 1px solid var(--garis); }
+	.bagian a { display: flex; align-items: center; gap: 16px; min-height: 68px; padding: 10px 0; }
+	.bagian span { flex: 1; min-width: 0; }
+	.bagian :global(svg) { flex: none; }
+	.bagian :global(svg:last-child) { color: var(--redup); transition: transform 0.25s; }
+	.bagian a:hover :global(svg:last-child) { transform: translateX(3px); }
 
-	.unit { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
-	.unit a { display: flex; align-items: center; gap: 14px; height: 100%; padding: 12px 18px 12px 12px; border-radius: 24px; background: var(--kartu); }
-	.unit em { flex: none; width: 76px; border-radius: 16px; background: var(--kabut); overflow: hidden; }
-	.unit img { width: 100%; transform: translateY(-9%) scale(1.3); }
-	:global(html.dark) .unit em { background: var(--kertas); }
-	.unit span { flex: 1; min-width: 0; }
-	.unit b { font-size: 18px; line-height: 1.25; }
-	.unit small { margin-top: 2px; }
-	.unit i { flex: none; color: var(--redup); transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1), color 0.35s; }
-	.unit a:hover i { transform: translateX(4px); color: var(--tinta); }
+	.kosong { padding: 32px 24px; border-radius: 24px; background: var(--kartu); box-shadow: inset 0 0 0 1px var(--garis); }
+	.kosong h2 { font-size: 24px; }
+	.kosong p { margin: 8px 0 22px; max-width: 32em; color: var(--redup); }
+	.kosong :is(a, button) { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 14px; background: #262033; color: #fff; font-weight: 600; }
+	:global(html.dark) .kosong :is(a, button) { background: #f1f3f7; color: #1c1926; }
 
-	.divisi { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-	.divisi a { display: block; height: 100%; padding: 12px 16px 20px; border-radius: 24px; background: var(--kabut); }
-	.divisi img { width: 100%; max-width: 128px; margin: 0 auto 6px; transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1); }
-	.divisi a:hover img { transform: translateY(-6px); }
-	.divisi b { line-height: 1.25; }
-	.divisi small { margin-top: 4px; line-height: 1.35; }
-
-	footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 24px; padding-top: 24px; border-top: 1px solid var(--garis); }
-	footer p { color: var(--redup); }
-	footer a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 500; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--garis); }
-
-	dialog { width: 100%; max-width: 100%; max-height: 80dvh; margin: auto 0 0; padding: 0; border: 0; border-radius: 28px 28px 0 0; background: var(--kertas); color: inherit; overflow: auto; overscroll-behavior: contain; }
-	dialog::backdrop { background: rgb(29 25 40 / 0.5); }
-	dialog > div { padding: 24px 24px max(24px, env(safe-area-inset-bottom)); }
-	dialog .kepala { align-items: flex-start; margin-bottom: 12px; }
-	dialog .kepala button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -8px -10px 0 0; }
-	dialog li + li { border-top: 1px solid var(--garis); }
-	dialog li a { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 68px; padding: 10px 0; }
+	dialog { width: 100%; max-width: 100%; max-height: 80dvh; margin: auto 0 0; padding: 0; border: 0; border-radius: 24px 24px 0 0; background: var(--kartu); color: inherit; overflow: auto; overscroll-behavior: contain; }
+	dialog::backdrop { background: rgb(15 13 22 / 0.5); }
+	dialog > div { padding: 22px 22px max(22px, env(safe-area-inset-bottom)); }
+	dialog .kepala { align-items: flex-start; }
+	dialog .kepala button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -10px -10px 0 0; }
+	dialog li a { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 66px; padding: 10px 0; }
 	dialog li a:hover b { text-decoration: underline; text-underline-offset: 4px; }
 	dialog li :global(svg) { flex: none; color: var(--redup); }
 
+	@media (max-width: 639px) {
+		.lain li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+		.lain li:last-child:nth-child(odd) .tambah { flex-direction: row; justify-content: flex-start; align-items: center; gap: 12px; min-height: 64px; }
+	}
 	@media (min-width: 640px) {
-		.unit { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-		.divisi { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-		.divisi a { padding: 20px 28px 28px; }
-		.divisi img { max-width: 168px; }
-		.divisi b { font-size: 20px; letter-spacing: -0.025em; }
-		.divisi small { font-size: 15px; }
-		dialog { width: 480px; margin: auto; border-radius: 28px; }
+		.lain { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+		dialog { width: 460px; margin: auto; border-radius: 24px; }
 	}
 	@media (min-width: 960px) {
-		.bd { gap: 64px; }
-		header { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: center; gap: 32px; padding: 36px 40px 36px 48px; }
-		.unit { gap: 16px; }
-		.unit:has(li:nth-child(3)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-		.unit em { width: 92px; }
+		.bd { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 32px 40px; padding-top: 16px; align-items: start; }
+		header { grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: space-between; gap: 24px; }
+		h1 { font-size: 32px; }
 	}
 	@media (prefers-reduced-motion: reduce) { .bd :global(*) { transition: none !important; } }
 </style>

@@ -8,7 +8,7 @@ import { urutkanUnit } from '$lib/kategoriUnit';
 export async function unitBeranda(userId) {
 	return urutkanUnit(
 		await db
-			.select({ id: unitBisnis.id, nama: unitBisnis.namaUnit, slug: unitBisnis.slug, kategori: unitBisnis.kategori, cabangDari: unitBisnis.cabangDari })
+			.select({ id: unitBisnis.id, nama: unitBisnis.namaUnit, slug: unitBisnis.slug, kategori: unitBisnis.kategori, alamat: unitBisnis.alamat, cabangDari: unitBisnis.cabangDari })
 			.from(unitBisnis)
 			.where(eq(unitBisnis.userId, userId))
 			.orderBy(desc(unitBisnis.id))
