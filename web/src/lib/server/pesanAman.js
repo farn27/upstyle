@@ -1,3 +1,5 @@
+import { PESAN_SKU, skuBentrok } from './skuProduk.js';
+
 /**
  * Pesan galat yang aman ditampilkan ke pengguna.
  *
@@ -15,6 +17,7 @@ const POLA_TEKNIS = /failed query|sql|er_[a-z_]+|errno|econn|etimedout|enotfound
  */
 export function pesanAman(err, cadangan = 'Terjadi kesalahan pada server. Coba lagi.') {
 	if (!(err instanceof Error)) return typeof err === 'string' && err && !POLA_TEKNIS.test(err) ? err.slice(0, 200) : cadangan;
+	if (skuBentrok(err)) return PESAN_SKU;
 	const nama = err.name || '';
 	// Kelas galat bisnis milik aplikasi: pesannya memang untuk pengguna
 	if (/^(TransaksiError|PosError|MasterDataError|TokoError|UnitError|PengadaanError|GroqError)$/.test(nama)) {

@@ -1,7 +1,7 @@
 <script>
     import { page } from '$app/stores';
     import { goto } from '$app/navigation';
-    import { toastPesan, kabari } from '$lib/notifStore';
+    import { kabari } from '$lib/notifStore';
     let file;
 
     async function upload() {
@@ -16,7 +16,9 @@
         });
 
         if (res.ok) {
-            toastPesan.set('✅ Import berhasil!');
+            const hasil = await res.json();
+            kabari(`${hasil.importedCount} produk diimpor`, 'success');
+            if (hasil.dilewati) kabari(`${hasil.dilewati} baris dilewati. ${hasil.errors.slice(0, 3).join('. ')}`, 'error');
             goto(`/finance/${$page.params.slug}/produk`, { invalidateAll: true });
         } else {
             const err = await res.json();

@@ -75,9 +75,12 @@ export async function POST({ request, params, locals }) {
         return json({ error: 'Gagal melakukan import produk. Periksa kembali format file.' }, { status: 500 });
     }
 
+    if (hasil.successRows === 0) return json({ error: `Tidak ada produk yang diimpor. ${hasil.errors.slice(0, 3).join('. ')}`.trim() }, { status: 422 });
     return json({
         success: true,
         message: `${hasil.successRows} produk berhasil diimpor.`,
-        importedCount: hasil.successRows
+        importedCount: hasil.successRows,
+        dilewati: hasil.failedRows,
+        errors: hasil.errors
     });
 }

@@ -15,6 +15,7 @@
  */
 import { json } from '@sveltejs/kit';
 import { pesanAman } from '$lib/server/pesanAman';
+import { skuBentrok } from '$lib/server/skuProduk';
 import { slugKaryawanUnik } from '$lib/server/slugKaryawan';
 import { db } from '$lib/server/drizzle';
 import { getCurrentUserId } from '$lib/server/getUser';
@@ -115,7 +116,7 @@ export async function POST({ request, cookies }) {
         const catId = catIdMap[catKey] || null;
 
         try {
-          await tx.insert(products).values({
+          const isi = {
             id: prodId, userId, unitId,
             kategoriId: catId,
             nama: prod.nama,
@@ -125,7 +126,16 @@ export async function POST({ request, cookies }) {
             hargaJual: String(prod.hargaJual || 0),
             stok: prod.stok || 0,
             minStok: 5,
-          });
+          };
+          const sudahAda = await tx.query.products.findFirst({ where: and(eq(products.unitId, unitId), eq(products.sku, isi.sku)), columns: { id: true } });
+          if (sudahAda) continue;
+          try {
+            await tx.insert(products).values(isi);
+          } catch (err) {
+            // Index SKU lama masih unik lintas akun: pakai SKU lain, jangan sampai produk contohnya hilang
+            if (!skuBentrok(err)) throw err;
+            await tx.insert(products).values({ ...isi, sku: `${isi.sku}-${prodId.slice(0, 5).toUpperCase()}` });
+          }
           prodCount++;
         } catch { /* skip duplicate */ }
       }

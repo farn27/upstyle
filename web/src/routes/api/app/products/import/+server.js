@@ -110,7 +110,7 @@ export async function POST({ request, cookies }) {
 
                     imported.push({ nama: item.nama, sku, id: newId });
                 } catch (itemErr) {
-                    errors.push({ nama: item.nama, message: itemErr.message || 'Gagal import' });
+                    errors.push({ nama: item.nama, message: pesanAman(itemErr, 'Gagal import') });
                 }
             }
 

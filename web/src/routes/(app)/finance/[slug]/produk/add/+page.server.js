@@ -1,5 +1,6 @@
 import { error, fail, redirect, isRedirect, isHttpError } from '@sveltejs/kit';
 import { pesanAman } from '$lib/server/pesanAman';
+import { PESAN_SKU, skuBentrok } from '$lib/server/skuProduk';
 import { versiCache } from '$lib/server/cacheVersi';
 import { db } from '$lib/server/drizzle'; 
 import { products, unitBisnis, productVariants, kategoriProduk } from '$lib/server/schema'; 
@@ -235,7 +236,7 @@ export const actions = {
 
         } catch (err) {
             log.api.error({ err: err.message }, 'Produk add: DB error');
-            return fail(500, { message: "Gagal menyimpan data ke Database", error: pesanAman(err) });
+            return fail(skuBentrok(err) ? 409 : 500, { message: skuBentrok(err) ? PESAN_SKU : "Gagal menyimpan data ke Database", error: pesanAman(err) });
         }
     }
 };
