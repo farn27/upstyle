@@ -82,3 +82,38 @@ describe('penyamaran log', () => {
 		expect(samarkanTeks(null)).toBe('');
 	});
 });
+
+describe('email harus terbukti sebelum memberi akses', () => {
+	it('email tim yang belum diverifikasi ditolak; ID yang didaftarkan langsung diterima', async () => {
+		const { aksesTerbukti } = await import('$lib/server/konsol/akses');
+		expect(aksesTerbukti({ id: 5, emailVerifiedAt: null }, '')).toBe(false);
+		expect(aksesTerbukti({ id: 5, emailVerifiedAt: '2026-12-01 00:00:00' }, '')).toBe(true);
+		expect(aksesTerbukti({ id: 5, emailVerifiedAt: null }, '5')).toBe(true);
+	});
+	it('pemilik email masuk lewat Google: akun yang belum terbukti dicabut kata sandi dan sesinya', async () => {
+		const { penautanGoogle } = await import('$lib/server/verifikasiEmail');
+		const palsu = penautanGoogle({ googleId: null, emailVerifiedAt: null }, 'g1');
+		expect(palsu.cabut).toBe(true);
+		expect(palsu.set).toMatchObject({ googleId: 'g1', password: null });
+		expect(palsu.set.emailVerifiedAt).toBeTruthy();
+		// akun Google milik orang lain yang emailnya diganti ke email ini
+		expect(penautanGoogle({ googleId: 'penyusup', emailVerifiedAt: null }, 'g1')).toMatchObject({ cabut: true, set: { googleId: 'g1', password: null } });
+		// pengguna lama yang memang masuk lewat Google: hanya ditandai terverifikasi
+		const lama = penautanGoogle({ googleId: 'g1', emailVerifiedAt: null }, 'g1');
+		expect(lama.cabut).toBe(false);
+		expect(Object.keys(lama.set)).toEqual(['emailVerifiedAt']);
+		expect(penautanGoogle({ googleId: null, emailVerifiedAt: '2026-01-01 00:00:00' }, 'g1')).toEqual({ cabut: false, set: { googleId: 'g1' } });
+	});
+});
+
+describe('batas percobaan 2FA', () => {
+	it('jatah dipotong sebelum kode diperiksa: 40 percobaan serentak hanya memberi 5 kesempatan', async () => {
+		const { pakaiJatah, sisaKunci, hapusGagal } = await import('$lib/server/konsol/duaFaktor');
+		const xs = await Promise.all(Array.from({ length: 40 }, () => pakaiJatah(901)));
+		expect(xs.filter((n) => n >= 0)).toHaveLength(5);
+		expect(await sisaKunci(901)).toBeGreaterThan(0);
+		await hapusGagal(901);
+		expect(await sisaKunci(901)).toBe(0);
+		expect(await pakaiJatah(901)).toBe(4);
+	});
+});

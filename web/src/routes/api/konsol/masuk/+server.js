@@ -6,7 +6,7 @@
 import { json } from '@sveltejs/kit';
 import { env } from '$env/dynamic/private';
 import { anggotaTim, samarkanEmail } from '$lib/server/konsol/akses';
-import { periksaKode, sisaKunci, catatGagal, hapusGagal, buatSesi, COOKIE_SESI, UMUR_SESI_DETIK } from '$lib/server/konsol/duaFaktor';
+import { periksaKode, sisaKunci, pakaiJatah, hapusGagal, buatSesi, COOKIE_SESI, UMUR_SESI_DETIK } from '$lib/server/konsol/duaFaktor';
 import { catatLog } from '$lib/server/telemetri';
 import { sendEmail } from '$lib/server/email';
 
@@ -15,14 +15,15 @@ export async function POST({ request, locals, cookies, url, getClientAddress }) 
 	if (!u) return json({ message: 'Not Found' }, { status: 404 });
 	if (request.headers.get('x-konsol') !== '1') return json({ message: 'Permintaan tidak sah' }, { status: 400 });
 
-	const terkunci = await sisaKunci(u.id);
-	if (terkunci) return json({ message: `Terlalu banyak percobaan. Coba lagi dalam ${Math.ceil(terkunci / 60)} menit.`, terkunci }, { status: 429 });
+	// Jatah dipotong dulu, baru kode diperiksa: tebakan yang dikirim serentak tidak bisa lolos dari hitungan
+	const sisa = await pakaiJatah(u.id);
+	const terkunci = sisa < 0 ? await sisaKunci(u.id) : 0;
+	if (sisa < 0) return json({ message: `Terlalu banyak percobaan. Coba lagi dalam ${Math.ceil(terkunci / 60)} menit.`, terkunci }, { status: 429 });
 
 	/** @type {any} */
 	const b = await request.json().catch(() => ({}));
 	const hasil = await periksaKode(u.id, String(b?.kode || ''));
 	if (!hasil.ok) {
-		const sisa = await catatGagal(u.id);
 		await catatLog({ level: 'audit', sumber: 'konsol', pesan: `Kode 2FA salah (${sisa} percobaan tersisa)`, userId: u.id });
 		return json({ message: sisa ? `${String(hasil.alasan).replace(/\.$/, "")}. Sisa ${sisa} percobaan.` : 'Terlalu banyak percobaan. Dikunci 15 menit.', sisa }, { status: 401 });
 	}

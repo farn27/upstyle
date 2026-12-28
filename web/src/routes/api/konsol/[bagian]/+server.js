@@ -34,7 +34,7 @@ const BAGIAN = {
 export async function GET({ params, url, locals, cookies }) {
 	const { tolak, u } = await cekApiSuperadmin(locals, cookies);
 	if (tolak) return tolak;
-	const fn = BAGIAN[params.bagian];
+	const fn = Object.hasOwn(BAGIAN, params.bagian) ? BAGIAN[params.bagian] : null;
 	if (!fn) return json({ message: 'Bagian tidak dikenal' }, { status: 404 });
 	try {
 		const data = await fn(url);

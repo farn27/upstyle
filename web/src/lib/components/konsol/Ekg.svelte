@@ -8,7 +8,9 @@
 	/** @type {{ data: { jam: string, trx: number, pos: number, aksi: number }[] }} */
 	let { data = [] } = $props();
 
-	let W = $state(900);
+	let lebar = $state(900);
+	/** Lebar 0 saat panel baru muncul; pakai lebar bawaan supaya koordinat tidak rusak. */
+	const W = $derived(lebar || 900);
 	const H = 210;
 	const ATAS = 18;
 	const BAWAH = 34;
@@ -37,7 +39,7 @@
 	}
 </script>
 
-<div class="ekg" bind:clientWidth={W}>
+<div class="ekg" bind:clientWidth={lebar}>
 	<svg viewBox={`0 0 ${W} ${H}`} onpointermove={gerak} onpointerleave={() => (hover = -1)} role="img" aria-label="Denyut aktivitas 48 jam terakhir">
 		<defs>
 			<linearGradient id="ekg-isi" x1="0" y1="0" x2="0" y2="1">
@@ -89,8 +91,8 @@
 		{/if}
 
 		{#each label as l (l.i)}
-			<text x={geo.x(l.i)} y={H - 12} class="sumbu">{l.teks}</text>
-			<text x={geo.x(l.i)} y={H - 1} class="sumbu redup">tgl {l.hari}</text>
+			<text x={l.i ? geo.x(l.i) : 0} style:text-anchor={l.i ? 'middle' : 'start'} y={H - 12} class="sumbu">{l.teks}</text>
+			<text x={l.i ? geo.x(l.i) : 0} style:text-anchor={l.i ? 'middle' : 'start'} y={H - 1} class="sumbu redup">tgl {l.hari}</text>
 		{/each}
 	</svg>
 	{#if hover >= 0}

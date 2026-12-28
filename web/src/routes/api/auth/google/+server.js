@@ -8,6 +8,8 @@ import { googleTokenSchema } from '$lib/server/validation';
 import { createSession } from '$lib/server/session';
 import { log } from '$lib/server/logger';
 import { dev } from '$app/environment';
+import { nowSqlWIB } from '$lib/server/dateUtils';
+import { tautkanGoogle } from '$lib/server/verifikasiEmail';
 
 /**
  * POST /api/auth/google
@@ -91,7 +93,7 @@ export async function POST({ request }) {
 		}
 
 		const rows = await db
-			.select({ id: users.id, username: users.username, email: users.email, role: users.role, googleId: users.googleId, avatarUrl: users.avatarUrl })
+			.select({ id: users.id, username: users.username, email: users.email, role: users.role, googleId: users.googleId, avatarUrl: users.avatarUrl, emailVerifiedAt: users.emailVerifiedAt })
 			.from(users)
 			.where(eq(users.email, email))
 			.limit(1);
@@ -107,7 +109,8 @@ export async function POST({ request }) {
 				email,
 				googleId,
 				avatarUrl,
-				role: 'free'
+				role: 'free',
+				emailVerifiedAt: nowSqlWIB()
 			});
 			userId = result.insertId;
 			userData = { id: userId, username, email, role: 'free' };
@@ -120,13 +123,8 @@ export async function POST({ request }) {
 				role: rows[0].role
 			};
 
-			// Update google_id & avatar jika belum ada
-			await db.update(users)
-				.set({ 
-					googleId: rows[0].googleId || googleId, 
-					avatarUrl: rows[0].avatarUrl || avatarUrl 
-				})
-				.where(eq(users.id, userId));
+			await tautkanGoogle(rows[0], googleId);
+			if (!rows[0].avatarUrl && avatarUrl) await db.update(users).set({ avatarUrl }).where(eq(users.id, userId));
 		}
 
 		const sessionToken = await createSession(userId);

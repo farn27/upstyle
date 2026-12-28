@@ -7,6 +7,7 @@ import { apiSuccess, apiError, apiUnauthorized } from '$lib/server/apiResponse';
 import { log } from '$lib/server/logger';
 import { z } from 'zod';
 import argon2 from 'argon2';
+import { kirimVerifikasi } from '$lib/server/verifikasiEmail';
 
 // GET /api/app/settings/profile
 /** Riwayat hanya dicatat bila user punya unit (FK unit_id); kegagalan log tidak boleh menggagalkan simpan. */
@@ -89,21 +90,25 @@ export async function PUT({ request, cookies }) {
 
             const existing = await db.query.users.findFirst({
                 where: eq(users.id, userId),
-                columns: { id: true, email: true, companyId: true }
+                columns: { id: true, username: true, email: true, companyId: true }
             });
             if (!existing) return apiUnauthorized('User tidak ditemukan');
 
+            /** @type {Partial<typeof users.$inferInsert>} */
             const updateData = {};
+            const gantiEmail = email !== undefined && email !== String(existing.email).toLowerCase();
             if (name !== undefined) updateData.username = name;
             if (email !== undefined) {
                 // Sama dengan web: email tidak boleh dipakai akun lain (dulu jadi error 500 dari unique key)
                 const dipakai = await db.select({ id: users.id }).from(users).where(and(eq(users.email, email), ne(users.id, userId))).limit(1);
                 if (dipakai.length > 0) return apiError('Email sudah dipakai akun lain', 409);
                 updateData.email = email;
+                if (gantiEmail) updateData.emailVerifiedAt = null;
             }
             if (avatarUrl !== undefined) updateData.avatarUrl = avatarUrl || null;
 
             await db.update(users).set(updateData).where(eq(users.id, userId));
+            if (gantiEmail) await kirimVerifikasi({ id: userId, username: name ?? existing.username, email });
 
             await catatRiwayat(userId, existing.companyId, 'Profil pengguna diperbarui');
 

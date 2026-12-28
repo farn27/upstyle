@@ -1051,6 +1051,14 @@
 			right: 16px;
 		}
 	}
+	@media (max-width: 480px) {
+		.jam {
+			display: none;
+		}
+		.lambang b {
+			letter-spacing: 1px;
+		}
+	}
 	@media (prefers-reduced-motion: reduce) {
 		.aurora i,
 		.lb-cincin,
