@@ -11,6 +11,7 @@
   import { invalidate } from '$app/navigation';
   import { initGlobalRealtime, cleanupRealtime } from '$lib/realtimeStore';
   import { navigating } from '$app/stores';
+  import { turHalaman } from '$lib/tur.js';
   export let data;
 
   
@@ -150,6 +151,7 @@
 
         <button 
           on:click={() => isQuickNavOpen = true}
+          data-tur="cari"
           class="flex items-center gap-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-indigo-300 dark:hover:border-indigo-600 rounded-lg px-3 py-2 text-sm text-slate-500 dark:text-slate-400 font-medium transition cursor-pointer"
         >
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -171,6 +173,7 @@
 
           <button 
             on:click={() => isChatOpen = !isChatOpen}
+            data-tur="ai"
             class="hidden sm:flex px-4 py-2 rounded-lg text-sm font-bold text-indigo-600 hover:bg-indigo-50 dark:bg-indigo-900/30 transition-all items-center gap-2"
           >
             <div class="relative flex h-2 w-2">
@@ -289,6 +292,12 @@
             </svg>
             Pusat Bantuan
           </a>
+          {#if $turHalaman}
+          <button type="button" on:click={() => { tampilkanDropdownUser = false; $turHalaman?.(); }} class="w-full flex items-center gap-2 px-3 py-2 text-sm text-left text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50 rounded-lg">
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.4-2.7A1 1 0 013 16.4V5.6a1 1 0 011.4-.9L9 7m0 13l6-3m-6 3V7m6 10l4.6 2.3a1 1 0 001.4-.9V7.6a1 1 0 00-.6-.9L15 4m0 13V4m0 0L9 7"/></svg>
+            Tur halaman ini
+          </button>
+          {/if}
           
 <form action="/auth/logout" method="POST" on:submit={lupakanLuring}>
             <button type="submit" class="w-full flex items-center gap-2 px-3 py-2 text-sm text-red-600 hover:bg-red-50 rounded-lg">

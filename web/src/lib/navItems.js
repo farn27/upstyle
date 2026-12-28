@@ -27,6 +27,7 @@ export function buildNavItems(slug = '') {
 				{ name: 'Kategori', path: unit(`/finance/{slug}/produk/kategori`) },
 				{ name: 'Harga & Margin', path: unit(`/finance/{slug}/produk/pricing`) },
 				{ name: 'Stok Opname', path: unit(`/finance/{slug}/produk/stok-opname`) },
+				{ name: 'Label Barcode', path: unit(`/finance/{slug}/produk/label`) },
 				{ name: 'Impor Produk', path: unit(`/finance/{slug}/produk/import`) },
 				{ name: 'Sampah Produk', path: unit(`/finance/{slug}/produk/trash`) }
 			]

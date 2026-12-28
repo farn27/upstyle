@@ -1,0 +1,19 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Pembaruan paket mingguan. Tidak ada yang digabung otomatis: tes harus hijau dan pemilik yang menekan merge.",
+  "extends": ["config:recommended", ":disableDependencyDashboard"],
+  "timezone": "Asia/Jakarta",
+  "schedule": ["before 6am on monday"],
+  "prConcurrentLimit": 4,
+  "automerge": false,
+  "rangeStrategy": "bump",
+  "vulnerabilityAlerts": { "enabled": true, "schedule": ["at any time"], "labels": ["keamanan"] },
+  "packageRules": [
+    { "description": "Pembaruan kecil dijadikan satu per bagian", "matchUpdateTypes": ["minor", "patch"], "matchFileNames": ["web/**"], "groupName": "paket web" },
+    { "matchUpdateTypes": ["minor", "patch"], "matchFileNames": ["desktop/**"], "groupName": "paket desktop" },
+    { "matchUpdateTypes": ["minor", "patch"], "matchFileNames": ["multi_platform/**"], "groupName": "paket Android" },
+    { "matchManagers": ["github-actions"], "groupName": "GitHub Actions" },
+    { "description": "Versi besar bisa mengubah cara kerja: hanya dibuat bila diminta", "matchUpdateTypes": ["major"], "matchManagers": ["npm", "cargo", "gradle"], "enabled": false },
+    { "description": "Harus sama dengan Chromium yang terpasang di mesin tes", "matchPackageNames": ["playwright", "@playwright/test"], "groupName": "Playwright" }
+  ]
+}

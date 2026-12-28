@@ -1,0 +1,11 @@
+# Temuan lama yang sudah ditinjau (Desember 2026). Temuan baru harus diperbaiki, bukan ditambahkan ke sini.
+596d756318ea785a8aa6ce9e341f59ee5a45538e:web/src/tests/iklan-server.test.js:generic-api-key:45
+99968609808af09dbf7d0cb2cb876c8c32d66908:web/src/tests/konsol-akses.test.js:generic-api-key:4
+6105b2af289257d50b35ecc1c5f07ffb8a14e3a9:.github/workflows/android.yml:curl-auth-user:65
+d07ff2ac468daf1cfc0b301a30cc9e13b9cfbce6:.github/workflows/android.yml:curl-auth-user:65
+d07ff2ac468daf1cfc0b301a30cc9e13b9cfbce6:web/update-env.cjs:generic-api-key:7
+d07ff2ac468daf1cfc0b301a30cc9e13b9cfbce6:web/update-env.cjs:generic-api-key:8
+9ee090aa4ccb7d0bccc99415972c30bb1a81038c:.github/workflows/android.yml:curl-auth-user:65
+193abee49ce8dadff1e90d5a36d79402e0a1321f:web/.env.example:generic-api-key:54
+193abee49ce8dadff1e90d5a36d79402e0a1321f:web/update-env.cjs:generic-api-key:7
+193abee49ce8dadff1e90d5a36d79402e0a1321f:web/update-env.cjs:generic-api-key:8

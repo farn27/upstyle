@@ -14,10 +14,13 @@
     import DenahMeja from '$lib/components/pos/DenahMeja.svelte';
     import { hitungBiayaTambahan, LABEL_JENIS_PESANAN, cekIsianWajib, PROFIL_POS } from '$lib/posProfil';
     import KasirDesktop from '$lib/components/pos/KasirDesktop.svelte';
+    import PrinterBrowser from '$lib/components/pos/PrinterBrowser.svelte';
+    import { bacaPrinterWeb, bukaLaciWeb, cetakStrukWeb, pesanPrinter } from '$lib/printerBrowser.js';
     import { antreanKasir, bacaPrinter, dataKatalog, dataStruk, nomorOrderBaru, simpanOffline } from '$lib/desktopKasir';
     import AntreanOffline from '$lib/components/pos/AntreanOffline.svelte';
     import { siapkanLuring } from '$lib/kasirLuring.js';
-    import { panggilDesktop } from '$lib/tauri';
+    import { isTauri, panggilDesktop } from '$lib/tauri';
+    import { pasangTur } from '$lib/tur.js';
     export let data;
 
     // --- Penjualan tetap jalan saat internet mati (desktop dan browser) ---
@@ -30,12 +33,23 @@
     /** null = browser biasa atau aplikasi desktop versi lama → perilaku lama */
     /** @type {import('$lib/desktopKasir').PengaturanPrinter | null} */
     let printer = null;
+    /** Printer thermal yang disambungkan langsung ke browser; null = browsernya tidak mendukung */
+    /** @type {import('$lib/printerBrowser.js').PrinterWeb | null} */
+    let printerWeb = null;
     let showPrinter = false;
     let sibukBayar = false;
     $: if (printer) panggilDesktop('katalog_simpan', { slug: $page.params.slug, isi: dataKatalog(data, $page.params.slug, cashierName) }).catch((e) => console.error('[kasir desktop] katalog', e));
 
-    /** @param {boolean} [laci] uang tunai baru saja diterima */
-    async function cetakStruk(laci = false) {
+    /** @param {boolean} [laci] uang tunai baru saja diterima @param {boolean} [ditekan] dari tombol Cetak: boleh membuka daftar printer */
+    async function cetakStruk(laci = false, ditekan = false) {
+        if (printerWeb?.sambungan) {
+            try {
+                await cetakStrukWeb(printerWeb, dataStruk(receipt, { usaha: data.unitName, kasir: cashierName }), { laci, bolehPilih: ditekan });
+            } catch (e) {
+                kabari(pesanPrinter(e), 'error');
+            }
+            return;
+        }
         if (!printer?.tujuan) return window.print();
         try {
             await panggilDesktop('cetak_struk', { struk: dataStruk(receipt, { usaha: data.unitName, kasir: cashierName }), laci });
@@ -687,6 +701,9 @@
                 if (printer?.tujuan) {
                     if (printer.otomatis) cetakStruk(tunai);
                     else if (printer.laci && tunai) panggilDesktop('buka_laci').catch((e) => kabar(String(e)));
+                } else if (printerWeb?.sambungan) {
+                    if (printerWeb.otomatis) cetakStruk(tunai);
+                    else if (printerWeb.laci && tunai) bukaLaciWeb(printerWeb).catch((e) => kabari(pesanPrinter(e), 'error'));
                 } else if (autoPrintReceipt) {
                     setTimeout(() => window.print(), 500);
                 }
@@ -720,13 +737,16 @@
     // Realtime (Pusher) ditangani +layout.svelte lewat realtimeStore
     onMount(() => {
         bacaPrinter().then((p) => (printer = p));
+        if (!isTauri()) printerWeb = bacaPrinterWeb();
         const cek = () => (daring = navigator.onLine);
         cek();
         window.addEventListener('online', cek);
         window.addEventListener('offline', cek);
         const henti = siapkanLuring();
+        const hentiTur = pasangTur('kasir');
         return () => {
             henti();
+            hentiTur();
             window.removeEventListener('online', cek);
             window.removeEventListener('offline', cek);
         };
@@ -924,24 +944,24 @@
                     {daring ? '' : 'Offline'}{!daring && belumTerkirim.length ? ' · ' : ''}{belumTerkirim.length ? `${belumTerkirim.length} belum terkirim` : ''}
                 </button>
                 {/if}
-                {#if printer}
+                {#if printer || printerWeb}
                 <button on:click={() => showPrinter = true}
-                        title="Printer struk & transaksi offline"
+                        title={printer ? 'Printer struk & transaksi offline' : 'Printer struk'} aria-label="Printer struk" data-testid="tombol-printer"
                         class="relative p-2 lg:p-2.5 bg-slate-100 dark:bg-slate-800/80 hover:bg-blue-100 dark:hover:bg-blue-900/30 hover:text-blue-600 text-slate-400 dark:text-slate-500 rounded-xl transition-all">
                     <svg class="w-4 h-4 lg:w-5 lg:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
-                    {#if $antreanKasir.length > 0}
+                    {#if printer && $antreanKasir.length > 0}
                         <span class="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-white text-[9px] font-bold flex items-center justify-center" data-testid="jumlah-antrean-desktop">{$antreanKasir.length}</span>
                     {/if}
                 </button>
                 {/if}
-                <button on:click={openOrderHistory}
+                <button on:click={openOrderHistory} data-tur="riwayat"
                         title="Riwayat Transaksi & Retur"
                         class="p-2 lg:p-2.5 bg-slate-100 dark:bg-slate-800/80 hover:bg-blue-100 dark:hover:bg-blue-900/30 hover:text-blue-600 text-slate-400 dark:text-slate-500 rounded-xl transition-all mr-1 lg:mr-2">
                     <svg class="w-4 h-4 lg:w-5 lg:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
                 </button>
-                <div class="relative flex-1 min-w-0 sm:flex-none sm:w-48 lg:w-72 xl:w-88">
+                <div data-tur="cari-produk" class="relative flex-1 min-w-0 sm:flex-none sm:w-48 lg:w-72 xl:w-88">
                     <input type="text" bind:value={searchTerm}
                            autofocus={autoFocusSearch}
                            placeholder="{isRetail ? 'Cari produk / barcode...' : isServices ? 'Cari layanan / paket...' : isTechnical ? 'Cari jasa / sparepart...' : isEducation ? 'Cari kursus / kelas...' : 'Cari produk...'}"
@@ -988,7 +1008,7 @@
                     {:else}
                         <div class="grid {isFNB ? 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6' : 'grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5'} gap-3 lg:gap-5">
                             {#each filteredProducts as p (p.id)}
-                                <button on:click={() => addToCart(p)}
+                                <button on:click={() => addToCart(p)} data-tur="produk"
                                         disabled={p.stok === 0 && !isServices && !isEducation}
                                         class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-800 hover:border-blue-400 hover:shadow-xl hover:shadow-blue-500/5 transition-all duration-300 text-left group overflow-hidden flex flex-col disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:shadow-none"
                                         animate:flip={{duration: 300}}>
@@ -1563,6 +1583,8 @@
 {/if}
 {#if showPrinter && printer}
     <KasirDesktop {printer} onSimpan={(p) => printer = p} onTutup={() => showPrinter = false} />
+{:else if showPrinter && printerWeb}
+    <PrinterBrowser printer={printerWeb} onSimpan={(p) => printerWeb = p} onTutup={() => showPrinter = false} />
 {/if}
 {#if showAntrean}
     <Jendela class="fixed inset-0 z-[160] flex items-center justify-center bg-slate-900/60 p-4" judul="Penjualan offline" onTutup={() => showAntrean = false} tutupLuar>
@@ -1689,7 +1711,7 @@
 
             <!-- Actions — disembunyikan saat print -->
             <div class="receipt-actions grid grid-cols-4 gap-2">
-                <button on:click={() => cetakStruk()}
+                <button on:click={() => cetakStruk(false, true)}
                         class="py-3 lg:py-4 rounded-2xl border-2 border-slate-200 dark:border-slate-700 font-black uppercase text-[9px] lg:text-[10px] tracking-widest hover:bg-slate-50 dark:hover:bg-slate-700/50 dark:bg-slate-900 transition-all flex items-center justify-center gap-1.5">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                     Cetak
