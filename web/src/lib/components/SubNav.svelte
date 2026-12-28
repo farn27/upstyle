@@ -57,6 +57,7 @@
         
         <a
             href={menu.path}
+            data-tur={'menu-' + menu.suffix.slice(1)}
             class="flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3.5 py-2 rounded-lg text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all whitespace-nowrap shrink-0
                 {active 
                     ? 'text-indigo-700 bg-indigo-50 dark:bg-indigo-900/50 dark:text-indigo-300 shadow-sm border border-indigo-100 dark:border-indigo-800/50' 

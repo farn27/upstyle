@@ -1,0 +1,70 @@
+name: Web
+
+on:
+  push:
+    branches: [main, claude/eager-thompson-2f0zac]
+    paths: ['web/**', 'desktop/dist/**', '.github/workflows/web.yml']
+  pull_request:
+    branches: [main]
+    paths: ['web/**', 'desktop/dist/**', '.github/workflows/web.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: web
+
+env:
+  # Database sementara di mesin CI, dibuat baru setiap kali jalan. Bukan database Bizgrow.
+  DATABASE_URL: mysql://root:tes@127.0.0.1:3306/bizgrow_ci
+  TEST_DATABASE_URL: mysql://root:tes@127.0.0.1:3306/bizgrow_ci
+
+jobs:
+  tes:
+    name: Tes kode (${{ matrix.bagian }}/3)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        bagian: [1, 2, 3]
+    services:
+      mysql: &mysql
+        image: mysql:8.0
+        env: { MYSQL_ROOT_PASSWORD: tes, MYSQL_DATABASE: bizgrow_ci }
+        ports: ['3306:3306']
+        options: --health-cmd="mysqladmin ping -h 127.0.0.1 -ptes" --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - &node
+        uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
+      - run: npm ci
+      - run: npx drizzle-kit push --force > /dev/null
+      - run: npx vitest run --shard=${{ matrix.bagian }}/3
+
+  browser:
+    name: Tes di browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      mysql: *mysql
+      redis: { image: 'redis:7-alpine', ports: ['6379:6379'] }
+    steps:
+      - uses: actions/checkout@v4
+      - *node
+      - run: npm ci
+      - run: npx drizzle-kit push --force > /dev/null
+      - run: npm run build
+        env: { ADAPTER: node, NODE_OPTIONS: --max-old-space-size=6144 }
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: gagal-di-browser, path: web/test-results, retention-days: 7 }

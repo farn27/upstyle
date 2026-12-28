@@ -56,6 +56,11 @@
         selectedProducts = new Set(selectedProducts);
     }
 
+    function cetakLabel() {
+        try { sessionStorage.setItem('label_pilihan', JSON.stringify([...selectedProducts])); } catch { /* pilih ulang di halaman label */ }
+        goto(`/finance/${slug}/produk/label`);
+    }
+
     function clearSelection() {
         selectedProducts = new Set();
     }
@@ -217,6 +222,7 @@
                 <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
             </button>
             <button on:click={exportToExcel} class="px-3 py-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/50 dark:bg-slate-900 transition shadow-sm">Export</button>
+            <a href={`/finance/${slug}/produk/label`} class="px-3 py-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition shadow-sm">Label barcode</a>
             <button on:click={() => goto(`/finance/${slug}/produk/pricing`)} class="px-3 py-1.5 bg-slate-900 text-white rounded-md text-xs font-semibold hover:bg-slate-800 transition shadow-sm">Pricing</button>
             <a href={`/finance/${slug}/produk/kategori`} class="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-md text-xs font-semibold hover:bg-slate-200 dark:hover:bg-slate-700 transition shadow-sm">Kategori</a>
             <a href={`/finance/${slug}/produk/add`} class="px-3 py-1.5 bg-indigo-600 text-white rounded-md text-xs font-bold shadow-md hover:bg-indigo-700 transition flex items-center gap-1">
@@ -349,6 +355,7 @@
                             <p class="text-xs text-slate-500 dark:text-slate-400 dark:text-slate-500">Pilih aksi bulk untuk mengubah status atau hapus ke Sampah.</p>
                         </div>
                         <div class="flex flex-wrap gap-2">
+                            <button on:click={cetakLabel} class="px-3 py-2 rounded-md bg-slate-900 text-white text-xs font-semibold hover:bg-slate-700 transition dark:bg-slate-100 dark:text-slate-900">Cetak label</button>
                             <button on:click={bulkSoftDelete} class="px-3 py-2 rounded-md bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 transition">Hapus ke Sampah</button>
                             <button on:click={bulkRestore} class="px-3 py-2 rounded-md bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 transition">Restore</button>
                             <button on:click={clearSelection} class="px-3 py-2 rounded-md bg-slate-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-200 transition">Batal</button>

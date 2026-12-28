@@ -29,3 +29,7 @@ storybook-static
 # User uploaded files (stored on VPS, not in repo)
 web/static/uploads/
 static/uploads/
+
+# Hasil Playwright
+/test-results
+/playwright-report

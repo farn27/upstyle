@@ -30,6 +30,7 @@
 			</dl>
 		</div>
 		<h4 class="sub-judul">Konfigurasi</h4>
+		{#if data.kunciBocor}<p class="bocor" role="alert">Kunci enkripsi yang dipakai sekarang pernah terunggah ke GitHub. Ganti kuncinya, lalu sambungkan ulang marketplace dan akun iklan.</p>{/if}
 		<div class="env">
 			{#each data.konfigurasi as k (k.kunci)}
 				<span class="env-item" class:ada={k.ada} class:opsional={k.opsional && !k.ada} title={k.kunci}><i></i>{k.label}{k.ada ? '' : k.opsional ? ' · belum dipakai' : ' · belum diisi'}</span>
@@ -96,6 +97,15 @@
 		letter-spacing: 1.6px;
 		text-transform: uppercase;
 		color: var(--redup);
+		font-weight: 600;
+	}
+	.bocor {
+		margin: 0 0 12px;
+		padding: 12px 14px;
+		border-radius: 10px;
+		background: #fde8e6;
+		color: #8c1d18;
+		font-size: 14px;
 		font-weight: 600;
 	}
 	.env {

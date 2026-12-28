@@ -6,6 +6,7 @@
   import { onMount, onDestroy, tick } from 'svelte';
   import { financeUpdate } from '$lib/realtimeStore';
   import PageLayout from '$lib/components/PageLayout.svelte';
+  import { pasangTur } from '$lib/tur.js';
   import StockAlertBanner from '$lib/components/StockAlertBanner.svelte';
   import AnalisisCerdas from '$lib/components/AnalisisCerdas.svelte';
   import { PRESETS, rentangPreset, presetDariRentang, proyeksiArusKasBulanIni } from '$lib/financeDashboard';
@@ -217,12 +218,13 @@
     invalidate('app:finance');
   }
 
+  onMount(() => pasangTur('unit', { baru: !data.products?.length && !data.transactions?.length }));
   onDestroy(() => { if (myChart) myChart.destroy(); });
 </script>
 
 <PageLayout {unit} {slug}>
     <svelte:fragment slot="actions">
-        <a href="/finance/{slug}/entry" class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-lg text-[10px] font-black uppercase tracking-[0.15em] shadow-md shadow-indigo-200 dark:shadow-none transition-all flex items-center gap-2">
+        <a href="/finance/{slug}/entry" data-tur="catat" class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-lg text-[10px] font-black uppercase tracking-[0.15em] shadow-md shadow-indigo-200 dark:shadow-none transition-all flex items-center gap-2">
             <span class="text-lg leading-none">+</span> Tambah Transaksi
         </a>
     </svelte:fragment>

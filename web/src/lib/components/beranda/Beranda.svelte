@@ -5,6 +5,7 @@
 	import { namaKategori, polaKartu } from '$lib/kategoriUnit';
 	import KacaLatar from './KacaLatar.svelte';
 	import KartuUsaha from './KartuUsaha.svelte';
+	import { pasangTur } from '$lib/tur.js';
 
 	/** @typedef {{ id: number, nama: string, slug: string, kategori: string | null, alamat: string | null, induk: string }} Unit */
 	/** @type {{ nama: string, units: Unit[] | null, terakhir?: string }} */
@@ -30,6 +31,7 @@
 	onMount(() => {
 		waktu = sapa(new Date().getHours());
 		hari = tulisHari(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone);
+		return pasangTur('beranda', { baru: units?.length === 0 });
 	});
 
 	const utama = $derived(units?.find((u) => u.slug === terakhir) ?? units?.[0]);

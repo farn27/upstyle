@@ -96,7 +96,12 @@
     let loadingSubmit = false;
     let savedFeedback = null;
 
+    /** Halaman yang punya tur; dashboard dan kasir memakai unit yang terakhir dibuka */
+    let tur = [['Beranda', '/?tur=1']];
+
     onMount(() => {
+        const unit = document.cookie.match(/(?:^|; )unit_terakhir=([\w-]+)/)?.[1];
+        if (unit) tur = [...tur, ['Dashboard unit', `/finance/${unit}?tur=1`], ['Kasir', `/finance/${unit}/pos?tur=1`]];
         if (typeof window !== 'undefined') {
             const saved = localStorage.getItem('bizgrow_user_feedback');
             if (saved) {
@@ -274,6 +279,15 @@
             <!-- TAB 1: SYSTEM GUIDES -->
             {#if selectedTab === 'guide'}
                 <div in:fade class="space-y-6">
+                    <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                        <h3 class="text-lg font-bold text-slate-800 dark:text-white">Tur singkat</h3>
+                        <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Bizgrow menunjukkan tombol-tombol pentingnya langsung di halamannya.</p>
+                        <div class="mt-4 flex flex-wrap gap-2">
+                            {#each tur as [nama, href]}
+                                <a {href} class="inline-flex min-h-11 items-center rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-700 hover:border-slate-400 dark:border-slate-700 dark:text-slate-200">{nama}</a>
+                            {/each}
+                        </div>
+                    </div>
                     {#each guides as guide}
                         <div class="border rounded-2xl overflow-hidden transition-all shadow-sm {guide.color} border-slate-200/50 dark:border-slate-800/80">
                             <div class="p-6">

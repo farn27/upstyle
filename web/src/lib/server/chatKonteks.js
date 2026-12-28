@@ -946,6 +946,7 @@ export const HALAMAN_UNIT = [
 	{ label: 'Produk & Stok', sub: '/produk', topik: ['produk', 'gudang'] },
 	{ label: 'Tambah Produk', sub: '/produk/add', topik: ['bantuan'] },
 	{ label: 'Stok Opname', sub: '/produk/stok-opname', topik: ['gudang'] },
+	{ label: 'Label Barcode', sub: '/produk/label', topik: ['produk'] },
 	{ label: 'Shift Kasir', sub: '/pos/shift', topik: ['kasir'] },
 	{ label: 'Voucher', sub: '/pos/voucher', topik: ['marketing'] },
 	{ label: 'Tambah Karyawan', sub: '/hr/add', topik: ['bantuan'] },

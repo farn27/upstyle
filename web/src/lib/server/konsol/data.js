@@ -11,6 +11,7 @@ import { ambilCache } from '$lib/server/aiCache';
 import { kandidatVisi } from '$lib/server/aiFoto';
 import { AI_LIMIT_HARI, AI_LIMIT_MENIT, batasHarianAI, pemakaianHarianAI } from '$lib/server/rateLimit';
 import { samarkanEmail, unitRisetDiizinkan } from '$lib/server/konsol/akses';
+import { kunciBocor } from '$lib/server/konsol/sidikKunci';
 import { samarkanTeks } from '$lib/server/telemetri';
 
 const WIB = 7 * 3600e3;
@@ -277,6 +278,7 @@ export async function kesehatan() {
 			pesanCommit: (env.VERCEL_GIT_COMMIT_MESSAGE || process.env.VERCEL_GIT_COMMIT_MESSAGE || '').split('\n')[0].slice(0, 120) || null,
 			cabang: env.VERCEL_GIT_COMMIT_REF || process.env.VERCEL_GIT_COMMIT_REF || null
 		},
+		kunciBocor: kunciBocor(env.ENCRYPTION_KEY || process.env.ENCRYPTION_KEY),
 		konfigurasi: ENV_PENTING.map(([k, label, opsional]) => ({ kunci: k, label, ada: envAda(k), opsional: Boolean(opsional) })),
 		tabel: tabel.ok ? (tabel.nilai || []).map((/** @type {any} */ t) => ({ nama: t.nama ?? t.TABLE_NAME, baris: angka(t.baris ?? t.TABLE_ROWS), ukuran: angka(t.ukuran) })) : [],
 		galat: galatTerakhir.map((r) => ({ id: r.id, waktu: r.waktu, level: r.level, sumber: r.sumber, pesan: samarkanTeks(r.pesan), status: r.status })),
