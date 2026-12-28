@@ -1,7 +1,8 @@
 <script>
+	import { tanya } from '$lib/tanya.svelte.js';
 	/** Editor landing page: panel kiri (tambah), kanvas, panel kanan (atur). Logika dokumen ada di keadaan.svelte.js. */
 	import { onMount, setContext, tick } from 'svelte';
-	import { beforeNavigate } from '$app/navigation';
+	import { beforeNavigate, goto } from '$app/navigation';
 	import ArrowLeft from 'lucide-svelte/icons/arrow-left';
 	import Undo from 'lucide-svelte/icons/undo-2';
 	import Redo from 'lucide-svelte/icons/redo-2';
@@ -434,11 +435,17 @@
 	async function sembunyikan() { sibuk = true; const h = await ed.simpan('tarik'); sibuk = false; if (h.success) terbitBuka = false; else pesan = h.pesan; }
 	async function salinTautan() { try { await navigator.clipboard.writeText(tautanUmum); pesan = 'Tautan disalin.'; } catch { pesan = 'Tekan lama tautannya untuk menyalin.'; } }
 	const belumAman = () => ketik || ed.status !== 'tersimpan';
+	let tetapKeluar = false;
 	beforeNavigate((n) => {
 		if (n.willUnload) return;
 		selesaiKetik();
 		if (ed.status === 'berubah') ed.simpan();
-		else if ((ed.status === 'gagal' || ed.status === 'bentrok') && !confirm('Perubahan terakhir belum tersimpan. Tetap keluar?')) n.cancel();
+		else if ((ed.status === 'gagal' || ed.status === 'bentrok') && !tetapKeluar) {
+			// Perpindahan halaman harus ditahan saat itu juga; dilanjutkan bila pengguna memang mau keluar
+			n.cancel();
+			const tujuan = n.to?.url;
+			tanya('Perubahan terakhir belum tersimpan. Tetap keluar?', { ya: 'Keluar', batal: 'Tetap di sini', bahaya: true }).then((ya) => { if (ya && tujuan) { tetapKeluar = true; goto(tujuan); } });
+		}
 	});
 </script>
 

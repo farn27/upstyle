@@ -1,4 +1,5 @@
 <script>
+    import Jendela from '$lib/components/ui/Jendela.svelte';
   import { fade } from 'svelte/transition';
   export let data;
 
@@ -103,7 +104,7 @@
 </div>
 
 {#if tampilModal}
-  <div class="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/80" transition:fade={{duration: 70}}>
+  <Jendela class="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/80" judul="Hapus unit" onTutup={() => tampilModal = false}>
     <div class="bg-white dark:bg-slate-800 w-full max-w-sm rounded-md shadow-lg border border-slate-200 dark:border-slate-700">
       <div class="p-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50 dark:bg-slate-900">
         <p class="text-[11px] font-black text-slate-900 dark:text-white uppercase tracking-wider">{indukTerpilih.namaUnit}</p>
@@ -138,7 +139,7 @@
         </div>
       </div>
     </div>
-  </div>
+  </Jendela>
 {/if}
 
 <style>

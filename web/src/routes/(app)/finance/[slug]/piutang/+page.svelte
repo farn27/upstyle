@@ -1,4 +1,6 @@
 <script>
+    import DaftarPintar from '$lib/components/ui/DaftarPintar.svelte';
+    import Jendela from '$lib/components/ui/Jendela.svelte';
     import { page } from '$app/stores';
     import { enhance } from '$app/forms';
     import { onMount } from 'svelte';
@@ -50,16 +52,18 @@
 
     <!-- Invoices List -->
     <div bind:this={paymentSectionEl} class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-sm overflow-hidden {$page.url.searchParams.get('focus') === 'payment' ? 'ring-2 ring-indigo-300' : ''}">
-        <div class="overflow-x-auto">
+        <DaftarPintar data={invoices} kolom={{ 'No. Invoice': 'nomorInvoice', 'Pelanggan': 'contact.namaKontak', 'Jatuh Tempo': 'jatuhTempo', 'Total Tagihan': 'nominal', 'Sisa Tagihan': (b) => Number(b.nominal || 0) - Number(b.sudahDibayar || 0), 'Status': 'status' }}>
+{#snippet children({ baris, judul })}
+<div class="overflow-x-auto">
             <table class="w-full text-left border-collapse">
                 <thead class="bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 text-[10px] uppercase font-black text-slate-500 dark:text-slate-400 dark:text-slate-500">
                     <tr>
-                        <th class="py-3 px-4">No. Invoice</th>
-                        <th class="py-3 px-4">Pelanggan</th>
-                        <th class="py-3 px-4">Jatuh Tempo</th>
-                        <th class="py-3 px-4 text-right">Total Tagihan</th>
-                        <th class="py-3 px-4 text-right">Sisa Tagihan</th>
-                        <th class="py-3 px-4 text-center">Status</th>
+                        <th class="py-3 px-4">{@render judul('No. Invoice')}</th>
+                        <th class="py-3 px-4">{@render judul('Pelanggan')}</th>
+                        <th class="py-3 px-4">{@render judul('Jatuh Tempo')}</th>
+                        <th class="py-3 px-4 text-right">{@render judul('Total Tagihan')}</th>
+                        <th class="py-3 px-4 text-right">{@render judul('Sisa Tagihan')}</th>
+                        <th class="py-3 px-4 text-center">{@render judul('Status')}</th>
                         <th class="py-3 px-4 text-center">Aksi</th>
                     </tr>
                 </thead>
@@ -69,7 +73,7 @@
                             <td colspan="7" class="py-8 text-center text-slate-400 dark:text-slate-500">Belum ada tagihan piutang aktif.</td>
                         </tr>
                     {/if}
-                    {#each invoices as inv}
+                    {#each baris as inv}
                         {@const sisa = Number(inv.nominal) - Number(inv.sudahDibayar)}
                         <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/50 dark:bg-slate-900 transition">
                             <td class="py-3 px-4 font-bold text-slate-800 dark:text-slate-100">{inv.nomorInvoice}</td>
@@ -108,12 +112,14 @@
                 </tbody>
             </table>
         </div>
+{/snippet}
+</DaftarPintar>
     </div>
 </div>
 
 <!-- Modal Tambah Tagihan Baru -->
 {#if isAddModalOpen}
-    <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+    <Jendela class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm" judul="Buat Invoice Piutang" onTutup={() => isAddModalOpen = false}>
         <div class="bg-white dark:bg-slate-800 rounded-xl shadow-xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
             <div class="p-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50 dark:bg-slate-900">
                 <h3 class="font-black text-slate-800 dark:text-slate-100">Buat Invoice Piutang</h3>
@@ -159,12 +165,12 @@
                 </div>
             </form>
         </div>
-    </div>
+    </Jendela>
 {/if}
 
 <!-- Modal Terima Pembayaran -->
 {#if paymentModalData}
-    <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+    <Jendela class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm" judul="Terima Dana Invoice" onTutup={() => paymentModalData = null}>
         <div class="bg-white dark:bg-slate-800 rounded-xl shadow-xl w-full max-w-sm overflow-hidden flex flex-col">
             <div class="p-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50 dark:bg-slate-900">
                 <h3 class="font-black text-slate-800 dark:text-slate-100">Terima Dana Invoice</h3>
@@ -206,5 +212,5 @@
                 </div>
             </form>
         </div>
-    </div>
+    </Jendela>
 {/if}

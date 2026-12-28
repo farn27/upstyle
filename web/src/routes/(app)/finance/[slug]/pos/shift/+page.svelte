@@ -1,4 +1,6 @@
 <script>
+	import { kabari } from '$lib/notifStore';
+	import Jendela from '$lib/components/ui/Jendela.svelte';
 	import { page } from '$app/stores';
 	import PageLayout from '$lib/components/PageLayout.svelte';
 	import EmptyState from '$lib/components/EmptyState.svelte';
@@ -19,8 +21,8 @@
     let isSubmitting = false;
 
     async function handleCashTx() {
-        if (!cashAmount || cashAmount <= 0) return alert('Nominal harus > 0');
-        if (!activeShift) return alert('Tidak ada shift aktif');
+        if (!cashAmount || cashAmount <= 0) return kabari('Nominal harus > 0');
+        if (!activeShift) return kabari('Tidak ada shift aktif');
         isSubmitting = true;
         try {
             const res = await fetch(`/finance/${slug}/pos/shift/cash`, {
@@ -29,14 +31,14 @@
                 body: JSON.stringify({ type: cashType, amount: cashAmount, description: cashDesc })
             });
             if (res.ok) {
-                alert('Berhasil');
+                kabari('Berhasil');
                 window.location.reload();
             } else {
                 const err = await res.json();
-                alert(err.error || 'Gagal menyimpan transaksi kas');
+                kabari(err.error || 'Gagal menyimpan transaksi kas');
             }
         } catch (e) {
-            alert(e.message);
+            kabari(e.message);
         } finally {
             isSubmitting = false;
         }
@@ -138,7 +140,7 @@
 </PageLayout>
 
 {#if showCashModal}
-    <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+    <Jendela class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm" judul="Kas laci" onTutup={() => showCashModal = false}>
         <div class="bg-white dark:bg-slate-800 rounded-2xl w-full max-w-sm p-6 shadow-2xl">
             <h3 class="text-lg font-black uppercase text-slate-800 dark:text-slate-100 mb-4">{cashType === 'CASH_IN' ? 'Setor Kas' : 'Tarik Kas'}</h3>
             <div class="space-y-4">
@@ -159,5 +161,5 @@
                 <button disabled={isSubmitting} class="flex-[2] py-3 text-white font-bold uppercase text-[10px] bg-blue-600 hover:bg-blue-700 rounded-xl transition disabled:opacity-50" on:click={handleCashTx}>Simpan</button>
             </div>
         </div>
-    </div>
+    </Jendela>
 {/if}

@@ -1,4 +1,5 @@
 <script>
+    import Jendela from '$lib/components/ui/Jendela.svelte';
     import { page } from '$app/stores';
     import SubNav from '$lib/components/SubNav.svelte';
 
@@ -127,7 +128,7 @@
 
 <!-- Modal Tambah Anggaran -->
 {#if isAddModalOpen}
-    <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+    <Jendela class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm" judul="Buat Anggaran Baru" onTutup={() => isAddModalOpen = false}>
         <div class="bg-white dark:bg-slate-800 rounded-xl shadow-xl w-full max-w-sm overflow-hidden flex flex-col max-h-[90vh]">
             <div class="p-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50 dark:bg-slate-900">
                 <h3 class="font-black text-slate-800 dark:text-slate-100">Buat Anggaran Baru</h3>
@@ -178,5 +179,5 @@
                 </div>
             </form>
         </div>
-    </div>
+    </Jendela>
 {/if}

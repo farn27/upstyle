@@ -1,4 +1,5 @@
 <script>
+	import DaftarPintar from '$lib/components/ui/DaftarPintar.svelte';
 	import PageLayout from '$lib/components/PageLayout.svelte';
 	import PengadaanNav from '$lib/components/pengadaan/PengadaanNav.svelte';
 	import { rp, tgl } from '$lib/pengadaan';
@@ -26,21 +27,23 @@
 		<a href="{dasar}?status=belum-lunas" class="px-3 py-1.5 rounded-lg border {data.hanyaBelumLunas ? 'border-indigo-200 bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:border-indigo-800 dark:text-indigo-300' : 'border-slate-200 dark:border-slate-700 text-slate-500'}">Belum lunas</a>
 	</div>
 
-	<div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl overflow-x-auto">
+	<DaftarPintar data={data.tagihan} kolom={{ 'No. Faktur': 'nomorFaktur', 'Supplier': 'namaSupplier', 'PO': 'poNumber', 'Jatuh Tempo': 'jatuhTempo', 'Total': 'nominal', 'Sisa': (b) => Number(b.nominal || 0) - Number(b.sudahDibayar || 0), 'Status': 'status' }}>
+{#snippet children({ baris, judul })}
+<div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl overflow-x-auto">
 		<table class="w-full text-sm min-w-[820px]">
 			<thead class="bg-slate-50 dark:bg-slate-900 text-xs font-bold text-slate-500 dark:text-slate-400 text-left">
 				<tr>
-					<th class="py-2.5 px-4">No. Faktur</th>
-					<th class="py-2.5 px-4">Supplier</th>
-					<th class="py-2.5 px-4">PO</th>
-					<th class="py-2.5 px-4">Jatuh Tempo</th>
-					<th class="py-2.5 px-4 text-right">Total</th>
-					<th class="py-2.5 px-4 text-right">Sisa</th>
-					<th class="py-2.5 px-4">Status</th>
+					<th class="py-2.5 px-4">{@render judul('No. Faktur')}</th>
+					<th class="py-2.5 px-4">{@render judul('Supplier')}</th>
+					<th class="py-2.5 px-4">{@render judul('PO')}</th>
+					<th class="py-2.5 px-4">{@render judul('Jatuh Tempo')}</th>
+					<th class="py-2.5 px-4 text-right">{@render judul('Total')}</th>
+					<th class="py-2.5 px-4 text-right">{@render judul('Sisa')}</th>
+					<th class="py-2.5 px-4">{@render judul('Status')}</th>
 				</tr>
 			</thead>
 			<tbody class="divide-y divide-slate-100 dark:divide-slate-700">
-				{#each data.tagihan as t}
+				{#each baris as t}
 					{@const lewat = t.status !== 'LUNAS' && t.jatuhTempo < data.hariIni}
 					<tr>
 						<td class="py-2.5 px-4 font-bold text-slate-800 dark:text-slate-100">{t.nomorFaktur}</td>
@@ -57,4 +60,6 @@
 			</tbody>
 		</table>
 	</div>
+{/snippet}
+</DaftarPintar>
 </PageLayout>

@@ -1,7 +1,7 @@
 <script>
     import { page } from '$app/stores';
     import { goto } from '$app/navigation';
-    import { toastPesan } from '$lib/notifStore';
+    import { toastPesan, kabari } from '$lib/notifStore';
     import { contextMap } from '$lib/bussinesConfig';
     import { deserialize } from '$app/forms';
     import { DAFTAR_JENIS, JENIS_PRODUK, JENIS_DIJUAL, normalisasiJenis } from '$lib/jenisProduk';
@@ -80,12 +80,12 @@
     }
 
     async function handleUpdate() {
-        if (!formBody.nama) return alert("Nama produk wajib diisi lurd!");
+        if (!formBody.nama) return kabari("Nama produk wajib diisi");
 
         // Validasi varian: namaVariasi tidak boleh kosong
         if (variants.length > 0) {
             const invalid = variants.some(v => !v.namaVariasi?.trim());
-            if (invalid) return alert("Semua nama varian wajib diisi!");
+            if (invalid) return kabari("Semua nama varian wajib diisi!");
         }
 
         loading = true;
@@ -129,10 +129,10 @@
                 toastPesan.set("✅ PERUBAHAN BERHASIL DISIMPAN!");
                 goto(`/finance/${slug}/produk`, { invalidateAll: true });
             } else {
-                alert(`Gagal: ${result.data?.message || 'Terjadi kesalahan'}`);
+                kabari(`Gagal: ${result.data?.message || 'Terjadi kesalahan'}`);
             }
         } catch (err) {
-            alert("Terjadi kesalahan jaringan.");
+            kabari("Terjadi kesalahan jaringan.");
         } finally {
             loading = false;
         }

@@ -1,0 +1,13 @@
+# Uptime Kuma: memeriksa Bizgrow tiap menit dan memberi kabar saat mati.
+# Jangan dipasang di VPS yang berisi database Bizgrow: kalau VPS itu mati, pemantaunya ikut mati.
+services:
+  uptime-kuma:
+    image: louislam/uptime-kuma:2
+    container_name: uptime-kuma
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3001:3001" # hanya dari mesin ini; buka lewat terowongan SSH (lihat README)
+    volumes:
+      - uptime-kuma:/app/data
+volumes:
+  uptime-kuma:

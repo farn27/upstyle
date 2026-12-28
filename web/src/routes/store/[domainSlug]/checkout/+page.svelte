@@ -1,4 +1,5 @@
 <script>
+    import PilihWilayah from '$lib/components/ui/PilihWilayah.svelte';
     import { cart } from '../../cartStore';
     import { onMount } from 'svelte';
     import { enhance } from '$app/forms';
@@ -76,6 +77,7 @@
                     <div>
                         <label for="shippingAddress" class="block text-sm font-medium text-slate-700 mb-1">Alamat Lengkap Pengiriman</label>
                         <textarea id="shippingAddress" name="shippingAddress" rows="3" required class="w-full rounded-lg border-slate-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500" placeholder="Jl. Sudirman No. 123..."></textarea>
+                            <PilihWilayah untuk="shippingAddress" />
                     </div>
 
                     <div class="pt-6 mt-6 border-t border-slate-100">

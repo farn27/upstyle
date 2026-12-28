@@ -1,4 +1,6 @@
 <script>
+    import PilihWilayah from '$lib/components/ui/PilihWilayah.svelte';
+    import { kabari } from '$lib/notifStore';
     import { goto } from '$app/navigation';
     import { fade } from 'svelte/transition';
     import { onMount } from 'svelte';
@@ -167,22 +169,22 @@
 
     async function submitKaryawan() {
         if (!String(formKaryawan.full_name || '').trim()) {
-            alert('⚠️ Nama lengkap wajib diisi.');
+            kabari('Nama lengkap wajib diisi.');
             return;
         }
 
         if (!String(formKaryawan.position || '').trim()) {
-            alert('⚠️ Jabatan wajib diisi.');
+            kabari('Jabatan wajib diisi.');
             return;
         }
 
         if (formKaryawan.password && String(formKaryawan.password).length < 6) {
-            alert('⚠️ Password minimal 6 karakter.');
+            kabari('Password minimal 6 karakter.');
             return;
         }
 
         if (formKaryawan.pin && !/^\d{4,6}$/.test(String(formKaryawan.pin))) {
-            alert('⚠️ PIN harus 4–6 digit angka.');
+            kabari('PIN harus 4–6 digit angka.');
             return;
         }
 
@@ -208,11 +210,11 @@
             if (result.success) {
                 window.location.href = `/finance/${data.unit.slug}/hr?pesan=${encodeURIComponent(result.message)}`;
             } else {
-                alert('❌ Gagal: ' + result.message);
+                kabari('Gagal: ' + result.message);
             }
         } catch (err) {
             console.error(err);
-            alert('❌ Error: Terjadi masalah pada koneksi server.');
+            kabari('Error: Terjadi masalah pada koneksi server.');
         } finally {
             loading = false;
         }
@@ -291,7 +293,8 @@
                 </div>
                 <div class="md:col-span-2 xl:col-span-3">
                     <label class="mb-1 block text-[9px] font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500">Alamat</label>
-                    <input bind:value={formKaryawan.address} class="w-full rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm font-semibold outline-none transition-all focus:border-indigo-500" placeholder="Alamat sesuai KTP" />
+                    <input id="alamat-karyawan" bind:value={formKaryawan.address} class="w-full rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm font-semibold outline-none transition-all focus:border-indigo-500" placeholder="Alamat sesuai KTP" />
+                    <PilihWilayah untuk="alamat-karyawan" />
                 </div>
             </div>
         </section>

@@ -1,4 +1,5 @@
 <script>
+    import { tanyaTeks } from '$lib/tanya.svelte.js';
     import { enhance } from '$app/forms';
     import { toastPesan } from '$lib/notifStore';
     import { page } from '$app/stores';
@@ -24,10 +25,8 @@
         if (json.success) {
             caption = json.caption;
             toastPesan.set('Caption AI berhasil dihasilkan');
-            setTimeout(() => toastPesan.set(''), 3000);
         } else {
             toastPesan.set('⚠️ Gagal menghasilkan caption');
-            setTimeout(() => toastPesan.set(''), 4000);
         }
     }
 </script>
@@ -44,10 +43,8 @@
             const result = await update();
             if (result?.success) {
                 toastPesan.set('Postingan berhasil dibuat');
-                setTimeout(() => toastPesan.set(''), 3000);
             } else if (result?.message) {
                 toastPesan.set('⚠️ ' + result.message);
-                setTimeout(() => toastPesan.set(''), 4000);
             }
         };
     }} class="space-y-4 bg-white dark:bg-slate-800 p-6 rounded-xl shadow">
@@ -80,7 +77,7 @@
                 {#if isSubmitting}Menyimpan...{:else}Buat Postingan{/if}
             </button>
             <button type="button" on:click={async (e) => {
-                const productName = prompt('Nama produk untuk AI caption');
+                const productName = await tanyaTeks('Nama produk untuk caption AI', { judul: 'Buat caption' });
                 if (!productName) return;
                 const formData = new FormData();
                 formData.append('productName', productName);
@@ -92,10 +89,8 @@
                 if (json.success) {
                     caption = json.caption;
                     toastPesan.set('Caption AI berhasil dihasilkan');
-                    setTimeout(() => toastPesan.set(''), 3000);
                 } else {
                     toastPesan.set('⚠️ Gagal menghasilkan caption');
-                    setTimeout(() => toastPesan.set(''), 4000);
                 }
             }} class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded">
                 AI Caption

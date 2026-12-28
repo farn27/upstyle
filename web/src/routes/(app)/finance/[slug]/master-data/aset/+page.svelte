@@ -1,4 +1,7 @@
 <script>
+    import DaftarPintar from '$lib/components/ui/DaftarPintar.svelte';
+    import { tanya } from '$lib/tanya.svelte.js';
+    import Jendela from '$lib/components/ui/Jendela.svelte';
     import { page } from '$app/stores';
     import { enhance } from '$app/forms';
     import SubNav from '$lib/components/SubNav.svelte';
@@ -37,17 +40,19 @@
 
     <!-- Assets List -->
     <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-sm overflow-hidden">
-        <div class="overflow-x-auto">
+        <DaftarPintar data={assets} kolom={{ 'Nama Aset': 'namaAset', 'Kategori': 'kategori', 'Tgl Perolehan': 'tanggalPerolehan', 'Nilai Perolehan': 'nilaiPerolehan', 'Umur (Thn)': 'umurEkonomis', 'Nilai Buku': 'nilaiBuku', 'Status': 'status' }}>
+{#snippet children({ baris, judul })}
+<div class="overflow-x-auto">
             <table class="w-full text-left border-collapse">
                 <thead class="bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 text-[10px] uppercase font-black text-slate-500 dark:text-slate-400 dark:text-slate-500">
                     <tr>
-                        <th class="py-3 px-4">Nama Aset</th>
-                        <th class="py-3 px-4">Kategori</th>
-                        <th class="py-3 px-4">Tgl Perolehan</th>
-                        <th class="py-3 px-4 text-right">Nilai Perolehan</th>
-                        <th class="py-3 px-4 text-center">Umur (Thn)</th>
-                        <th class="py-3 px-4 text-right">Nilai Buku</th>
-                        <th class="py-3 px-4 text-center">Status</th>
+                        <th class="py-3 px-4">{@render judul('Nama Aset')}</th>
+                        <th class="py-3 px-4">{@render judul('Kategori')}</th>
+                        <th class="py-3 px-4">{@render judul('Tgl Perolehan')}</th>
+                        <th class="py-3 px-4 text-right">{@render judul('Nilai Perolehan')}</th>
+                        <th class="py-3 px-4 text-center">{@render judul('Umur (Thn)')}</th>
+                        <th class="py-3 px-4 text-right">{@render judul('Nilai Buku')}</th>
+                        <th class="py-3 px-4 text-center">{@render judul('Status')}</th>
                         <th class="py-3 px-4 text-right">Aksi</th>
                     </tr>
                 </thead>
@@ -57,7 +62,7 @@
                             <td colspan="7" class="py-8 text-center text-slate-400 dark:text-slate-500">Belum ada data aset tetap.</td>
                         </tr>
                     {/if}
-                    {#each assets as a}
+                    {#each baris as a}
                         <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/50 dark:bg-slate-900 transition">
                             <td class="py-3 px-4 font-bold text-slate-800 dark:text-slate-100">{a.namaAset}</td>
                             <td class="py-3 px-4 text-slate-600 dark:text-slate-300">{a.kategori}</td>
@@ -74,7 +79,8 @@
                                 <button on:click={() => openEdit(a)} class="p-1.5 text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 rounded transition" title="Edit Aset">
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
                                 </button>
-                                <form action="?/deleteAsset" method="POST" use:enhance={() => {
+                                <form action="?/deleteAsset" method="POST" use:enhance={async ({ cancel }) => {
+                                    if (!await tanya('Hapus aset ini?')) { cancel(); return; }
                                     return async ({ result, update }) => {
                                         if (result.type === 'success') { addNotif('Aset dihapus', 'success'); }
                                         else { addNotif('Gagal menghapus', 'error'); }
@@ -82,7 +88,7 @@
                                     };
                                 }}>
                                     <input type="hidden" name="id" value={a.id}>
-                                    <button type="submit" class="p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded transition" title="Hapus Aset" on:click={(e) => { if(!confirm('Yakin ingin menghapus aset ini?')) e.preventDefault(); }}>
+                                    <button type="submit" class="p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded transition" title="Hapus Aset">
                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
                                     </button>
                                 </form>
@@ -92,12 +98,14 @@
                 </tbody>
             </table>
         </div>
+{/snippet}
+</DaftarPintar>
     </div>
 </div>
 
 <!-- Modal Tambah Aset -->
 {#if isAddModalOpen}
-    <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+    <Jendela class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm" judul="Tambah Aset Tetap" onTutup={() => isAddModalOpen = false}>
         <div class="bg-white dark:bg-slate-800 rounded-xl shadow-xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
             <div class="p-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50 dark:bg-slate-900">
                 <h3 class="font-black text-slate-800 dark:text-slate-100">Tambah Aset Tetap</h3>
@@ -179,12 +187,12 @@
                 </div>
             </form>
         </div>
-    </div>
+    </Jendela>
 {/if}
 
 <!-- Modal Edit Aset -->
 {#if isEditModalOpen && selectedAsset}
-    <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+    <Jendela class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm" judul="Edit Aset Tetap" onTutup={() => isEditModalOpen = false}>
         <div class="bg-white dark:bg-slate-800 rounded-xl shadow-xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
             <div class="p-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50 dark:bg-slate-900">
                 <h3 class="font-black text-slate-800 dark:text-slate-100">Edit Aset Tetap</h3>
@@ -277,5 +285,5 @@
                 </div>
             </form>
         </div>
-    </div>
+    </Jendela>
 {/if}

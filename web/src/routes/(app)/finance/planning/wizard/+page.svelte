@@ -1,4 +1,6 @@
 <script>
+  import { kabari } from '$lib/notifStore';
+  import Jendela from '$lib/components/ui/Jendela.svelte';
   import { ALL_BUSINESS_CATEGORIES } from '$lib/businessCategories.js';
   import { Sparkles, Lightbulb, CheckCircle, AlertCircle, ChevronRight, Wand2, X } from 'lucide-svelte';
 
@@ -87,8 +89,8 @@
   }
 
   async function nextStep() {
-    if (currentStep === 1 && (!form.namaBisnis || !form.kategori)) { alert('Nama bisnis dan kategori wajib diisi'); return; }
-    if (currentStep === 5 && !form.modalAwal) { alert('Modal awal wajib diisi'); return; }
+    if (currentStep === 1 && (!form.namaBisnis || !form.kategori)) { kabari('Nama bisnis dan kategori wajib diisi'); return; }
+    if (currentStep === 5 && !form.modalAwal) { kabari('Modal awal wajib diisi'); return; }
     await save();
     if (currentStep < TOTAL_STEPS) { currentStep++; aiSuggestions = []; aiHintField = ''; }
     // Langkah akhir: AI mengonfirmasi kelayakan rencana dulu; canvas baru dibuat setelah pengguna lanjut
@@ -519,7 +521,7 @@
 
 <!-- Apply Modal -->
 {#if showApplyModal}
-  <div class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+  <Jendela class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4" judul="Terapkan Business Plan" onTutup={() => showApplyModal=false}>
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden max-h-[90vh] flex flex-col">
       <div class="bg-gradient-to-r from-emerald-500 to-teal-600 p-5">
         <div class="flex items-center gap-3">
@@ -566,5 +568,5 @@
         </div>
       </div>
     </div>
-  </div>
+  </Jendela>
 {/if}

@@ -1,4 +1,6 @@
 <script>
+    import { tanya } from '$lib/tanya.svelte.js';
+    import Jendela from '$lib/components/ui/Jendela.svelte';
     import { enhance } from '$app/forms';
     import PageLayout from '$lib/components/PageLayout.svelte';
     import { fade } from 'svelte/transition';
@@ -62,10 +64,9 @@
                                 </p>
                             </div>
                         </button>
-                        <form method="POST" action="?/delete" use:enhance>
+                        <form method="POST" action="?/delete" use:enhance={async ({ cancel }) => { if (!await tanya('Hapus artikel ini?')) cancel(); }}>
                             <input type="hidden" name="id" value={article.id} />
                             <button type="submit"
-                                on:click|preventDefault={(e) => { if(confirm('Hapus artikel ini?')) e.target.closest('form').submit(); }}
                                 class="shrink-0 p-1.5 text-slate-300 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/20 rounded-lg transition">
                                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
@@ -91,7 +92,7 @@
 </PageLayout>
 
 {#if showModal}
-<div class="fixed inset-0 z-[500] bg-slate-900/70 flex items-center justify-center p-4" transition:fade={{duration:120}}>
+<Jendela class="fixed inset-0 z-[500] bg-slate-900/70 flex items-center justify-center p-4" judul="Tambah Artikel FAQ" onTutup={() => showModal = false}>
     <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-lg border border-slate-200 dark:border-slate-700">
         <div class="p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
             <p class="font-black text-sm text-slate-800 dark:text-white">Tambah Artikel FAQ</p>
@@ -124,5 +125,5 @@
             </div>
         </form>
     </div>
-</div>
+</Jendela>
 {/if}

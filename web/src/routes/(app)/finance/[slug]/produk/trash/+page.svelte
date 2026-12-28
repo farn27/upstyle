@@ -1,4 +1,5 @@
 <script>
+    import { kabari } from '$lib/notifStore';
     import { page } from '$app/stores';
     import { goto } from '$app/navigation';
     export let data;
@@ -15,7 +16,7 @@
             body: JSON.stringify({ action: 'restore', ids: [id] })
         }).then(async res => {
             if (res.ok) goto(`/finance/${slug}/produk`, { invalidateAll: true });
-            else alert((await res.json()).error || 'Gagal restore produk');
+            else kabari((await res.json()).error || 'Gagal restore produk');
         });
     }
 </script>

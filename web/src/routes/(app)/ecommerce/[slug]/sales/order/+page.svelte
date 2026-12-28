@@ -1,4 +1,5 @@
 <script>
+    import DaftarPintar from '$lib/components/ui/DaftarPintar.svelte';
     import { enhance } from '$app/forms';
     import PageLayout from '$lib/components/PageLayout.svelte';
     import PesanForm from '$lib/components/PesanForm.svelte';
@@ -29,16 +30,18 @@
     </div>
 
     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden" in:fade>
-        <table class="w-full text-left border-collapse">
+        <DaftarPintar data={orders} kolom={{ 'Nomor SO': 'orderNumber', 'Pelanggan': 'customer.nama', 'Total': 'totalAmount', 'Status': 'status' }} cari={['notes']}>
+{#snippet children({ baris, judul })}
+<table class="w-full text-left border-collapse">
             <thead class="bg-slate-50 dark:bg-slate-800 text-[9px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100 dark:border-slate-800">
                 <tr>
-                    <th class="px-5 py-3">Nomor SO</th><th class="px-5 py-3">Pelanggan</th>
-                    <th class="px-5 py-3 text-right">Total</th><th class="px-5 py-3 text-center">Status</th>
+                    <th class="px-5 py-3">{@render judul('Nomor SO')}</th><th class="px-5 py-3">{@render judul('Pelanggan')}</th>
+                    <th class="px-5 py-3 text-right">{@render judul('Total')}</th><th class="px-5 py-3 text-center">{@render judul('Status')}</th>
                     <th class="px-5 py-3 text-center">Aksi</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-50 dark:divide-slate-800">
-                {#each orders as order}
+                {#each baris as order}
                 <tr class="text-xs cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/40 transition"
                     on:click={() => expanded = expanded === order.id ? null : order.id}>
                     <td class="px-5 py-3 font-mono font-bold text-slate-700 dark:text-slate-300">{order.orderNumber}</td>
@@ -80,5 +83,7 @@
                 {/each}
             </tbody>
         </table>
+{/snippet}
+</DaftarPintar>
     </div>
 </PageLayout>

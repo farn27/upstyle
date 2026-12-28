@@ -1,4 +1,5 @@
 <script>
+    import Jendela from '$lib/components/ui/Jendela.svelte';
   import { fade } from 'svelte/transition';
   import { page } from '$app/stores';
   import { onMount } from 'svelte';
@@ -193,7 +194,7 @@
 
 <!-- Modal (Branch selection popup) -->
 {#if tampilModal}
-  <div class="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/40 backdrop-blur-sm" transition:fade={{duration: 100}}> 
+  <Jendela class="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/40 backdrop-blur-sm" judul="Hapus unit" onTutup={() => tampilModal = false}> 
     <div class="bg-white dark:bg-slate-900 w-full max-w-sm rounded-xl shadow-xl border border-slate-150 dark:border-slate-800 overflow-hidden">
         
         <div class="p-4 border-b border-slate-50 dark:border-slate-855 flex justify-between items-center bg-slate-50/50 dark:bg-slate-950/20">
@@ -236,7 +237,7 @@
             <p class="text-[8px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest tracking-[0.2em]">ERP BIZGROW SYSTEM</p>
         </div>
     </div>
-  </div>
+  </Jendela>
 {/if}
 
 <style>

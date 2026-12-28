@@ -1,4 +1,5 @@
 <script>
+  import { lupakanLuring } from '$lib/kasirLuring.js';
   import { browser } from '$app/environment';
   import "../../app.css";
   import { page } from '$app/stores';
@@ -128,10 +129,6 @@
         newUrl.searchParams.delete('pesan');
         goto(newUrl.pathname, { replaceState: true, noScroll: true, keepFocus: true });
       }
-
-      setTimeout(() => {
-        toastPesan.set('');
-      }, 3000);
     }
   }
 
@@ -293,7 +290,7 @@
             Pusat Bantuan
           </a>
           
-<form action="/auth/logout" method="POST">
+<form action="/auth/logout" method="POST" on:submit={lupakanLuring}>
             <button type="submit" class="w-full flex items-center gap-2 px-3 py-2 text-sm text-red-600 hover:bg-red-50 rounded-lg">
               <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
@@ -321,24 +318,13 @@
         <ChatAI 
             bind:isOpen={isChatOpen}
             dashboardData={data.allData}
-            userId={userId}  /> 
+            userId={userId}
+            tampilTombol={!/\/pos\/?$/.test($page.url.pathname)} />
         <QuickNav bind:isOpen={isQuickNavOpen} />
         <SidebarNav bind:isOpen={isSidebarOpen} />
     {/await}
 {/if}
 
-{#if $toastPesan}
-  <div class="fixed inset-0 flex items-end justify-center pb-12 z-[999] pointer-events-none">
-    <div 
-      in:fly={{ y: 50, duration: 300 }} 
-      out:fade 
-      class="pointer-events-auto bg-slate-900 text-white px-6 py-3 rounded-md shadow-2xl flex items-center gap-3"
-    >
-      <div class="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
-      <span class="text-sm font-medium">{$toastPesan}</span>
-    </div>
-  </div>
-{/if}
 {#if $navigating}
     <div class="fixed top-0 left-0 w-full h-1 bg-indigo-600 z-[9999] animate-pulse"></div>
 {/if}

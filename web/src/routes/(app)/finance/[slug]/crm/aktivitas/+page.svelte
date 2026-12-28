@@ -1,4 +1,5 @@
 <script>
+    import DaftarPintar from '$lib/components/ui/DaftarPintar.svelte';
     import { page } from '$app/stores';
     import SubNav from '$lib/components/SubNav.svelte';
 
@@ -43,19 +44,21 @@
                 <p class="text-xs text-slate-500 dark:text-slate-400 dark:text-slate-500 mt-1 max-w-sm">Catat setiap telepon, meeting, atau pesan WA dengan prospek/pelanggan Anda di sini.</p>
             </div>
         {:else}
-            <div class="overflow-x-auto">
+            <DaftarPintar data={aktivitasList} kolom={{ 'Tanggal': 'tanggal', 'Tipe': 'tipe', 'Kontak': 'contact.nama', 'Catatan': 'catatan' }} cari={['contact.perusahaan']}>
+{#snippet children({ baris, judul })}
+<div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse">
                     <thead>
                         <tr class="bg-slate-50/50 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-700">
-                            <th class="py-3 px-4 text-[10px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-wider">Tanggal</th>
-                            <th class="py-3 px-4 text-[10px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-wider">Tipe</th>
-                            <th class="py-3 px-4 text-[10px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-wider">Kontak</th>
-                            <th class="py-3 px-4 text-[10px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-wider">Catatan</th>
+                            <th class="py-3 px-4 text-[10px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-wider">{@render judul('Tanggal')}</th>
+                            <th class="py-3 px-4 text-[10px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-wider">{@render judul('Tipe')}</th>
+                            <th class="py-3 px-4 text-[10px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-wider">{@render judul('Kontak')}</th>
+                            <th class="py-3 px-4 text-[10px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-wider">{@render judul('Catatan')}</th>
                             <th class="py-3 px-4 text-right"></th>
                         </tr>
                     </thead>
                     <tbody class="text-xs divide-y divide-slate-100">
-                        {#each aktivitasList as row}
+                        {#each baris as row}
                             <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/50 dark:bg-slate-900 transition-colors">
                                 <td class="py-3 px-4 text-slate-500 dark:text-slate-400 dark:text-slate-500 font-medium whitespace-nowrap">
                                     {formatDate(row.tanggal)}
@@ -82,6 +85,8 @@
                     </tbody>
                 </table>
             </div>
+{/snippet}
+</DaftarPintar>
         {/if}
     </div>
 </div>

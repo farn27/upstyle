@@ -1,4 +1,7 @@
 <script>
+	import PilihWilayah from '$lib/components/ui/PilihWilayah.svelte';
+	import { tanya } from '$lib/tanya.svelte.js';
+	import Jendela from '$lib/components/ui/Jendela.svelte';
 	import { enhance } from '$app/forms';
 	import PageLayout from '$lib/components/PageLayout.svelte';
 	import PengadaanNav from '$lib/components/pengadaan/PengadaanNav.svelte';
@@ -24,8 +27,8 @@
 	const kosong = { id: 0, namaSupplier: '', contactName: '', phone: '', email: '', category: '', address: '', npwp: '', termPembayaran: 30 };
 
 	function kirim(/** @type {string} */ konfirmasi = '') {
-		return (/** @type {any} */ { cancel }) => {
-			if (konfirmasi && !confirm(konfirmasi)) return cancel();
+		return async (/** @type {any} */ { cancel }) => {
+			if (konfirmasi && !await tanya(konfirmasi)) return cancel();
 			sedangKirim = true;
 			return async (/** @type {any} */ { result, update }) => {
 				await update({ reset: false });
@@ -109,7 +112,7 @@
 </PageLayout>
 
 {#if modal}
-	<div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50" role="dialog" aria-modal="true" aria-labelledby="judulSupplier">
+	<Jendela class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50" judul="Data supplier" onTutup={() => (modal = null)}>
 		<form method="POST" action="?/simpan" use:enhance={kirim()} class="bg-white dark:bg-slate-800 rounded-xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-5 space-y-4">
 			<h2 id="judulSupplier" class="font-bold text-slate-800 dark:text-slate-100">{modal.id ? 'Ubah Supplier' : 'Tambah Supplier'}</h2>
 			<PesanForm {form} />
@@ -126,11 +129,11 @@
 				<div><label for="npwp" class={kelasLabel}>NPWP</label><input id="npwp" name="npwp" maxlength="30" value={modal.npwp} class={kelasInput} /></div>
 				<div><label for="termPembayaran" class={kelasLabel}>Termin bayar (hari)</label><input id="termPembayaran" type="number" name="termPembayaran" min="0" max="365" value={modal.termPembayaran ?? 30} class={kelasInput} /></div>
 			</div>
-			<div><label for="address" class={kelasLabel}>Alamat</label><textarea id="address" name="address" rows="2" maxlength="300" value={modal.address} class="{kelasInput} resize-none"></textarea></div>
+			<div><label for="address" class={kelasLabel}>Alamat</label><textarea id="address" name="address" rows="2" maxlength="300" value={modal.address} class="{kelasInput} resize-none"></textarea><PilihWilayah untuk="address" /></div>
 			<div class="flex justify-end gap-2">
 				<button type="button" class="px-4 py-2 text-sm font-bold text-slate-600 dark:text-slate-300" on:click={() => (modal = null)}>Batal</button>
 				<button class="px-4 py-2 rounded-lg text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-40" disabled={sedangKirim}>{sedangKirim ? 'Menyimpan...' : 'Simpan'}</button>
 			</div>
 		</form>
-	</div>
+	</Jendela>
 {/if}

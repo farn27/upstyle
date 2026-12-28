@@ -1,4 +1,5 @@
 <script>
+    import PilihWilayah from '$lib/components/ui/PilihWilayah.svelte';
     import { enhance } from '$app/forms';
     import { slide, fade } from 'svelte/transition';
     import { onMount } from 'svelte';
@@ -214,7 +215,8 @@
                                 </div>
                                 <div class="col-span-2">
                                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-2">Alamat Cabang</label>
-                                    <textarea name="alamat" rows="2" placeholder="Jl. Raya No. 123..." class="w-full px-4 py-3 bg-white dark:bg-slate-800 dark:bg-slate-900 dark:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"></textarea>
+                                    <textarea id="alamat-cabang" name="alamat" rows="2" placeholder="Jl. Raya No. 123..." class="w-full px-4 py-3 bg-white dark:bg-slate-800 dark:bg-slate-900 dark:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"></textarea>
+                            <PilihWilayah untuk="alamat-cabang" />
                                 </div>
                                 <div class="col-span-2 flex justify-end mt-2">
                                     <button type="submit" disabled={isSubmitting} class="px-6 py-3 bg-indigo-600 text-white rounded-xl font-bold shadow-md hover:bg-indigo-700 transition-all">
@@ -276,7 +278,8 @@
                                             </div>
                                             <div>
                                                 <label class="block text-[10px] font-bold text-slate-500 dark:text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-1.5">Alamat</label>
-                                                <textarea name="alamat" rows="2" class="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:bg-slate-900 dark:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-lg outline-none focus:border-indigo-500">{unit.alamat || ''}</textarea>
+                                                <textarea id="alamat-ubah" name="alamat" rows="2" class="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:bg-slate-900 dark:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-lg outline-none focus:border-indigo-500">{unit.alamat || ''}</textarea>
+                            <PilihWilayah untuk="alamat-ubah" />
                                             </div>
                                             <div class="flex gap-2 justify-end pt-2">
                                                 <button type="button" on:click={() => editingUnitId = null} class="px-3 py-1.5 text-xs font-bold text-slate-500 dark:text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 dark:text-slate-200">Batal</button>

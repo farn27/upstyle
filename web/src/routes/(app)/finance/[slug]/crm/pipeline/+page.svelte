@@ -1,6 +1,8 @@
 <script>
+    import Jendela from '$lib/components/ui/Jendela.svelte';
     import { page } from '$app/stores';
     import { enhance } from '$app/forms';
+    import PapanGeser from '$lib/components/ui/PapanGeser.svelte';
     import SubNav from '$lib/components/SubNav.svelte';
     import { addNotif } from '$lib/notifStore';
 
@@ -19,13 +21,18 @@
 
     let isAddModalOpen = false;
 
+    // Papan ini dan papan Pipeline Penjualan memakai data yang sama dengan nama tahap berbeda. Tahap yang tidak
+    // punya kolom di sini ditaruh di kolom terdekat (dulu kartunya hilang dari layar).
+    const TERDEKAT = { penawaran: 'negosiasi', closing: 'negosiasi' };
+    const tahap = (d) => (STAGES.some((s) => s.id === d.stage) ? d.stage : TERDEKAT[d.stage] || 'prospek');
+
     // Grouping deals
     $: columns = STAGES.map(stage => {
         return {
             ...stage,
             deals: dealsList.filter(d => {
                 if (stage.id === 'won') return d.status === 'won';
-                return d.stage === stage.id && d.status !== 'won' && d.status !== 'lost';
+                return tahap(d) === stage.id && d.status !== 'won' && d.status !== 'lost';
             })
         };
     });
@@ -33,81 +40,7 @@
     // Helper untuk menjumlahkan nilai pipeline per kolom
     const sumPipeline = (deals) => deals.reduce((acc, curr) => acc + Number(curr.nilai || 0), 0);
 
-    // --- DRAG AND DROP LOGIC ---
-    let draggedDealId = null;
-    let isUpdating = false;
-
-    function handleDragStart(e, dealId) {
-        draggedDealId = dealId;
-        e.dataTransfer.effectAllowed = 'move';
-        e.dataTransfer.setData('text/plain', dealId.toString());
-        
-        // Timeout sedikit agar elemen tetap terlihat saat didrag
-        setTimeout(() => {
-            e.target.classList.add('opacity-50');
-        }, 0);
-    }
-
-    function handleDragEnd(e) {
-        e.target.classList.remove('opacity-50');
-        draggedDealId = null;
-        const cols = document.querySelectorAll('.kanban-col');
-        cols.forEach(c => c.classList.remove('bg-indigo-50', 'dark:bg-indigo-900/20', 'border-indigo-300'));
-    }
-
-    function handleDragOver(e) {
-        e.preventDefault(); // Diperlukan untuk memperbolehkan drop
-        e.dataTransfer.dropEffect = 'move';
-    }
-
-    function handleDragEnter(e, colId) {
-        e.preventDefault();
-        const colEl = e.currentTarget;
-        colEl.classList.add('bg-indigo-50', 'dark:bg-indigo-900/20', 'border-indigo-300');
-    }
-
-    function handleDragLeave(e) {
-        const colEl = e.currentTarget;
-        colEl.classList.remove('bg-indigo-50', 'dark:bg-indigo-900/20', 'border-indigo-300');
-    }
-
-    function handleDrop(e, colId) {
-        e.preventDefault();
-        const colEl = e.currentTarget;
-        colEl.classList.remove('bg-indigo-50', 'dark:bg-indigo-900/20', 'border-indigo-300');
-        
-        const dealId = e.dataTransfer.getData('text/plain');
-        if (dealId && draggedDealId) {
-            updateDealStage(dealId, colId);
-        }
-    }
-
-    // Submit hidden form via JS
-    let updateForm;
-    let updateDealIdField;
-    let updateStageField;
-
-    function updateDealStage(dealId, newStage) {
-        if (isUpdating) return;
-        isUpdating = true;
-        
-        // Optimistic UI Update
-        const dealIndex = dealsList.findIndex(d => d.id.toString() === dealId.toString());
-        if (dealIndex > -1) {
-            dealsList[dealIndex].stage = newStage;
-            if (newStage === 'won') {
-                dealsList[dealIndex].status = 'won';
-            } else if (dealsList[dealIndex].status === 'won') {
-                dealsList[dealIndex].status = 'open';
-            }
-            dealsList = [...dealsList]; // Trigger reactivity
-        }
-
-        // Submit form
-        updateDealIdField.value = dealId;
-        updateStageField.value = newStage;
-        updateForm.requestSubmit();
-    }
+    $: isiPapan = Object.fromEntries(columns.map((c) => [c.id, c.deals]));
 </script>
 
 <div class="max-w-full overflow-x-hidden mx-auto py-6 px-4 space-y-6">
@@ -127,50 +60,29 @@
 
     <SubNav {slug} />
 
-    <!-- Form tersembunyi untuk update stage -->
-    <form method="POST" action="?/updateStage" bind:this={updateForm} class="hidden" use:enhance={() => {
-        return async ({ result }) => {
-            if (result.type === 'success') {
-                // Notifikasi toast (opsional, karena update optimistic sudah di UI)
-                // addNotif('Deal berhasil diperbarui', 'success');
-            } else {
-                addNotif('Gagal mengupdate deal', 'error');
-            }
-        };
-    }}>
-        <input type="hidden" name="dealId" bind:this={updateDealIdField} />
-        <input type="hidden" name="newStage" bind:this={updateStageField} />
-    </form>
-
     <div class="flex gap-4 overflow-x-auto pb-6 h-[calc(100vh-250px)] min-h-[500px]">
-        {#each columns as col}
-            <div class="w-[320px] min-w-[320px] flex flex-col bg-slate-50/50 dark:bg-slate-900/50 rounded-xl border border-slate-200 dark:border-slate-700 h-full overflow-hidden">
+        <PapanGeser kolom={STAGES.map((s) => ({ ...s, judul: s.title }))} isi={isiPapan} aksi="?/updateStage" kirim={(id, ke) => ({ dealId: String(id), newStage: ke })}
+            kelasKolom="w-[320px] min-w-[320px] flex flex-col bg-slate-50/50 dark:bg-slate-900/50 rounded-xl border border-slate-200 dark:border-slate-700 h-full overflow-hidden"
+            kelasDaftar="flex-1 overflow-y-auto p-3 space-y-3 rounded-b-xl"
+            kelasKartu="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-4 shadow-sm hover:shadow-md hover:border-indigo-300 transition-shadow cursor-grab active:cursor-grabbing group">
+            {#snippet kepala(col, deals)}
                 <!-- Header Kolom -->
                 <div class="p-3 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center bg-white dark:bg-slate-800">
                     <div class="flex items-center gap-2">
                         <div class="w-2.5 h-2.5 rounded-full {col.id === 'won' ? 'bg-emerald-500' : 'bg-indigo-500'}"></div>
                         <h3 class="font-black text-sm text-slate-800 dark:text-slate-100">{col.title}</h3>
                     </div>
-                    <span class="text-[10px] font-bold text-slate-400 dark:text-slate-500 bg-slate-100 dark:bg-slate-800/80 px-2 py-0.5 rounded-full">{col.deals.length}</span>
+                    <span class="text-[10px] font-bold text-slate-400 dark:text-slate-500 bg-slate-100 dark:bg-slate-800/80 px-2 py-0.5 rounded-full">{deals.length}</span>
                 </div>
                 
                 <!-- Total Nilai Kolom -->
                 <div class="px-4 py-2 bg-slate-100 dark:bg-slate-800/80/50 border-b border-slate-200 dark:border-slate-700/50">
                     <p class="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase">Potensi Nilai</p>
-                    <p class="font-mono font-bold text-slate-700 dark:text-slate-200">{rp(sumPipeline(col.deals))}</p>
+                    <p class="font-mono font-bold text-slate-700 dark:text-slate-200">{rp(sumPipeline(deals))}</p>
                 </div>
-
-                <!-- Kartu Deal -->
-                <div class="flex-1 overflow-y-auto p-3 space-y-3 kanban-col transition-colors duration-200 rounded-b-xl"
-                     on:dragover={handleDragOver}
-                     on:dragenter={(e) => handleDragEnter(e, col.id)}
-                     on:dragleave={handleDragLeave}
-                     on:drop={(e) => handleDrop(e, col.id)}>
-                    {#each col.deals as deal (deal.id)}
-                        <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-4 shadow-sm hover:shadow-md hover:border-indigo-300 transition cursor-grab active:cursor-grabbing group"
-                             draggable="true"
-                             on:dragstart={(e) => handleDragStart(e, deal.id)}
-                             on:dragend={handleDragEnd}>
+                {#if deals.length === 0}<p class="px-3 pt-3 text-xs font-semibold text-slate-400 dark:text-slate-500">Tarik kartu ke sini</p>{/if}
+            {/snippet}
+            {#snippet kartu(deal)}
                             <div class="flex justify-between items-start mb-2">
                                 <h4 class="font-bold text-sm text-slate-900 dark:text-white line-clamp-1 leading-tight group-hover:text-indigo-600 transition">{deal.namaDeal}</h4>
                             </div>
@@ -179,22 +91,13 @@
                                 <span class="text-[10px] uppercase font-bold text-slate-400 dark:text-slate-500 bg-slate-50 dark:bg-slate-900 px-2 py-1 rounded border border-slate-100 dark:border-slate-800">{deal.status}</span>
                                 <span class="font-mono font-bold text-slate-800 dark:text-slate-100 text-sm">{rp(deal.nilai)}</span>
                             </div>
-                        </div>
-                    {/each}
-                    
-                    {#if col.deals.length === 0}
-                        <div class="h-24 border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-lg flex items-center justify-center pointer-events-none">
-                            <span class="text-xs font-bold text-slate-400 dark:text-slate-500">Tarik kartu ke sini</span>
-                        </div>
-                    {/if}
-                </div>
-            </div>
-        {/each}
+            {/snippet}
+        </PapanGeser>
     </div>
 
     <!-- Modal Tambah Deal -->
     {#if isAddModalOpen}
-        <div class="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 transition-opacity">
+        <Jendela class="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 transition-opacity" judul="Tambah Deal / Prospek Baru" onTutup={() => isAddModalOpen = false}>
             <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden border border-slate-200 dark:border-slate-700 transform transition-all">
                 <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center bg-slate-50 dark:bg-slate-900">
                     <div>
@@ -264,6 +167,6 @@
                     </div>
                 </form>
             </div>
-        </div>
+        </Jendela>
     {/if}
 </div>

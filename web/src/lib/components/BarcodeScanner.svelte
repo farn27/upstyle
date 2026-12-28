@@ -1,10 +1,11 @@
 <script>
 	/**
 	 * Barcode Scanner Component
-	 * Pakai kamera browser (MediaDevices API) + BarcodeDetector API (Chrome/Edge)
-	 * Fallback: manual input field
+	 * Kamera + pembaca barcode dari $lib/pemindai.js (jalan di semua browser), dengan isian manual sebagai cadangan
 	 */
-	import { onMount, onDestroy, createEventDispatcher } from 'svelte';
+	import { onDestroy, createEventDispatcher } from 'svelte';
+
+	import { buatPemindai } from '$lib/pemindai.js';
 
 	const dispatch = createEventDispatcher();
 
@@ -16,12 +17,7 @@
 	let scanning = false;
 	let manualInput = '';
 	let error = '';
-	let supported = false;
 	let scanInterval = null;
-
-	onMount(async () => {
-		supported = 'BarcodeDetector' in window;
-	});
 
 	onDestroy(() => {
 		stopCamera();
@@ -36,16 +32,20 @@
 			stream = await navigator.mediaDevices.getUserMedia({
 				video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }
 			});
+			if (!active) return stopCamera(); // jendela ditutup selagi izin kamera ditanyakan
 			if (videoEl) {
 				videoEl.srcObject = stream;
 				await videoEl.play();
 			}
-
-			if (supported) {
-				detector = new window.BarcodeDetector({ formats: ['ean_13', 'ean_8', 'code_128', 'code_39', 'qr_code', 'upc_a'] });
-				scanning = true;
-				startScanning();
+			try {
+				detector ||= await buatPemindai();
+			} catch {
+				error = 'Pembaca barcode gagal dimuat. Ketik kodenya di bawah.';
+				return;
 			}
+			if (!active) return;
+			scanning = true;
+			startScanning();
 		} catch (err) {
 			if (err.name === 'NotAllowedError') {
 				error = 'Izin kamera ditolak. Aktifkan kamera di pengaturan browser.';
@@ -67,19 +67,22 @@
 	}
 
 	function startScanning() {
+		let sibuk = false; // satu gambar selesai dibaca dulu sebelum gambar berikutnya
+		clearInterval(scanInterval);
 		scanInterval = setInterval(async () => {
-			if (!scanning || !videoEl || videoEl.readyState < 2) return;
+			if (sibuk || !scanning || !videoEl || videoEl.readyState < 2) return;
+			sibuk = true;
 			try {
 				const barcodes = await detector.detect(videoEl);
-				if (barcodes.length > 0) {
+				if (barcodes.length > 0 && scanning) {
 					const code = barcodes[0].rawValue;
 					dispatch('scan', { barcode: code });
 					// Flash feedback
 					scanning = false;
 					setTimeout(() => { scanning = true; }, 1500); // debounce 1.5s
 				}
-			} catch { /* silent */ }
-		}, 300);
+			} catch { /* gambar belum siap; coba gambar berikutnya */ } finally { sibuk = false; }
+		}, 200);
 	}
 
 	function submitManual() {
@@ -99,7 +102,7 @@
 		<!-- Header -->
 		<div class="absolute top-4 left-4 right-4 flex items-center justify-between">
 			<h3 class="text-white font-black text-sm uppercase tracking-widest">Scan Barcode</h3>
-			<button on:click={() => dispatch('close')}
+			<button on:click={() => dispatch('close')} aria-label="Tutup pemindai"
 				class="p-2 bg-white/10 rounded-xl text-white hover:bg-white/20 transition">
 				<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
@@ -133,11 +136,6 @@
 				</div>
 			{/if}
 
-			{#if !supported && !error}
-				<div class="absolute inset-0 flex items-center justify-center bg-black/60 p-4">
-					<p class="text-yellow-300 text-xs text-center">Browser ini tidak mendukung BarcodeDetector API. Gunakan input manual di bawah.</p>
-				</div>
-			{/if}
 		</div>
 
 		<p class="text-white/50 text-xs mb-4 text-center">

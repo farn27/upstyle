@@ -1,4 +1,6 @@
 <script>
+    import DaftarPintar from '$lib/components/ui/DaftarPintar.svelte';
+    import Jendela from '$lib/components/ui/Jendela.svelte';
     import { enhance } from '$app/forms';
     import PageLayout from '$lib/components/PageLayout.svelte';
     import PesanForm from '$lib/components/PesanForm.svelte';
@@ -44,16 +46,18 @@
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6" in:fade>
         <!-- Ticket List -->
         <div class="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden">
-            <table class="w-full text-left border-collapse">
+            <DaftarPintar data={tickets} kolom={{ 'Tiket': 'subject', 'Pelanggan': 'customer.nama', 'Prioritas': (b) => ({ low: 1, medium: 2, high: 3, urgent: 4 })[String(b.priority).toLowerCase()] || 0, 'Status': 'status' }} cari={['ticketNumber']}>
+{#snippet children({ baris, judul })}
+<table class="w-full text-left border-collapse">
                 <thead class="bg-slate-50 dark:bg-slate-800 text-[9px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100 dark:border-slate-800">
                     <tr>
-                        <th class="px-4 py-3">Tiket</th><th class="px-4 py-3">Pelanggan</th>
-                        <th class="px-4 py-3 text-center">Prioritas</th><th class="px-4 py-3 text-center">Status</th>
+                        <th class="px-4 py-3">{@render judul('Tiket')}</th><th class="px-4 py-3">{@render judul('Pelanggan')}</th>
+                        <th class="px-4 py-3 text-center">{@render judul('Prioritas')}</th><th class="px-4 py-3 text-center">{@render judul('Status')}</th>
                         <th class="px-4 py-3 text-center">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-50 dark:divide-slate-800">
-                    {#each tickets as ticket}
+                    {#each baris as ticket}
                     <tr class="text-xs hover:bg-slate-50 dark:hover:bg-slate-800/40 transition cursor-pointer"
                         on:click={() => tiketId = tiketId === ticket.id ? null : ticket.id}>
                         <td class="px-4 py-3">
@@ -84,6 +88,8 @@
                     {/each}
                 </tbody>
             </table>
+{/snippet}
+</DaftarPintar>
         </div>
 
         <!-- Detail Panel -->
@@ -134,7 +140,7 @@
 
 <!-- Modal Buat Tiket -->
 {#if showModal}
-<div class="fixed inset-0 z-[500] bg-slate-900/70 flex items-center justify-center p-4" transition:fade={{duration:120}}>
+<Jendela class="fixed inset-0 z-[500] bg-slate-900/70 flex items-center justify-center p-4" judul="Buat Tiket Baru" onTutup={() => showModal = false}>
     <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-md border border-slate-200 dark:border-slate-700">
         <div class="p-5 border-b border-slate-100 dark:border-slate-800 flex justify-between">
             <p class="font-black text-sm uppercase">Buat Tiket Baru</p>
@@ -175,5 +181,5 @@
             </div>
         </form>
     </div>
-</div>
+</Jendela>
 {/if}

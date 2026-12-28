@@ -1,4 +1,6 @@
 <script>
+    import DaftarPintar from '$lib/components/ui/DaftarPintar.svelte';
+    import Jendela from '$lib/components/ui/Jendela.svelte';
     import { page } from '$app/stores';
     import SubNav from '$lib/components/SubNav.svelte';
 
@@ -78,19 +80,21 @@
                 <p class="text-xs text-slate-500 dark:text-slate-400 dark:text-slate-500 mt-1 max-w-sm">Transaksi penjualan, pengeluaran, atau jurnal manual akan tercatat otomatis di sini sebagai sistem pembukuan ganda (Double-Entry).</p>
             </div>
         {:else}
-            <div class="overflow-x-auto">
+            <DaftarPintar data={entries} kolom={{ 'Tanggal': 'tanggal', 'No Referensi': 'referensi', 'Keterangan': 'memo' }} cari={[(b) => (b.lines || []).map((l) => `${l.account?.kodeAkun} ${l.account?.namaAkun}`).join(' ')]}>
+{#snippet children({ baris, judul })}
+<div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse">
                     <thead>
                         <tr class="bg-slate-50/50 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-700">
-                            <th class="py-3 px-4 text-[10px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-wider w-32">Tanggal</th>
-                            <th class="py-3 px-4 text-[10px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-wider">No Referensi</th>
-                            <th class="py-3 px-4 text-[10px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-wider w-64">Keterangan</th>
+                            <th class="py-3 px-4 text-[10px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-wider w-32">{@render judul('Tanggal')}</th>
+                            <th class="py-3 px-4 text-[10px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-wider">{@render judul('No Referensi')}</th>
+                            <th class="py-3 px-4 text-[10px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-wider w-64">{@render judul('Keterangan')}</th>
                             <th class="py-3 px-4 text-[10px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-wider text-right w-40">Debit</th>
                             <th class="py-3 px-4 text-[10px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-wider text-right w-40">Kredit</th>
                         </tr>
                     </thead>
                     <tbody class="text-xs divide-y divide-slate-100">
-                        {#each entries as entry}
+                        {#each baris as entry}
                             <!-- Baris Header Jurnal -->
                             <tr class="bg-slate-50/30 dark:bg-slate-900/30">
                                 <td class="py-3 px-4 align-top font-medium text-slate-600 dark:text-slate-300">
@@ -131,13 +135,15 @@
                     </tbody>
                 </table>
             </div>
+{/snippet}
+</DaftarPintar>
         {/if}
     </div>
 </div>
 
 <!-- Add Manual Journal Modal -->
 {#if isAddModalOpen}
-    <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+    <Jendela class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm" judul="Buat Jurnal Manual" onTutup={() => isAddModalOpen = false}>
         <div class="bg-white dark:bg-slate-800 rounded-xl shadow-xl w-full max-w-3xl overflow-hidden flex flex-col max-h-[90vh]">
             <div class="p-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50 dark:bg-slate-900">
                 <h3 class="font-black text-slate-800 dark:text-slate-100">Buat Jurnal Manual</h3>
@@ -218,5 +224,5 @@
                 </div>
             </form>
         </div>
-    </div>
+    </Jendela>
 {/if}

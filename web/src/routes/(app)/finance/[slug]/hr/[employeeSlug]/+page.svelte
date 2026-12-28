@@ -1,4 +1,5 @@
 <script>
+    import { tanya } from '$lib/tanya.svelte.js';
     import { fade } from 'svelte/transition';
     import { onMount } from 'svelte';
 
@@ -162,7 +163,7 @@
 
     /** @param {number|string} id */
     async function deleteComponent(id) {
-        if (!confirm('Hapus komponen gaji ini?')) return;
+        if (!await tanya('Hapus komponen gaji ini?')) return;
 
         saving = true;
         message = '';

@@ -41,7 +41,8 @@ const SECURITY_HEADERS = {
 	'X-Frame-Options': 'DENY',
 	'X-XSS-Protection': '1; mode=block',
 	'Referrer-Policy': 'strict-origin-when-cross-origin',
-	'Permissions-Policy': 'camera=(), microphone=(self), geolocation=()',
+	// Kamera dipakai pemindai barcode di kasir; situs lain yang disematkan tetap tidak boleh memakainya
+	'Permissions-Policy': 'camera=(self), microphone=(self), geolocation=()',
 	'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
 	// CSP minimal yang tidak mengganggu script/style yang ada: larang plugin (<object>),
 	// cegah <base> disuntik, dan larang halaman di-iframe situs lain (clickjacking).

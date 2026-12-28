@@ -1,9 +1,11 @@
 <script>
+    import { tanya } from '$lib/tanya.svelte.js';
     import { page } from '$app/stores';
     import { enhance } from '$app/forms';
     import { goto, invalidateAll } from '$app/navigation'; 
     import { onMount } from 'svelte'; 
     import { financeUpdate } from '$lib/realtimeStore';
+    import { unduhExcel } from '$lib/ekspor';
     import { toastPesan, showRedDot } from '$lib/notifStore';
     import { formatRupiah } from '$lib/rupiah.js';
 
@@ -168,12 +170,11 @@
                 }
             });
             doc.save(`Jurnal_${$page.params.slug}_${new Date().getTime()}.pdf`);
-        } catch (error) { console.error("Gagal ekspor PDF:", error); toastPesan.set('PDF gagal dibuat. Coba lagi.'); setTimeout(() => toastPesan.set(''), 3000); }
+        } catch (error) { console.error("Gagal ekspor PDF:", error); toastPesan.set('PDF gagal dibuat. Coba lagi.'); }
     }
 
     // --- 4. EXPORT EXCEL ---
     async function exportExcel() {
-        const XLSX = await import('xlsx');
         const dataToExport = sortedTransactions.map(trx => {
             const { isMasuk, isKeluar } = getKategoriInfo(trx);
             return {
@@ -188,10 +189,9 @@
             };
         });
 
-        const ws = XLSX.utils.json_to_sheet(dataToExport);
-        const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, ws, "Jurnal Transaksi");
-        XLSX.writeFile(wb, `Laporan_${$page.params.slug}_${new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' })}.xlsx`);
+        try {
+            await unduhExcel(dataToExport, `Laporan_${$page.params.slug}_${new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' })}.xlsx`, 'Jurnal Transaksi');
+        } catch (e) { console.error('Gagal ekspor Excel:', e); toastPesan.set('Gagal membuat file Excel. Coba lagi.'); }
     }
 
     // --- 5. SALDO BERJALAN (BARU) ---
@@ -279,13 +279,11 @@
                 showRedDot.set(true);
 
                 // Auto-clear toast setelah 3 detik (sama seperti logic URL kamu lurd)
-                setTimeout(() => toastPesan.set(''), 3000);
             }
 
             if (result.type === 'error' || result.type === 'failure') {
                 data.transactions = backup;
                 toastPesan.set(result.data?.message || "Gagal menghapus!");
-                setTimeout(() => toastPesan.set(''), 3000);
             }
             
             // update() akan memicu load ulang riwayatGlobal di layout
@@ -410,7 +408,7 @@
                             <div class="mt-2 pl-12 flex items-center gap-4 text-[11px] font-bold">
                                 <a href={`/api/invoice/${trx.id}?type=manual`} target="_blank" class="text-slate-500">Invoice</a>
                                 <form method="POST" action="?/delete" class="ml-auto"
-                                      use:enhance={({ cancel }) => { if (!confirm('Hapus transaksi ini?')) { cancel(); return; } return hapusEnhance(trx); }}>
+                                      use:enhance={async ({ cancel }) => { if (!await tanya('Hapus transaksi ini?')) { cancel(); return; } return hapusEnhance(trx); }}>
                                     <input type="hidden" name="id" value={trx.id}>
                                     <button class="text-rose-500">Hapus</button>
                                 </form>
@@ -520,7 +518,7 @@
                                   <form 
     method="POST" 
     action="?/delete" 
-    use:enhance={() => hapusEnhance(trx)}
+    use:enhance={async ({ cancel }) => { if (!await tanya('Hapus transaksi ini?')) { cancel(); return; } return hapusEnhance(trx); }}
 >
     <input type="hidden" name="id" value={trx.id}>
     <button class="text-slate-300 hover:text-rose-500 transition-colors">

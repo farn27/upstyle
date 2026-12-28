@@ -1,7 +1,9 @@
 <script>
+    import { tanya } from '$lib/tanya.svelte.js';
     import { onMount, onDestroy } from 'svelte';
     import { page } from '$app/stores'; 
-    import { toastPesan } from '$lib/notifStore';
+    import { unduhExcel } from '$lib/ekspor';
+    import { toastPesan, kabari } from '$lib/notifStore';
     import { invalidateAll, goto } from '$app/navigation';
     import { browser } from '$app/environment';
     import PageLayout from '$lib/components/PageLayout.svelte';
@@ -60,7 +62,7 @@
 
     async function bulkSoftDelete() {
         if (selectedProducts.size === 0) return;
-        if (!confirm(`Hapus ${selectedProducts.size} produk ke Sampah?`)) return;
+        if (!await tanya(`Hapus ${selectedProducts.size} produk ke Sampah?`)) return;
 
         const res = await fetch(`/finance/${slug}/produk`, {
             method: 'PATCH',
@@ -75,7 +77,7 @@
             setTimeout(() => bulkMessage = '', 3000);
         } else {
             const err = await res.json();
-            alert(err.error || 'Gagal memindahkan produk ke Sampah');
+            kabari(err.error || 'Gagal memindahkan produk ke Sampah');
         }
     }
 
@@ -95,7 +97,7 @@
             setTimeout(() => bulkMessage = '', 3000);
         } else {
             const err = await res.json();
-            alert(err.error || 'Gagal restore produk');
+            kabari(err.error || 'Gagal restore produk');
         }
     }
 
@@ -137,7 +139,6 @@
 
     async function exportToExcel() {
         try {
-            const XLSX = await import('xlsx');
             const dataToExport = [];
             
             products.forEach(p => {
@@ -169,19 +170,11 @@
                 }
             });
 
-            const worksheet = XLSX.utils.json_to_sheet(dataToExport);
-            const workbook = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(workbook, worksheet, 'Katalog Produk');
-            const max_keys = Object.keys(dataToExport[0] || {});
-            worksheet['!cols'] = max_keys.map(key => ({
-                wch: Math.max(...dataToExport.map(row => (row[key] || '').toString().length), key.length) + 3
-            }));
-            XLSX.writeFile(workbook, `Katalog_Produk_${unitAktif?.namaUnit?.replace(/[\s\-\/]+/g, '_') || 'Unit'}.xlsx`);
+            await unduhExcel(dataToExport, `Katalog_Produk_${unitAktif?.namaUnit?.replace(/[\s\-\/]+/g, '_') || 'Unit'}.xlsx`, 'Katalog Produk');
             toastPesan.set("✅ Katalog diexport ke Excel!");
-            setTimeout(() => toastPesan.set(""), 3000);
         } catch (e) {
             console.error("Gagal export:", e);
-            alert("Terjadi kesalahan saat mengekspor data ke Excel.");
+            kabari("Terjadi kesalahan saat mengekspor data ke Excel.");
         }
     }
 
@@ -192,7 +185,7 @@
     }
 
     async function handleDelete(id) {
-        if (!confirm("Hapus produk ini ke Sampah?")) return;
+        if (!await tanya("Hapus produk ini ke Sampah?")) return;
 
         const res = await fetch(`/finance/${slug}/produk`, {
             method: 'PATCH',
@@ -203,10 +196,9 @@
         if (res.ok) {
             await invalidateAll();
             toastPesan.set("PRODUK DIPINDAHKAN KE SAMPAH!");
-            setTimeout(() => toastPesan.set(""), 3000);
         } else {
             const err = await res.json();
-            alert(err.error || 'Gagal memindahkan produk ke Sampah');
+            kabari(err.error || 'Gagal memindahkan produk ke Sampah');
         }
     }
 

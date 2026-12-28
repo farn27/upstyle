@@ -1,4 +1,5 @@
 <script>
+    import { kabari } from '$lib/notifStore';
     import { onMount } from 'svelte';
     import { get } from 'svelte/store';
     import { goto } from '$app/navigation';
@@ -27,8 +28,7 @@
 
     function addToCart(product) {
         cart.add(product);
-        // Tampilkan notifikasi kecil via UI state jika perlu (misal toast)
-        alert(`${product.nama} ditambahkan ke keranjang`);
+        kabari(`${product.nama} ditambahkan ke keranjang`, 'success');
     }
 </script>
 

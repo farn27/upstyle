@@ -1,4 +1,5 @@
 <script>
+    import DaftarPintar from '$lib/components/ui/DaftarPintar.svelte';
     import { enhance } from '$app/forms';
     import PageLayout from '$lib/components/PageLayout.svelte';
     import PesanForm from '$lib/components/PesanForm.svelte';
@@ -21,16 +22,18 @@
                 + Buat Landing Page
             </a>
         </div>
-        <table class="w-full text-left border-collapse">
+        <DaftarPintar data={leads} kolom={{ 'Nama': 'first_name', 'Email / Telepon': 'email', 'Sumber': 'landing_page_title', 'Tanggal': 'created_at', 'Status': 'is_transferred_to_crm' }} cari={['last_name', 'phone']}>
+{#snippet children({ baris, judul })}
+<table class="w-full text-left border-collapse">
             <thead class="bg-slate-50 dark:bg-slate-800 text-[9px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100 dark:border-slate-800">
                 <tr>
-                    <th class="px-5 py-3">Nama</th><th class="px-5 py-3">Email / Telepon</th>
-                    <th class="px-5 py-3">Sumber</th><th class="px-5 py-3 text-center">Tanggal</th>
-                    <th class="px-5 py-3 text-center">Status</th><th class="px-5 py-3 text-center">Aksi</th>
+                    <th class="px-5 py-3">{@render judul('Nama')}</th><th class="px-5 py-3">{@render judul('Email / Telepon')}</th>
+                    <th class="px-5 py-3">{@render judul('Sumber')}</th><th class="px-5 py-3 text-center">{@render judul('Tanggal')}</th>
+                    <th class="px-5 py-3 text-center">{@render judul('Status')}</th><th class="px-5 py-3 text-center">Aksi</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-50 dark:divide-slate-800">
-                {#each leads as lead}
+                {#each baris as lead}
                 <tr class="text-xs hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
                     <td class="px-5 py-3 font-bold text-slate-800 dark:text-slate-200">
                         {[lead.first_name, lead.last_name].filter(Boolean).join(' ') || '—'}
@@ -69,5 +72,7 @@
                 {/each}
             </tbody>
         </table>
+{/snippet}
+</DaftarPintar>
     </div>
 </PageLayout>

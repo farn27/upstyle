@@ -1,4 +1,5 @@
 <script>
+    import Jendela from '$lib/components/ui/Jendela.svelte';
     import { page } from '$app/stores';
     import { enhance } from '$app/forms';
     import { fade, scale } from 'svelte/transition';
@@ -103,7 +104,7 @@
 
 <!-- Close Modal -->
 {#if isCloseModalOpen}
-    <div in:fade="{{ duration: 150 }}" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <Jendela class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4" judul="Kunci Periode Pembukuan" onTutup={() => isCloseModalOpen = false}>
         <div in:scale class="bg-white dark:bg-slate-800 rounded-xl w-full max-w-sm shadow-xl overflow-hidden border border-slate-100 dark:border-slate-800">
             <div class="px-6 py-4 border-b border-slate-50 dark:border-slate-800 flex items-center justify-between">
                 <h3 class="font-black text-slate-900 dark:text-white uppercase text-xs tracking-wider">🔒 Kunci Periode Pembukuan</h3>
@@ -129,5 +130,5 @@
                 </div>
             </form>
         </div>
-    </div>
+    </Jendela>
 {/if}

@@ -14,6 +14,8 @@ const config = {
 
   kit: {
     adapter: useNodeAdapter ? adapterNode({ out: 'build', precompress: true }) : adapterAuto(),
+    // Didaftarkan sendiri oleh halaman kasir (src/lib/kasirLuring.js), bukan di semua halaman
+    serviceWorker: { register: false },
     // CSRF: pemeriksaan bawaan dimatikan di sini karena dikerjakan src/hooks.server.js dengan aturan yang sama
     // (lib/server/cekAsal.js), supaya unggah foto dari aplikasi Android tidak ikut ditolak. Jangan hapus salah satunya.
     csrf: { trustedOrigins: ['*'] }

@@ -1,4 +1,5 @@
 <script>
+	import { tanya } from '$lib/tanya.svelte.js';
 	/**
 	 * Editor profil kasir: pilih jenis usaha, susun dengan AI, atur meja, dapur, antrean, biaya, dan isian khas.
 	 * Perubahan berupa draf sampai tombol "Simpan kasir" ditekan.
@@ -56,8 +57,8 @@
 	function ubah() {
 		draf = true;
 	}
-	function pilihProfil(/** @type {string} */ id) {
-		if (draf && !confirm('Perubahan yang belum disimpan akan diganti. Lanjut?')) return;
+	async function pilihProfil(/** @type {string} */ id) {
+		if (draf && !await tanya('Perubahan yang belum disimpan akan diganti. Lanjut?')) return;
 		profil = id;
 		p = pengaturanBawaan(id);
 		draf = true;
@@ -341,7 +342,7 @@
 		</form>
 
 		{#if profilPos}
-			<form method="POST" action="?/hapusProfil" use:enhance={() => async ({ update }) => { await update(); batal(); }} onsubmit={(/** @type {SubmitEvent} */ e) => { if (!confirm('Kembalikan ke kasir standar? Meja, dapur, dan isian khas tidak dipakai lagi.')) e.preventDefault(); }}>
+			<form method="POST" action="?/hapusProfil" use:enhance={async ({ cancel }) => { if (!await tanya('Kembalikan ke kasir standar? Meja, dapur, dan isian khas tidak dipakai lagi.')) { cancel(); return; } return async ({ update }) => { await update(); batal(); }; }}>
 				<button type="submit" class="text-xs font-bold text-red-500 underline">Kembali ke kasir standar</button>
 			</form>
 		{/if}

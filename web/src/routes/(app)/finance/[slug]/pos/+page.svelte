@@ -1,4 +1,7 @@
 <script>
+    import { tanya } from '$lib/tanya.svelte.js';
+    import { kabari } from '$lib/notifStore';
+    import Jendela from '$lib/components/ui/Jendela.svelte';
     import { goto, invalidateAll } from '$app/navigation';
     import { enhance } from '$app/forms';
     import { page } from '$app/stores';
@@ -12,10 +15,18 @@
     import { hitungBiayaTambahan, LABEL_JENIS_PESANAN, cekIsianWajib, PROFIL_POS } from '$lib/posProfil';
     import KasirDesktop from '$lib/components/pos/KasirDesktop.svelte';
     import { antreanKasir, bacaPrinter, dataKatalog, dataStruk, nomorOrderBaru, simpanOffline } from '$lib/desktopKasir';
+    import AntreanOffline from '$lib/components/pos/AntreanOffline.svelte';
+    import { siapkanLuring } from '$lib/kasirLuring.js';
     import { panggilDesktop } from '$lib/tauri';
     export let data;
 
-    // --- Aplikasi desktop: struk langsung ke printer, penjualan tetap jalan saat internet mati ---
+    // --- Penjualan tetap jalan saat internet mati (desktop dan browser) ---
+    let daring = true;
+    let showAntrean = false;
+    $: belumTerkirim = $antreanKasir.filter((t) => t.slug === $page.params.slug);
+    $: if (showAntrean && !belumTerkirim.length && daring) showAntrean = false;
+
+    // --- Aplikasi desktop: struk langsung ke printer ---
     /** null = browser biasa atau aplikasi desktop versi lama → perilaku lama */
     /** @type {import('$lib/desktopKasir').PengaturanPrinter | null} */
     let printer = null;
@@ -88,8 +99,8 @@
         kabar(`Bill untuk ${nama} — tambahkan pesanan lalu Simpan`);
     }
 
-    function bukaBill(b) {
-        if (cart.length && !billAktif && !confirm('Keranjang sekarang akan diganti dengan pesanan bill ini. Lanjut?')) return;
+    async function bukaBill(b) {
+        if (cart.length && !billAktif && !await tanya('Keranjang sekarang akan diganti dengan pesanan bill ini. Lanjut?')) return;
         /** @type {Map<string, any>} */
         const gabung = new Map();
         for (const it of b.items) {
@@ -112,10 +123,10 @@
     }
 
     async function simpanBill(kirim) {
-        if (cart.length === 0) return alert('Pesanan masih kosong');
+        if (cart.length === 0) return kabari('Pesanan masih kosong');
         if (!tableNumber && !customerName.trim()) {
             if (pp.meja.aktif) { showDenah = true; return; }
-            return alert(`Isi nama untuk ${pp.labelBill.toLowerCase()} ini`);
+            return kabari(`Isi nama untuk ${pp.labelBill.toLowerCase()} ini`);
         }
         sibukBill = true;
         try {
@@ -135,7 +146,7 @@
             });
             const j = await r.json().catch(() => ({}));
             if (!r.ok) {
-                alert(j.error || 'Bill gagal disimpan');
+                kabari(j.error || 'Bill gagal disimpan');
                 if (r.status === 409) await muatBill();
                 return;
             }
@@ -152,16 +163,16 @@
         }
     }
 
-    function batalkanBillAktif() {
+    async function batalkanBillAktif() {
         if (!billAktif) return;
-        if (!confirm(`Batalkan bill ${billAktif.meja ? 'meja ' + billAktif.meja : billAktif.nama}? Pesanan di dapur ikut dibatalkan.`)) return;
+        if (!await tanya(`Batalkan bill ${billAktif.meja ? 'meja ' + billAktif.meja : billAktif.nama}? Pesanan di dapur ikut dibatalkan.`)) return;
         const id = billAktif.id;
         openWithPinCheck(async () => {
             const r = await fetch(`/finance/${$page.params.slug}/pos/bill`, {
                 method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ aksi: 'batal', id })
             });
             const j = await r.json().catch(() => ({}));
-            if (!r.ok) return alert(j.error || 'Gagal membatalkan bill');
+            if (!r.ok) return kabari(j.error || 'Gagal membatalkan bill');
             lepasBill();
             kabar('Bill dibatalkan');
             await muatBill();
@@ -224,7 +235,7 @@
     async function submitRetur() {
         openWithPinCheck(async () => {
         const itemsToReturn = returItems.filter(i => i.qty_returned > 0);
-        if (itemsToReturn.length === 0) return alert('Pilih minimal 1 barang untuk diretur');
+        if (itemsToReturn.length === 0) return kabari('Pilih minimal 1 barang untuk diretur');
         
         isSubmittingRetur = true;
         try {
@@ -243,15 +254,15 @@
                 })
             });
             if (res.ok) {
-                alert('Retur berhasil diproses');
+                kabari('Retur berhasil diproses');
                 showReturModal = false;
                 selectedOrderForRetur = null;
             } else {
                 const err = await res.json();
-                alert(err.error || 'Gagal retur');
+                kabari(err.error || 'Gagal retur');
             }
         } catch (e) {
-            alert(e.message);
+            kabari(e.message);
         } finally {
             isSubmittingRetur = false;
         }
@@ -446,7 +457,7 @@
             return;
         }
         if (product && newQty > product.stok) {
-            alert(`Stok tidak mencukupi! Maksimal: ${product.stok}`);
+            kabari(`Stok tidak mencukupi! Maksimal: ${product.stok}`);
             return;
         }
         cart = cart.map(item =>
@@ -458,9 +469,9 @@
         cart = cart.filter(item => item.id !== id);
     }
 
-    function clearCart() {
+    async function clearCart() {
         if (cart.length === 0) return;
-        if (confirm("Kosongkan seluruh keranjang?")) {
+        if (await tanya("Kosongkan seluruh keranjang?")) {
             cart = [];
         }
     }
@@ -477,13 +488,13 @@
             const data = await res.json();
             if (res.ok) {
                 appliedVoucher = data.voucher;
-                alert(`Voucher ${data.voucher.code} berhasil digunakan!`);
+                kabari(`Voucher ${data.voucher.code} berhasil digunakan!`);
             } else {
                 appliedVoucher = null;
-                alert("Gagal: " + (data.error || "Voucher tidak valid"));
+                kabari("Gagal: " + (data.error || "Voucher tidak valid"));
             }
         } catch (e) {
-            alert("Error: " + e.message);
+            kabari("Gagal: " + e.message);
         } finally {
             isApplyingVoucher = false;
         }
@@ -503,14 +514,14 @@
             if (product.stok > 0) {
                 cart = [...cart, { ...product, qty: 1 }];
             } else {
-                alert("Stok habis!");
+                kabari("Stok habis!");
             }
         }
     }
 
     // --- Hold / Recall Order ---
     function holdCurrentOrder() {
-        if (cart.length === 0) return alert("Keranjang kosong!");
+        if (cart.length === 0) return kabari("Keranjang kosong!");
         const newHold = {
             id: Date.now(),
             timestamp: new Date().toLocaleTimeString('id-ID'),
@@ -527,7 +538,7 @@
 
     function restoreOrder(order) {
         if (cart.length > 0) {
-            alert("Selesaikan atau tunda dulu pesanan yang ada di keranjang!");
+            kabari("Selesaikan atau tunda dulu pesanan yang ada di keranjang!");
             return;
         }
         cart = [...order.items];
@@ -557,17 +568,17 @@
 
     function openPaymentModal() {
         if (cart.length === 0) {
-            alert("Keranjang masih kosong!");
+            kabari("Keranjang masih kosong!");
             return;
         }
         // mandatoryShiftClose: staff wajib buka shift dulu sebelum transaksi
         if (mandatoryShiftClose && isStaff && !activeShift) {
-            alert("⚠️ Wajib buka shift terlebih dahulu sebelum melakukan transaksi!");
+            kabari("Wajib buka shift terlebih dahulu sebelum melakukan transaksi!");
             return;
         }
         if (pp) {
             const galatIsian = cekIsianWajib(pp.isian, isianNilai);
-            if (galatIsian) return alert(galatIsian);
+            if (galatIsian) return kabari(galatIsian);
         }
         // Reset payments to a single full-amount payment by default
         payments = [{ id: Date.now(), method: 'TUNAI', amount: total }];
@@ -576,11 +587,11 @@
 
     async function processPayment() {
         if (!customerName.trim() && !pp) {
-            alert("Nama Customer wajib diisi!");
+            kabari("Nama Customer wajib diisi!");
             return;
         }
         if (amountPaid < total) {
-            alert("Uang pembayaran belum cukup!");
+            kabari("Uang pembayaran belum cukup!");
             return;
         }
         if (sibukBayar) return; // klik dua kali tidak membuat dua transaksi
@@ -591,7 +602,7 @@
         ).join(", ");
         const keteranganSesi = `CUSTOMER: ${customerName.toUpperCase()} | ITEMS: ${daftarBarang}`;
 
-        const nomor = printer ? nomorOrderBaru() : null;
+        const nomor = nomorOrderBaru();
         try {
             const kiriman = {
                     // hanya yang dipakai server; foto produk tidak ikut dikirim
@@ -623,15 +634,13 @@
                 res = await fetch(`/finance/${$page.params.slug}/pos`, {
                     method: 'POST',
                     body: JSON.stringify(kiriman),
-                    signal: nomor ? AbortSignal.timeout(10_000) : undefined
+                    signal: AbortSignal.timeout(printer ? 10_000 : 15_000)
                 });
                 resData = await res.json().catch(() => ({}));
-            } catch (e) {
-                if (!nomor) throw e;
-            }
-            // Desktop: tidak ada jawaban, server bermasalah, atau yang menjawab bukan Bizgrow → simpan di komputer.
+            } catch { /* tidak ada jawaban → disimpan di bawah */ }
+            // Tidak ada jawaban, server bermasalah, atau yang menjawab bukan Bizgrow → simpan di perangkat.
             // Nomor transaksinya sama saat dikirim ulang, jadi tidak tercatat dua kali.
-            if (nomor && (!res || res.status >= 500 || (res.ok && resData.orderNumber !== nomor))) {
+            if (!res || res.status >= 500 || (res.ok && resData.orderNumber !== nomor)) {
                 if (billAktif) throw new Error('Bill terbuka perlu internet. Periksa koneksi, lalu coba lagi.');
                 await simpanOffline({ nomor, slug: $page.params.slug, total, kiriman });
                 offline = true;
@@ -682,11 +691,11 @@
                     setTimeout(() => window.print(), 500);
                 }
             } else {
-                alert("Error: " + (resData?.error || "Gagal memproses pembayaran"));
+                kabari("Gagal: " + (resData?.error || "Gagal memproses pembayaran"));
                 if (res?.status === 409 && billAktif) { lepasBill(); muatBill(); }
             }
         } catch (e) {
-            alert("Error: " + (e?.message || e));
+            kabari("Gagal: " + (e?.message || e));
         } finally {
             sibukBayar = false;
         }
@@ -709,7 +718,19 @@
     }
 
     // Realtime (Pusher) ditangani +layout.svelte lewat realtimeStore
-    onMount(async () => { printer = await bacaPrinter(); });
+    onMount(() => {
+        bacaPrinter().then((p) => (printer = p));
+        const cek = () => (daring = navigator.onLine);
+        cek();
+        window.addEventListener('online', cek);
+        window.addEventListener('offline', cek);
+        const henti = siapkanLuring();
+        return () => {
+            henti();
+            window.removeEventListener('online', cek);
+            window.removeEventListener('offline', cek);
+        };
+    });
 </script>
 
 <div class="flex h-[100dvh] w-full bg-gradient-to-br from-slate-50 to-slate-100 font-sans antialiased text-slate-900 dark:text-white overflow-hidden pb-14 md:pb-0">
@@ -896,6 +917,13 @@
                     </button>
                 {/if}
 
+                {#if !printer && (!daring || belumTerkirim.length > 0)}
+                <button on:click={() => showAntrean = true} data-testid="status-luring"
+                        class="flex min-h-9 shrink-0 items-center gap-1.5 rounded-xl bg-amber-50 px-2.5 text-[11px] font-semibold text-amber-800 transition-colors hover:bg-amber-100 dark:bg-amber-900/30 dark:text-amber-200">
+                    <span class="h-2 w-2 rounded-full bg-amber-500" aria-hidden="true"></span>
+                    {daring ? '' : 'Offline'}{!daring && belumTerkirim.length ? ' · ' : ''}{belumTerkirim.length ? `${belumTerkirim.length} belum terkirim` : ''}
+                </button>
+                {/if}
                 {#if printer}
                 <button on:click={() => showPrinter = true}
                         title="Printer struk & transaksi offline"
@@ -1325,9 +1353,7 @@
 
 <!-- ===== PAYMENT MODAL ===== -->
 {#if showPaymentModal}
-    <div class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/70 backdrop-blur-md p-4"
-         in:fade={{duration: 200}}
-         out:fade={{duration: 150}}>
+    <Jendela class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/70 backdrop-blur-md p-4" judul="Pilih Pembayaran" onTutup={() => showPaymentModal = false}>
         <div class="bg-white dark:bg-slate-800 rounded-3xl shadow-2xl max-w-lg w-full p-6 lg:p-8"
              in:scale={{duration: 200, start: 0.95, easing: quintOut}}>
             <!-- Header -->
@@ -1528,7 +1554,7 @@
                 </button>
             </div>
         </div>
-    </div>
+    </Jendela>
 {/if}
 
 {#if showDenah && pp}
@@ -1538,24 +1564,37 @@
 {#if showPrinter && printer}
     <KasirDesktop {printer} onSimpan={(p) => printer = p} onTutup={() => showPrinter = false} />
 {/if}
+{#if showAntrean}
+    <Jendela class="fixed inset-0 z-[160] flex items-center justify-center bg-slate-900/60 p-4" judul="Penjualan offline" onTutup={() => showAntrean = false} tutupLuar>
+        <div class="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl bg-white dark:bg-slate-800 p-5 shadow-2xl text-slate-800 dark:text-slate-100">
+            <div class="mb-3 flex items-center justify-between">
+                <h2 class="text-base font-bold">{daring ? 'Penjualan offline' : 'Internet terputus'}</h2>
+                <button type="button" on:click={() => showAntrean = false} aria-label="Tutup" class="rounded-lg px-2 py-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700">✕</button>
+            </div>
+            <p class="text-sm text-slate-600 dark:text-slate-300">{daring ? 'Penjualan di bawah sedang menunggu dikirim ke pembukuan.' : 'Kasir tetap bisa dipakai. Penjualan disimpan di perangkat ini dan dikirim otomatis saat internet kembali.'}</p>
+            <AntreanOffline slug={$page.params.slug} class="mt-5" />
+        </div>
+    </Jendela>
+{/if}
 {#if pesanKasir}
     <div class="fixed left-1/2 -translate-x-1/2 bottom-20 md:bottom-6 z-[120] px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold shadow-xl" role="status" transition:fly={{ y: 16, duration: 200 }}>{pesanKasir}</div>
 {/if}
 
 <!-- ===== RECEIPT MODAL ===== -->
 {#if showReceipt && receipt}
-    <div class="receipt-print-area fixed inset-0 z-[110] flex items-center justify-center bg-white/90 backdrop-blur-sm p-4 receipt-backdrop"
-         in:fade={{duration: 300}}>
+    <Jendela class="receipt-print-area fixed inset-0 z-[110] flex items-center justify-center bg-white/90 backdrop-blur-sm p-4 receipt-backdrop" judul="Struk" portal onTutup={resetTransaction}>
         <div class="receipt-card max-w-md w-full text-center" in:scale={{duration: 300, start: 0.9, easing: quintOut}}>
             <!-- Success Icon -->
-            <div class="w-16 h-16 lg:w-20 lg:h-20 bg-gradient-to-br from-green-400 to-emerald-500 rounded-full flex items-center justify-center text-white text-2xl lg:text-3xl mx-auto mb-4 lg:mb-5 shadow-2xl shadow-green-200">
+            <div class="print:hidden w-16 h-16 lg:w-20 lg:h-20 bg-gradient-to-br from-green-400 to-emerald-500 rounded-full flex items-center justify-center text-white text-2xl lg:text-3xl mx-auto mb-4 lg:mb-5 shadow-2xl shadow-green-200">
                 <svg class="w-8 h-8 lg:w-10 lg:h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/></svg>
             </div>
-            <h2 class="text-xl lg:text-2xl font-black text-slate-900 dark:text-white uppercase tracking-tighter mb-1">Pembayaran Sukses!</h2>
+            <p class="hidden print:block font-bold">{data.unitName}</p>
+            <h2 class="print:hidden text-xl lg:text-2xl font-black text-slate-900 dark:text-white uppercase tracking-tighter mb-1">Pembayaran Sukses!</h2>
             <p class="text-[9px] lg:text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-[0.2em] mb-1">{receipt.date}</p>
-            <p class="text-[10px] font-bold text-blue-600 uppercase mb-6 lg:mb-8">{receipt.customer}</p>
+            <p class="text-[10px] font-bold text-blue-600 uppercase mb-6 lg:mb-8 print:mb-2">{receipt.customer}</p>
+            <p class="hidden print:block mb-2">No. {receipt.id}</p>
             {#if receipt.offline}
-                <p class="receipt-actions -mt-4 mb-6 rounded-xl bg-amber-50 dark:bg-amber-900/30 px-3 py-2 text-[11px] font-semibold text-amber-700 dark:text-amber-300" data-testid="struk-offline">Internet terputus. Transaksi tersimpan di komputer ini dan dikirim otomatis saat tersambung lagi.</p>
+                <p class="receipt-actions -mt-4 mb-6 rounded-xl bg-amber-50 dark:bg-amber-900/30 px-3 py-2 text-[11px] font-semibold text-amber-700 dark:text-amber-300" data-testid="struk-offline">Internet terputus. Transaksi tersimpan di perangkat ini dan dikirim otomatis saat tersambung lagi.</p>
             {/if}
 
             <!-- Order Info -->
@@ -1677,14 +1716,12 @@
                 </button>
             </div>
         </div>
-    </div>
+    </Jendela>
 {/if}
 
 <!-- ===== HOLD LIST MODAL ===== -->
 {#if showHoldList}
-    <div class="fixed inset-0 z-[150] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4"
-         in:fade={{duration: 200}}
-         out:fade={{duration: 150}}>
+    <Jendela class="fixed inset-0 z-[150] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4" judul="Pesanan ditunda" onTutup={() => showHoldList = false}>
         <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-lg w-full p-5 lg:p-6"
              in:scale={{duration: 200, start: 0.95}}>
             <div class="flex items-center justify-between mb-5">
@@ -1741,7 +1778,7 @@
                 Tutup
             </button>
         </div>
-    </div>
+    </Jendela>
 {/if}
 
 <!-- ===== BARCODE SCANNER ===== -->
@@ -1751,7 +1788,7 @@
 
 <!-- Modal Buka Shift (Overlay jika tidak ada shift) -->
 {#if !activeShift && !isOwner}
-    <div class="fixed inset-0 z-[100] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <Jendela class="fixed inset-0 z-[100] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4" judul="Buka Shift Kasir">
         <div class="bg-white dark:bg-slate-900 rounded-3xl p-8 max-w-sm w-full shadow-2xl relative border border-slate-200 dark:border-slate-800" in:scale={{ duration: 300, start: 0.9 }}>
             <h2 class="text-2xl font-black text-slate-900 dark:text-white mb-2 tracking-tight">Buka Shift Kasir</h2>
             <p class="text-xs text-slate-500 mb-6 leading-relaxed">Silakan masukkan jumlah modal awal tunai yang ada di laci kasir saat ini.</p>
@@ -1775,12 +1812,12 @@
                 </div>
             </form>
         </div>
-    </div>
+    </Jendela>
 {/if}
 
 <!-- Modal Tutup Shift -->
 {#if showTutupShiftModal}
-    <div class="fixed inset-0 z-[90] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <Jendela class="fixed inset-0 z-[90] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4" judul="Tutup Shift" onTutup={() => showTutupShiftModal = false}>
         <div class="bg-white dark:bg-slate-900 rounded-3xl p-8 max-w-sm w-full shadow-2xl relative border border-slate-200 dark:border-slate-800" in:scale={{ duration: 200, start: 0.95 }}>
             <button class="absolute top-4 right-4 text-slate-400 hover:text-slate-700 dark:hover:text-white transition" on:click={() => showTutupShiftModal = false}>
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
@@ -1810,12 +1847,12 @@
                 </button>
             </form>
         </div>
-    </div>
+    </Jendela>
 {/if}
 
 <!-- Modal Cash Management (Cash In / Out) -->
 {#if showCashModal}
-    <div class="fixed inset-0 z-[90] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <Jendela class="fixed inset-0 z-[90] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4" judul="Kelola Kas Laci" onTutup={() => showCashModal = false}>
         <div class="bg-white dark:bg-slate-900 rounded-3xl p-8 max-w-sm w-full shadow-2xl relative border border-slate-200 dark:border-slate-800" in:scale={{ duration: 200, start: 0.95 }}>
             <button class="absolute top-4 right-4 text-slate-400 hover:text-slate-700 dark:hover:text-white transition" on:click={() => showCashModal = false}>
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
@@ -1828,7 +1865,7 @@
                 if (preventNegativeCash && cashType === 'CASH_OUT') {
                     const kasSekarang = Number(activeShift?.kasAkhir || 0);
                     if (cashAmount > kasSekarang) {
-                        alert(`⚠️ Kas tidak mencukupi! Kas tersedia: Rp ${kasSekarang.toLocaleString('id-ID')}, Anda ingin keluar: Rp ${cashAmount.toLocaleString('id-ID')}`);
+                        kabari(`⚠️ Kas tidak mencukupi! Kas tersedia: Rp ${kasSekarang.toLocaleString('id-ID')}, Anda ingin keluar: Rp ${cashAmount.toLocaleString('id-ID')}`);
                         return ({ cancel }) => cancel();
                     }
                 }
@@ -1839,7 +1876,7 @@
                         cashDescription = '';
                         invalidateAll();
                     } else {
-                        alert(result.data?.error || "Gagal menyimpan transaksi kas");
+                        kabari(result.data?.error || "Gagal menyimpan transaksi kas");
                     }
                 };
             }}>
@@ -1879,12 +1916,12 @@
                 </button>
             </form>
         </div>
-    </div>
+    </Jendela>
 {/if}
 
 <!-- Modal Riwayat Pesanan -->
 {#if showOrderHistoryModal}
-    <div class="fixed inset-0 z-[90] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <Jendela class="fixed inset-0 z-[90] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4" judul="Riwayat Transaksi" onTutup={() => showOrderHistoryModal = false}>
         <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 md:p-8 w-full max-w-4xl shadow-2xl relative border border-slate-200 dark:border-slate-800" in:scale={{ duration: 200, start: 0.95 }}>
             <div class="flex justify-between items-center mb-6">
                 <h2 class="text-xl md:text-2xl font-black text-slate-900 dark:text-white tracking-tight">Riwayat Transaksi</h2>
@@ -1934,12 +1971,12 @@
                 {/if}
             </div>
         </div>
-    </div>
+    </Jendela>
 {/if}
 
 <!-- Modal Retur -->
 {#if showReturModal && selectedOrderForRetur}
-    <div class="fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <Jendela class="fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4" judul="Proses Retur" onTutup={() => showReturModal = false}>
         <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 md:p-8 w-full max-w-2xl shadow-2xl relative border border-slate-200 dark:border-slate-800" in:scale={{ duration: 200, start: 0.95 }}>
             <h2 class="text-xl font-black text-slate-900 dark:text-white mb-2">Proses Retur</h2>
             <p class="text-xs text-slate-500 mb-6">Pilih barang yang akan dikembalikan dari Order #{selectedOrderForRetur.id.toString().slice(-5)}.</p>
@@ -1973,13 +2010,12 @@
                 <button on:click={submitRetur} disabled={isSubmittingRetur} class="flex-[2] py-3 bg-blue-600 text-white font-bold rounded-xl hover:bg-blue-700 transition-colors uppercase text-[10px] shadow-lg disabled:opacity-50">Konfirmasi Retur</button>
             </div>
         </div>
-    </div>
+    </Jendela>
 {/if}
 
 <!-- ===== PIN AUTHORIZATION MODAL ===== -->
 {#if showPinModal}
-    <div class="fixed inset-0 z-[200] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4"
-         in:fade={{duration: 150}}>
+    <Jendela class="fixed inset-0 z-[200] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4" judul="Otorisasi PIN" onTutup={() => { showPinModal = false; pinCallback = null; pinInput = ''; }}>
         <div class="bg-white dark:bg-slate-900 rounded-3xl p-8 max-w-xs w-full shadow-2xl border border-slate-200 dark:border-slate-800 text-center"
              in:scale={{duration: 200, start: 0.9}}>
             <div class="w-14 h-14 bg-red-50 dark:bg-red-900/20 rounded-2xl flex items-center justify-center mx-auto mb-4">
@@ -2026,7 +2062,7 @@
                 Batal
             </button>
         </div>
-    </div>
+    </Jendela>
 {/if}
 
 <style>
@@ -2040,21 +2076,19 @@
 
     @media print {
         /* Sembunyikan semua UI POS saat print */
-        :global(body > *:not(.print-receipt-wrapper)) { display: none !important; }
+        :global(body:has(> .receipt-print-area) > *:not(.receipt-print-area)) { display: none !important; }
         :global(.desktop-titlebar) { display: none !important; }
 
         /* Hanya tampilkan area receipt */
-        .receipt-print-area {
+        :global(.receipt-print-area) {
             display: block !important;
-            position: fixed !important;
-            inset: 0 !important;
-            z-index: 99999 !important;
+            position: static !important; /* struk panjang boleh lanjut ke halaman berikutnya */
+            padding: 0 !important;
             background: white !important;
         }
 
         /* Sembunyikan backdrop/overlay modal */
-        .receipt-backdrop {
-            background: white !important;
+        :global(.receipt-backdrop) {
             backdrop-filter: none !important;
         }
 
@@ -2074,6 +2108,7 @@
 
         /* Font lebih kecil dan compact untuk thermal */
         .receipt-card * {
+            color: black !important; /* printer thermal hanya hitam; abu-abu dan biru tercetak samar */
             font-size: 10px !important;
             line-height: 1.4 !important;
         }
