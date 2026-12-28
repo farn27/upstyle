@@ -3,7 +3,7 @@ name: Cek kunci bocor
 # Gitleaks memeriksa seluruh riwayat git. Temuan lama yang sudah ditangani dicatat di .gitleaksignore.
 on:
   push:
-    branches: [main, claude/eager-thompson-2f0zac]
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:

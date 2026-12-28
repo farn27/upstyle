@@ -2,7 +2,7 @@ name: Web
 
 on:
   push:
-    branches: [main, claude/eager-thompson-2f0zac]
+    branches: [main]
     paths: ['web/**', 'desktop/dist/**', '.github/workflows/web.yml']
   pull_request:
     branches: [main]
