@@ -44,7 +44,6 @@
         } catch { /* pesan bawaan */ }
         kirimJalan = false;
         toastPesan.set(pesan);
-        setTimeout(() => toastPesan.set(''), 4000);
     }
 
     let searchVal = '';

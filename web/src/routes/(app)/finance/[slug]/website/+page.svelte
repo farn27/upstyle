@@ -1,4 +1,5 @@
 <script>
+    import PilihWilayah from '$lib/components/ui/PilihWilayah.svelte';
     import { enhance } from '$app/forms';
     import { page } from '$app/stores';
     import { toastPesan } from '$lib/notifStore';
@@ -38,10 +39,8 @@
     $: if (form) {
         if (form.success) {
             toastPesan.set(form.message || 'Pengaturan tersimpan');
-            setTimeout(() => toastPesan.set(''), 3000);
         } else if (form.message) {
             toastPesan.set('⚠️ ' + form.message);
-            setTimeout(() => toastPesan.set(''), 4000);
         }
     }
 </script>
@@ -224,6 +223,7 @@
                             class="w-full px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 dark:bg-slate-900 dark:text-white transition-all resize-none"
                             placeholder="Jl. Merdeka No. 123..."
                         ></textarea>
+                            <PilihWilayah untuk="contactAddress" />
                     </div>
                 </div>
 

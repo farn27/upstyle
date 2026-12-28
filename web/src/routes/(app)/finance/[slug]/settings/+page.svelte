@@ -1,4 +1,6 @@
 <script>
+    import PilihWilayah from '$lib/components/ui/PilihWilayah.svelte';
+    import Jendela from '$lib/components/ui/Jendela.svelte';
     import { enhance } from '$app/forms';
     import { fade, scale } from 'svelte/transition';
 
@@ -128,6 +130,7 @@
                     rows="3"
                     class="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md text-xs font-bold text-slate-700 dark:text-slate-200 focus:ring-2 focus:ring-indigo-500 outline-none transition-all"
                 >{unit.alamat || ''}</textarea>
+                <PilihWilayah untuk="alamat" />
             </div>
             <div class="flex justify-end pt-2 border-t border-slate-50 dark:border-slate-800">
                 <button
@@ -241,14 +244,7 @@
 <!-- ─── Modal Konfirmasi Hapus ─────────────────────────────────────────────── -->
 {#if showDeleteModal}
     <!-- Backdrop -->
-    <div
-        class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4"
-        transition:fade={{ duration: 150 }}
-        on:click|self={() => showDeleteModal = false}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="modal-title"
-    >
+    <Jendela class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4" judul="Hapus unit bisnis" onTutup={() => showDeleteModal = false} tutupLuar>
         <!-- Modal card -->
         <div
             class="bg-white dark:bg-slate-800 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-700 w-full max-w-md overflow-hidden"
@@ -310,5 +306,5 @@
                 </button>
             </div>
         </div>
-    </div>
+    </Jendela>
 {/if}

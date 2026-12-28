@@ -1,4 +1,6 @@
 <script>
+	import { tanya } from '$lib/tanya.svelte.js';
+	import Jendela from '$lib/components/ui/Jendela.svelte';
 	import { enhance } from '$app/forms';
 	import PageLayout from '$lib/components/PageLayout.svelte';
 	import PengadaanNav from '$lib/components/pengadaan/PengadaanNav.svelte';
@@ -39,8 +41,8 @@
 
 	/** Form aksi: tutup panel kalau berhasil, tetap buka kalau gagal agar isian tidak hilang */
 	function kirimForm(/** @type {string} */ [konfirmasi] = []) {
-		return (/** @type {any} */ { cancel }) => {
-			if (konfirmasi && !confirm(konfirmasi)) return cancel();
+		return async (/** @type {any} */ { cancel }) => {
+			if (konfirmasi && !await tanya(konfirmasi)) return cancel();
 			sedangKirim = true;
 			return async (/** @type {any} */ { result, update }) => {
 				if (result.type === 'success') {
@@ -317,7 +319,7 @@
 </PageLayout>
 
 {#if bayarUntuk}
-	<div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50" role="dialog" aria-modal="true" aria-labelledby="judulBayar">
+	<Jendela class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50" judul="Bayar faktur" onTutup={() => (bayarUntuk = null)}>
 		<form method="POST" action="?/bayar" use:enhance={kirimForm()} class="bg-white dark:bg-slate-800 rounded-xl shadow-xl w-full max-w-sm p-5 space-y-4">
 			<h2 id="judulBayar" class="font-bold text-slate-800 dark:text-slate-100">Bayar Faktur {bayarUntuk.nomorFaktur}</h2>
 			<p class="text-sm text-slate-500">Sisa tagihan <span class="font-mono font-bold text-slate-800 dark:text-slate-100">{rp(bayarUntuk.sisa)}</span></p>
@@ -340,5 +342,5 @@
 				<button class={kelasUtama} disabled={sedangKirim}>{sedangKirim ? 'Menyimpan...' : 'Simpan Pembayaran'}</button>
 			</div>
 		</form>
-	</div>
+	</Jendela>
 {/if}

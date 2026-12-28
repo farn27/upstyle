@@ -1,4 +1,6 @@
 <script>
+	import { tanya } from '$lib/tanya.svelte.js';
+	import Jendela from '$lib/components/ui/Jendela.svelte';
 	import { tick, onMount } from 'svelte';
 	import { fade, fly, scale, slide } from 'svelte/transition';
 	import { browser } from '$app/environment';
@@ -6,6 +8,8 @@
 	import AITransactionWizard from '$lib/components/AITransactionWizard.svelte';
 
 	export let isOpen = false;
+	/** Tombol bulat di pojok disembunyikan di layar kasir: posisinya menutupi tombol Bayar */
+	export let tampilTombol = true;
 	export let userId = '';
 	/** @type {string} — reserved for future role-based feature gating */
 	export const role = '';
@@ -356,8 +360,8 @@
 	}
 
 	/** Hapus semua sesi */
-	function clearAllSessions() {
-		if (!confirm('Hapus semua riwayat chat? Tindakan ini tidak bisa dibatalkan.')) return;
+	async function clearAllSessions() {
+		if (!await tanya('Hapus semua riwayat chat? Tindakan ini tidak bisa dibatalkan.')) return;
 		allSessions = [];
 		persistSessions();
 		newSession();
@@ -432,8 +436,8 @@
 	$: if (isOpen && browser) tick().then(() => inputEl?.focus());
 
 	// ─── Helpers ───────────────────────────────────────────────────────────────
-	function clearHistory() {
-		if (confirm('Hapus chat sesi ini?')) {
+	async function clearHistory() {
+		if (await tanya('Hapus chat sesi ini?')) {
 			chatHistory = [];
 			currentSuggestions = [];
 			// Hapus dari allSessions
@@ -1456,7 +1460,7 @@
           <button
             on:click={(e) => deleteSession(session.id, e)}
             title="Hapus sesi ini"
-            class="shrink-0 opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded-lg
+            class="shrink-0 lg:opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity p-1 rounded-lg
                    hover:bg-rose-100 dark:hover:bg-rose-900/30 text-slate-300 hover:text-rose-500 transition-colors">
             <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
@@ -1886,7 +1890,7 @@
           <!-- Copy btn -->
           <button on:click={() => copyMsg(chat.content, i)} aria-label="Salin"
             class="absolute {chat.role==='user'?'-left-2':'-right-2'} -top-2
-                   opacity-0 group-hover:opacity-100 transition-opacity
+                   lg:opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity
                    w-5 h-5 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600
                    rounded-md flex items-center justify-center shadow-sm hover:bg-slate-50 dark:hover:bg-slate-600">
             {#if copiedIdx===i}
@@ -2177,10 +2181,7 @@
 
 <!-- ══ DETAIL MODAL ═══════════════════════════════════════════════════════ -->
 {#if modalContent}
-<div class="fixed inset-0 z-[300] flex items-center justify-center p-3 sm:p-6"
-     on:click|self={closeModal}
-     role="dialog" aria-modal="true" aria-label="Detail jawaban AI"
-     transition:fade={{ duration: 200 }}>
+<Jendela class="fixed inset-0 z-[300] flex items-center justify-center p-3 sm:p-6" judul="Detail jawaban AI" onTutup={closeModal} tutupLuar>
   <!-- Backdrop -->
   <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" on:click={closeModal} role="presentation"></div>
 
@@ -2259,11 +2260,11 @@
       </button>
     </div>
   </div>
-</div>
+</Jendela>
 {/if}
 
 <!-- ══ FAB ══════════════════════════════════════════════════════════════════ -->
-{#if !isOpen}
+{#if !isOpen && tampilTombol}
 <button type="button" on:click={() => isOpen = !isOpen}
   aria-label="Buka Chat AI" aria-expanded="false"
   class="relative w-12 h-12 rounded-full text-white flex items-center justify-center
@@ -2289,10 +2290,7 @@
 
 <!-- ══ FILE UPLOAD MODAL ════════════════════════════════════════════════════ -->
 {#if showFileUploadModal}
-<div class="fixed inset-0 z-[270] flex items-center justify-center p-4"
-     on:click|self={closeFileUpload}
-     role="dialog" aria-modal="true" aria-label="Upload File"
-     transition:fade={{ duration: 180 }}>
+<Jendela class="fixed inset-0 z-[270] flex items-center justify-center p-4" judul="Upload File" onTutup={closeFileUpload} tutupLuar>
 
   <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" on:click={closeFileUpload} role="presentation"></div>
 
@@ -2400,7 +2398,7 @@
       {/if}
     </div>
   </div>
-</div>
+</Jendela>
 {/if}
 
 </div>

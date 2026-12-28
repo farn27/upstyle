@@ -1,4 +1,5 @@
 <script>
+    import { kabari } from '$lib/notifStore';
     import { page } from '$app/stores';
     
     $: redirectUrl = $page.url.searchParams.get('redirect') || '';
@@ -7,7 +8,7 @@
     
     function authorize() {
         if (!redirectUrl) {
-            alert('Redirect URL tidak ditemukan!');
+            kabari('Redirect URL tidak ditemukan!');
             return;
         }
         
@@ -18,7 +19,7 @@
         const finalUrl = new URL(redirectUrl, window.location.origin);
         // Simulator hanya boleh kembali ke callback milik situs ini (cegah open redirect)
         if (finalUrl.origin !== window.location.origin || finalUrl.pathname !== '/api/shopee/callback') {
-            alert('Redirect URL tidak diizinkan.');
+            kabari('Redirect URL tidak diizinkan.');
             return;
         }
         const state = $page.url.searchParams.get('state');

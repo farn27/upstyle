@@ -1,8 +1,5 @@
 /**
- * QR Code utilities — qrcode + @zxing/library
- * Client + server safe:
- * - generateQR: server-side (Node.js), generate QR sebagai data URL / Buffer
- * - scanQR: client-side only (browser), scan QR dari kamera atau gambar
+ * Pembuat QR (server). Pembaca barcode/QR dari kamera ada di $lib/pemindai.js.
  */
 
 // ─── SERVER SIDE: Generate QR ─────────────────────────────────────────────────
@@ -76,51 +73,4 @@ export function staffPortalQRPayload(employeeId, unitSlug) {
  */
 export function invoiceQRPayload(orderId, origin = '') {
   return `${origin}/api/invoice/${orderId}`;
-}
-
-// ─── CLIENT SIDE: Scan QR (Browser only) ─────────────────────────────────────
-
-/**
- * Scan QR code dari HTMLVideoElement (live camera)
- * Pakai di Svelte component — import secara dynamic
- *
- * Usage di Svelte:
- * ```svelte
- * import { startQRScanner, stopQRScanner } from '$lib/qrcode.js';
- * const { stop } = await startQRScanner(videoElement, (result) => console.log(result));
- * ```
- */
-export async function startQRScanner(videoElement, onResult) {
-  if (typeof window === 'undefined') throw new Error('QR scanner hanya bisa di browser');
-
-  const { BrowserQRCodeReader } = await import('@zxing/library');
-  const reader = new BrowserQRCodeReader();
-
-  // Start decode dari camera stream
-  const controls = await reader.decodeFromVideoDevice(null, videoElement, (result, err) => {
-    if (result) onResult(result.getText());
-  });
-
-  return {
-    stop: () => controls.stop(),
-    reader,
-  };
-}
-
-/**
- * Scan QR dari file gambar (upload)
- * @param {File} file
- * @returns {Promise<string>} decoded text
- */
-export async function scanQRFromFile(file) {
-  if (typeof window === 'undefined') throw new Error('Hanya bisa di browser');
-  const { BrowserQRCodeReader } = await import('@zxing/library');
-  const reader = new BrowserQRCodeReader();
-  const imageUrl = URL.createObjectURL(file);
-  try {
-    const result = await reader.decodeFromImageUrl(imageUrl);
-    return result.getText();
-  } finally {
-    URL.revokeObjectURL(imageUrl);
-  }
 }

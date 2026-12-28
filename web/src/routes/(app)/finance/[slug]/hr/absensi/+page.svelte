@@ -1,4 +1,5 @@
 <script>
+	import DaftarPintar from '$lib/components/ui/DaftarPintar.svelte';
 	import { enhance } from '$app/forms';
 	import { page } from '$app/stores';
 	import PageLayout from '$lib/components/PageLayout.svelte';
@@ -39,18 +40,20 @@
 			{#if !data.attendance?.length}
 				<EmptyState icon="users" title="Belum ada absensi" description="Catat check-in pertama untuk karyawan unit ini." />
 			{:else}
-				<div class="overflow-x-auto">
+				<DaftarPintar data={data.attendance} kolom={{ 'Karyawan': 'full_name', 'Check-in': 'check_in', 'Check-out': 'check_out', 'Status': 'status' }}>
+{#snippet children({ baris, judul })}
+<div class="overflow-x-auto">
 					<table class="w-full text-sm">
 						<thead class="bg-slate-50 dark:bg-slate-900 text-xs uppercase font-semibold text-slate-500">
 							<tr>
-								<th class="px-4 py-3 text-left">Karyawan</th>
-								<th class="px-4 py-3">Check-in</th>
-								<th class="px-4 py-3">Check-out</th>
-								<th class="px-4 py-3 text-center">Status</th>
+								<th class="px-4 py-3 text-left">{@render judul('Karyawan')}</th>
+								<th class="px-4 py-3">{@render judul('Check-in')}</th>
+								<th class="px-4 py-3">{@render judul('Check-out')}</th>
+								<th class="px-4 py-3 text-center">{@render judul('Status')}</th>
 							</tr>
 						</thead>
 						<tbody class="divide-y divide-slate-100 dark:divide-slate-700">
-							{#each data.attendance as row}
+							{#each baris as row}
 								<tr>
 									<td class="px-4 py-3 font-medium">{row.full_name}</td>
 									<td class="px-4 py-3 text-slate-600">{row.check_in ? new Date(row.check_in).toLocaleString('id-ID') : '-'}</td>
@@ -63,6 +66,8 @@
 						</tbody>
 					</table>
 				</div>
+{/snippet}
+</DaftarPintar>
 			{/if}
 		</div>
 	</div>

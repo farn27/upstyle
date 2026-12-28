@@ -1,4 +1,5 @@
 <script>
+  import { tanya } from '$lib/tanya.svelte.js';
   import { goto } from '$app/navigation';
   import { ALL_BUSINESS_CATEGORIES } from '$lib/businessCategories.js';
 
@@ -7,7 +8,7 @@
   let isCreating = $state(false);
 
   async function deletePlan(id) {
-    if (!confirm('Hapus plan ini?')) return;
+    if (!await tanya('Hapus plan ini?')) return;
     await fetch(`/api/app/business-plan?id=${id}`, { method: 'DELETE' });
     plans = plans.filter(p => p.id !== id);
   }

@@ -1,4 +1,8 @@
 <script>
+    import DaftarPintar from '$lib/components/ui/DaftarPintar.svelte';
+    import { tanya } from '$lib/tanya.svelte.js';
+    import { kabari } from '$lib/notifStore';
+    import Jendela from '$lib/components/ui/Jendela.svelte';
     import { page } from '$app/stores';
     export let data; 
     let selectedTrx = null; // State untuk menyimpan transaksi yang dipilih
@@ -39,7 +43,7 @@
     let isReturning = false;
 
     async function processRetur(trx) {
-        if (!confirm("Anda yakin ingin melakukan retur (Full Refund) untuk transaksi ini? Stok akan dikembalikan dan jurnal akan dibalik.")) return;
+        if (!await tanya('Kembalikan seluruh uang transaksi ini? Stok ikut dikembalikan dan pembukuannya dibalik.', { ya: 'Ya, retur', bahaya: true })) return;
         
         isReturning = true;
         try {
@@ -62,15 +66,15 @@
 
             const result = await res.json();
             if (res.ok) {
-                alert(`Retur berhasil dengan referensi: ${result.returnNumber}`);
+                kabari(`Retur berhasil dengan referensi: ${result.returnNumber}`);
                 // Update local state
                 selectedTrx.status = 'REFUNDED';
                 recentTransactions = recentTransactions.map(t => t.id === trx.id ? { ...t, status: 'REFUNDED' } : t);
             } else {
-                alert("Gagal melakukan retur: " + result.error);
+                kabari("Gagal melakukan retur: " + result.error);
             }
         } catch (e) {
-            alert("Error: " + e.message);
+            kabari("Gagal: " + e.message);
         } finally {
             isReturning = false;
         }
@@ -122,19 +126,21 @@
                     <button class="text-[9px] font-black text-blue-600 uppercase tracking-widest hover:underline">Lihat Semua</button>
                 </div>
                 
-                <div class="overflow-x-auto">
+                <DaftarPintar data={recentTransactions} kolom={{ 'WAKTU': 'tanggal', 'PELANGGAN': 'customer', 'TOTAL': 'total' }} cari={['id', 'payment_method']}>
+{#snippet children({ baris, judul })}
+<div class="overflow-x-auto">
                     <table class="w-full text-left">
                         <thead>
                             <tr class="text-[9px] font-black text-slate-400 dark:text-slate-500 uppercase border-b border-slate-100 dark:border-slate-800">
                                 <th class="pb-3">ID TRX</th>
-                                <th class="pb-3">WAKTU</th>
-                                <th class="pb-3">PELANGGAN</th>
-                                <th class="pb-3">TOTAL</th>
+                                <th class="pb-3">{@render judul('WAKTU')}</th>
+                                <th class="pb-3">{@render judul('PELANGGAN')}</th>
+                                <th class="pb-3">{@render judul('TOTAL')}</th>
                                 <th class="pb-3 text-right">STATUS</th>
                             </tr>
                         </thead>
         <tbody>
-    {#each recentTransactions as trx}
+    {#each baris as trx}
         <tr 
             on:click={() => openDetail(trx)} 
             class="group cursor-pointer hover:bg-blue-50/50 transition-all border-b border-slate-50 dark:border-slate-800"
@@ -184,6 +190,8 @@
 </tbody>
                     </table>
                 </div>
+{/snippet}
+</DaftarPintar>
             </div>
 
             <div class="bg-slate-900 rounded-md p-6 text-white flex flex-col shadow-xl">
@@ -212,7 +220,7 @@
     </main>
 </div>
 {#if selectedTrx}
-<div class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+<Jendela class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4" judul="Detail Sesi Transaksi" onTutup={closeDetail}>
     <div class="bg-white dark:bg-slate-800 w-full max-w-md rounded-md shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-200">
         <div class="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-900/50">
             <div>
@@ -308,7 +316,7 @@
             </button>
         </div>
     </div>
-</div>
+</Jendela>
 {/if}
 <style>
     :global(body) { background-color: #F1F5F9; }

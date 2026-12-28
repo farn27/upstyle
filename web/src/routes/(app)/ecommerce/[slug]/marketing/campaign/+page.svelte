@@ -1,4 +1,6 @@
 <script>
+    import DaftarPintar from '$lib/components/ui/DaftarPintar.svelte';
+    import Jendela from '$lib/components/ui/Jendela.svelte';
     import { enhance } from '$app/forms';
     import PageLayout from '$lib/components/PageLayout.svelte';
     import PesanForm from '$lib/components/PesanForm.svelte';
@@ -26,16 +28,18 @@
 
     <!-- Campaigns Table -->
     <div class="mt-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden" in:fade>
-        <table class="w-full text-left border-collapse">
+        <DaftarPintar data={campaigns} kolom={{ 'Nama Kampanye': 'name', 'Tipe': 'type', 'Budget': 'budget', 'Status': 'status' }}>
+{#snippet children({ baris, judul })}
+<table class="w-full text-left border-collapse">
             <thead class="bg-slate-50 dark:bg-slate-800 text-[9px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100 dark:border-slate-800">
                 <tr>
-                    <th class="px-5 py-3">Nama Kampanye</th><th class="px-5 py-3 text-center">Tipe</th>
-                    <th class="px-5 py-3 text-right">Budget</th><th class="px-5 py-3 text-center">Status</th>
+                    <th class="px-5 py-3">{@render judul('Nama Kampanye')}</th><th class="px-5 py-3 text-center">{@render judul('Tipe')}</th>
+                    <th class="px-5 py-3 text-right">{@render judul('Budget')}</th><th class="px-5 py-3 text-center">{@render judul('Status')}</th>
                     <th class="px-5 py-3 text-center">Aksi</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-50 dark:divide-slate-800">
-                {#each campaigns as c}
+                {#each baris as c}
                 <tr class="text-xs hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
                     <td class="px-5 py-3 font-bold text-slate-800 dark:text-slate-200">{c.name}</td>
                     <td class="px-5 py-3 text-center">
@@ -64,6 +68,8 @@
                 {/each}
             </tbody>
         </table>
+{/snippet}
+</DaftarPintar>
     </div>
 
     <!-- Ad Tracker Section -->
@@ -145,7 +151,7 @@
 </PageLayout>
 
 {#if showModal}
-<div class="fixed inset-0 z-[500] bg-slate-900/70 flex items-center justify-center p-4" transition:fade={{duration:120}}>
+<Jendela class="fixed inset-0 z-[500] bg-slate-900/70 flex items-center justify-center p-4" judul="Buat Kampanye Baru" onTutup={() => showModal = false}>
     <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-md border border-slate-200 dark:border-slate-700">
         <div class="p-5 border-b border-slate-100 dark:border-slate-800 flex justify-between">
             <p class="font-black text-sm uppercase">Buat Kampanye Baru</p>
@@ -188,5 +194,5 @@
             </div>
         </form>
     </div>
-</div>
+</Jendela>
 {/if}

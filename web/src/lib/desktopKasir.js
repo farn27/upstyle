@@ -1,7 +1,7 @@
 /**
- * Kasir di aplikasi desktop: struk langsung ke printer thermal, dan penjualan tetap jalan saat internet mati.
- * Pekerjaan di komputer dikerjakan Rust (desktop/src-tauri/src: struk.rs, printer.rs, antrean.rs).
- * Di browser biasa tidak ada yang berubah.
+ * Kasir tetap jalan saat internet mati, dan struk langsung ke printer thermal di aplikasi desktop.
+ * Desktop: antrean dan printer dikerjakan Rust (desktop/src-tauri/src: struk.rs, printer.rs, antrean.rs).
+ * Browser: antrean disimpan di IndexedDB (antreanBrowser.js), struk lewat jendela cetak biasa.
  */
 import { writable } from 'svelte/store';
 import { isTauri, panggilDesktop } from '$lib/tauri.js';
@@ -88,23 +88,36 @@ export function dataKatalog(data, slug, kasir) {
 	};
 }
 
+/** @returns {Promise<typeof import('./antreanBrowser.js')>} */
+async function gudang() {
+	if (isTauri())
+		return {
+			daftar: () => panggilDesktop('antrean_daftar'),
+			simpan: (transaksi) => panggilDesktop('antrean_simpan', { transaksi }),
+			selesai: (nomor, buang) => panggilDesktop('antrean_selesai', { nomor, buang }),
+			tandai: (nomor, galat) => panggilDesktop('antrean_tandai', { nomor, galat })
+		};
+	return import('./antreanBrowser.js');
+}
+const adaGudang = () => isTauri() || typeof indexedDB !== 'undefined';
+
 /** @param {Transaksi} transaksi */
 export async function simpanOffline(transaksi) {
-	await panggilDesktop('antrean_simpan', { transaksi });
+	await (await gudang()).simpan(transaksi);
 	await muatAntrean();
 }
 
 export async function muatAntrean() {
-	if (!isTauri()) return [];
+	if (!adaGudang()) return [];
 	/** @type {Transaksi[]} */
-	const daftar = await panggilDesktop('antrean_daftar').catch(() => []);
+	const daftar = await gudang().then((g) => g.daftar()).catch(() => []);
 	antreanKasir.set(daftar);
 	return daftar;
 }
 
-/** Batalkan transaksi yang ditolak server. File-nya dipindah ke folder `dibuang`, bukan dihapus. @param {string} nomor */
+/** Batalkan transaksi yang ditolak server. Datanya dipindah ke `dibuang`, bukan dihapus. @param {string} nomor */
 export async function buangTransaksi(nomor) {
-	await panggilDesktop('antrean_selesai', { nomor, buang: true });
+	await (await gudang()).selesai(nomor, true);
 	await muatAntrean();
 }
 
@@ -118,9 +131,10 @@ let sedangKirim = false;
  */
 export async function kirimAntrean({ ulangiYangDitolak = false, ambil = fetch } = {}) {
 	const hasil = { terkirim: 0, ditolak: 0 };
-	if (!isTauri() || sedangKirim) return hasil;
+	if (!adaGudang() || sedangKirim) return hasil;
 	sedangKirim = true;
 	try {
+		const g = await gudang();
 		for (const t of await muatAntrean()) {
 			if (t.galat && !ulangiYangDitolak) continue;
 			/** @type {Response} */
@@ -136,17 +150,19 @@ export async function kirimAntrean({ ulangiYangDitolak = false, ambil = fetch } 
 			}
 			const isi = await res.json().catch(() => null);
 			if (res.ok && isi?.orderNumber === t.nomor) {
-				await panggilDesktop('antrean_selesai', { nomor: t.nomor, buang: false });
+				await g.selesai(t.nomor, false);
 				hasil.terkirim++;
+			} else if (res.status === 404 && !isTauri()) {
+				// Browser dipakai bergantian: transaksi milik akun lain menunggu sampai akun itu masuk lagi
 			} else if ([400, 404, 409, 422].includes(res.status) && isi?.error) {
-				await panggilDesktop('antrean_tandai', { nomor: t.nomor, galat: String(isi.error) });
+				await g.tandai(t.nomor, String(isi.error));
 				hasil.ditolak++;
 			} else if (res.status !== 403) {
 				break; // belum login atau server bermasalah: coba lagi nanti
 			}
 		}
 	} catch (e) {
-		console.error('[kasir desktop] antrean gagal dikirim', e);
+		console.error('[kasir] antrean gagal dikirim', e);
 	} finally {
 		sedangKirim = false;
 		await muatAntrean();
@@ -154,12 +170,18 @@ export async function kirimAntrean({ ulangiYangDitolak = false, ambil = fetch } 
 	return hasil;
 }
 
-/** Kirim otomatis selama aplikasi terbuka. @returns {() => void} penghenti */
-export function jagaAntrean() {
-	if (!isTauri()) return () => {};
+/**
+ * Kirim otomatis selama aplikasi terbuka.
+ * @param {(pesan: string) => void} [kabar] pemberitahuan di layar (browser) @returns {() => void} penghenti
+ */
+export function jagaAntrean(kabar = () => {}) {
+	if (!adaGudang()) return () => {};
 	const jalan = async () => {
 		const { terkirim } = await kirimAntrean();
-		if (terkirim) panggilDesktop('show_notification', { title: 'Penjualan offline terkirim', body: `${terkirim} transaksi sudah tercatat di Bizgrow.` }).catch(() => {});
+		if (!terkirim) return;
+		const isi = `${terkirim} transaksi sudah tercatat di Bizgrow.`;
+		if (isTauri()) panggilDesktop('show_notification', { title: 'Penjualan offline terkirim', body: isi }).catch(() => {});
+		else kabar(`Penjualan offline terkirim. ${isi}`);
 	};
 	jalan();
 	const tiap = setInterval(jalan, 60_000);

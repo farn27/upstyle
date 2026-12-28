@@ -2,7 +2,7 @@
  * Tes #13: aktivitas CRM, export (link unduhan bertanda tangan) & import data. Hanya jalan kalau TEST_DATABASE_URL diset.
  */
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
-import * as XLSX from 'xlsx';
+import { writeXlsx } from 'hucre/xlsx';
 
 const TEST_DB = process.env.TEST_DATABASE_URL;
 if (TEST_DB) process.env.DATABASE_URL = TEST_DB;
@@ -70,11 +70,7 @@ describe.skipIf(!TEST_DB)('CRM aktivitas, export & import', () => {
 	/** @param {string} m @param {any} [body] */
 	const req = (m, body) => new Request('http://x', body === undefined ? { method: m } : { method: m, body: JSON.stringify(body), headers: { 'content-type': 'application/json' } });
 	/** @param {any[][]} aoa */
-	const keBase64 = (aoa) => {
-		const wb = XLSX.utils.book_new();
-		XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'S');
-		return Buffer.from(XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' })).toString('base64');
-	};
+	const keBase64 = async (aoa) => Buffer.from(await writeXlsx({ sheets: [{ name: 'S', rows: aoa }] })).toString('base64');
 
 	it('aktivitas: catat (format app { activity }), daftar dengan kontak; kontak unit lain ditolak', async () => {
 		login.userId = id.user;
@@ -115,7 +111,7 @@ describe.skipIf(!TEST_DB)('CRM aktivitas, export & import', () => {
 
 	it('import produk: cek file dulu, lalu impor; kategori dibuat di unit sendiri (bukan pakai milik unit lain)', async () => {
 		login.userId = id.user;
-		const file = keBase64([['nama', 'harga_jual', 'stok', 'kategori'], ['Es Teh', 5000, 20, 'Minuman'], ['', 1000, 1, '']]);
+		const file = await keBase64([['nama', 'harga_jual', 'stok', 'kategori'], ['Es Teh', 5000, 20, 'Minuman'], ['', 1000, 1, '']]);
 		const cek = await (await r.val.POST({ cookies, request: req('POST', { unitId: id.unit, dataType: 'products', fileBase64: file, fileName: 'p.xlsx' }) })).json();
 		expect(cek.data).toMatchObject({ isValid: false, totalRows: 2 });
 		expect(cek.data.errors[0]).toContain('Baris 3');
@@ -131,7 +127,7 @@ describe.skipIf(!TEST_DB)('CRM aktivitas, export & import', () => {
 
 	it('import pelanggan → kontak CRM', async () => {
 		login.userId = id.user;
-		const file = keBase64([['Nama', 'Phone', 'Email'], ['Pak Budi', '0899', 'budi@contoh.id']]);
+		const file = await keBase64([['Nama', 'Phone', 'Email'], ['Pak Budi', '0899', 'budi@contoh.id']]);
 		const imp = await (await r.imp.POST({ cookies, request: req('POST', { unitId: id.unit, dataType: 'customers', fileBase64: file }) })).json();
 		expect(imp.data.successRows).toBe(1);
 		const ada = await db.select().from(s.crmContacts).where(eq(s.crmContacts.unitId, id.unit));

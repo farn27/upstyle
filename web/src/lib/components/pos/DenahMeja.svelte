@@ -1,4 +1,5 @@
 <script>
+	import Jendela from '$lib/components/ui/Jendela.svelte';
 	/**
 	 * Denah meja & daftar bill terbuka di kasir.
 	 * Meja kosong → mulai pesanan untuk meja itu. Meja terisi → buka bill-nya (tambah pesanan / bayar).
@@ -35,17 +36,12 @@
 
 	onMount(() => {
 		const t = setInterval(() => (sekarang = Date.now()), 30000);
-		const k = (/** @type {KeyboardEvent} */ e) => e.key === 'Escape' && onTutup();
-		window.addEventListener('keydown', k);
 		muatUlang();
-		return () => {
-			clearInterval(t);
-			window.removeEventListener('keydown', k);
-		};
+		return () => clearInterval(t);
 	});
 </script>
 
-<div class="fixed inset-0 z-[95] flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-sm p-0 sm:p-4" role="presentation" onclick={(e) => e.target === e.currentTarget && onTutup()}>
+<Jendela class="fixed inset-0 z-[95] flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-sm p-0 sm:p-4" judul="Denah meja" onTutup={onTutup} tutupLuar>
 	<div class="denah w-full sm:max-w-3xl max-h-[92dvh] overflow-hidden flex flex-col rounded-t-3xl sm:rounded-3xl bg-white dark:bg-slate-900 shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="judul-denah">
 		<header class="flex items-start justify-between gap-3 px-5 pt-5 pb-3 border-b border-slate-100 dark:border-slate-800">
 			<div>
@@ -123,7 +119,7 @@
 			</section>
 		</div>
 	</div>
-</div>
+</Jendela>
 
 <style>
 	.denah {

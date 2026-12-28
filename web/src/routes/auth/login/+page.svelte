@@ -1,8 +1,13 @@
 <script>
+    import { onMount } from 'svelte';
+    import { lupakanLuring } from '$lib/kasirLuring.js';
     import { enhance } from '$app/forms';
     import { page } from '$app/stores';
     
     export let form;
+
+    // Belum/tidak lagi masuk → halaman kasir yang tersimpan di perangkat ini tidak boleh bisa dibuka
+    onMount(lupakanLuring);
 
     // Pesan dari URL params
     $: urlMsg = (() => {

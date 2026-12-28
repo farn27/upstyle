@@ -1,4 +1,5 @@
 <script>
+	import Jendela from '$lib/components/ui/Jendela.svelte';
 	import { tick } from 'svelte';
 	import { fade, scale, slide } from 'svelte/transition';
 
@@ -176,9 +177,7 @@
 </script>
 
 {#if isOpen}
-<div class="fixed inset-0 z-[260] flex items-start justify-center p-3 pt-6 sm:pt-10 overflow-y-auto"
-     on:click|self={close} role="dialog" aria-modal="true" aria-label="AI Input Transaksi"
-     transition:fade={{ duration: 180 }}>
+<Jendela class="fixed inset-0 z-[260] flex items-start justify-center p-3 pt-6 sm:pt-10 overflow-y-auto" judul="AI Input Transaksi" onTutup={close} tutupLuar>
 
 	<div class="absolute inset-0 bg-black/65 backdrop-blur-sm" on:click={close} role="presentation"></div>
 
@@ -599,5 +598,5 @@
 
 	</div>
 	</div>
-</div>
+</Jendela>
 {/if}

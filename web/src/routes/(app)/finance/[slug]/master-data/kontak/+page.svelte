@@ -1,4 +1,7 @@
 <script>
+    import PilihWilayah from '$lib/components/ui/PilihWilayah.svelte';
+    import DaftarPintar from '$lib/components/ui/DaftarPintar.svelte';
+    import Jendela from '$lib/components/ui/Jendela.svelte';
     import { page } from '$app/stores';
     import { enhance } from '$app/forms';
     import { fade, scale } from 'svelte/transition';
@@ -114,16 +117,18 @@
 
         <!-- Table -->
         <div class="bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-800 rounded-xl overflow-hidden shadow-sm">
-            <div class="overflow-x-auto">
+            <DaftarPintar tanpaCari data={filteredContacts} kolom={{ 'Nama Kontak': 'namaKontak', 'Tipe': 'tipeKontak', 'Kontak Info': 'telepon', 'Term Pembayaran': 'termPembayaran', 'Limit Kredit': 'limitKredit', 'Alamat': 'alamat' }} cari={['email']}>
+{#snippet children({ baris, judul })}
+<div class="overflow-x-auto">
                 <table class="min-w-full text-xs text-left">
                     <thead class="bg-slate-50 dark:bg-slate-900 text-[10px] uppercase tracking-wider text-slate-400 dark:text-slate-500 font-bold border-b border-slate-100 dark:border-slate-800">
                         <tr>
-                            <th class="px-6 py-3">Nama Kontak</th>
-                            <th class="px-6 py-3">Tipe</th>
-                            <th class="px-6 py-3">Kontak Info</th>
-                            <th class="px-6 py-3">Term Pembayaran</th>
-                            <th class="px-6 py-3">Limit Kredit</th>
-                            <th class="px-6 py-3">Alamat</th>
+                            <th class="px-6 py-3">{@render judul('Nama Kontak')}</th>
+                            <th class="px-6 py-3">{@render judul('Tipe')}</th>
+                            <th class="px-6 py-3">{@render judul('Kontak Info')}</th>
+                            <th class="px-6 py-3">{@render judul('Term Pembayaran')}</th>
+                            <th class="px-6 py-3">{@render judul('Limit Kredit')}</th>
+                            <th class="px-6 py-3">{@render judul('Alamat')}</th>
                             <th class="px-6 py-3 text-right">Aksi</th>
                         </tr>
                     </thead>
@@ -135,7 +140,7 @@
                                 </td>
                             </tr>
                         {:else}
-                            {#each filteredContacts as item (item.id)}
+                            {#each baris as item (item.id)}
                                 <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/50/50 dark:bg-slate-900/50 transition">
                                     <td class="px-6 py-4 font-black text-slate-900 dark:text-white text-sm">{item.namaKontak}</td>
                                     <td class="px-6 py-4">
@@ -166,13 +171,15 @@
                     </tbody>
                 </table>
             </div>
+{/snippet}
+</DaftarPintar>
         </div>
     </div>
 </div>
 
 <!-- Add Modal -->
 {#if isAddModalOpen}
-    <div in:fade="{{ duration: 150 }}" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <Jendela class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4" judul="Registrasi Kontak Baru" onTutup={() => isAddModalOpen = false}>
         <div in:scale="{{ start: 0.95, duration: 150 }}" class="bg-white dark:bg-slate-800 rounded-xl w-full max-w-lg shadow-xl overflow-hidden border border-slate-100 dark:border-slate-800">
             <div class="px-6 py-4 border-b border-slate-50 dark:border-slate-800 flex items-center justify-between">
                 <h3 class="font-black text-slate-900 dark:text-white uppercase text-xs tracking-wider">Registrasi Kontak Baru</h3>
@@ -223,7 +230,8 @@
 
                 <div>
                     <label class="text-[9px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-wider">Alamat Lengkap</label>
-                    <textarea name="alamat" placeholder="Jl. Sudirman No. 12, Jakarta" rows="3" class="w-full mt-1 px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg text-xs outline-none focus:ring-2 focus:ring-indigo-100 bg-slate-50 dark:bg-slate-900 focus:bg-white dark:bg-slate-800 transition"></textarea>
+                    <textarea id="alamat-baru" name="alamat" placeholder="Jl. Sudirman No. 12, Jakarta" rows="3" class="w-full mt-1 px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg text-xs outline-none focus:ring-2 focus:ring-indigo-100 bg-slate-50 dark:bg-slate-900 focus:bg-white dark:bg-slate-800 transition"></textarea>
+                    <PilihWilayah untuk="alamat-baru" />
                 </div>
 
                 <div class="pt-4 border-t border-slate-50 dark:border-slate-800 flex justify-end gap-2">
@@ -232,12 +240,12 @@
                 </div>
             </form>
         </div>
-    </div>
+    </Jendela>
 {/if}
 
 <!-- Edit Modal -->
 {#if isEditModalOpen}
-    <div in:fade="{{ duration: 150 }}" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <Jendela class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4" judul="Edit Kontak Akuntansi" onTutup={() => isEditModalOpen = false}>
         <div in:scale="{{ start: 0.95, duration: 150 }}" class="bg-white dark:bg-slate-800 rounded-xl w-full max-w-lg shadow-xl overflow-hidden border border-slate-100 dark:border-slate-800">
             <div class="px-6 py-4 border-b border-slate-50 dark:border-slate-800 flex items-center justify-between">
                 <h3 class="font-black text-slate-900 dark:text-white uppercase text-xs tracking-wider">Edit Kontak Akuntansi</h3>
@@ -289,7 +297,8 @@
 
                 <div>
                     <label class="text-[9px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-wider">Alamat Lengkap</label>
-                    <textarea name="alamat" bind:value={formBody.alamat} rows="3" class="w-full mt-1 px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg text-xs outline-none focus:ring-2 focus:ring-indigo-100 bg-slate-50 dark:bg-slate-900 focus:bg-white dark:bg-slate-800 transition"></textarea>
+                    <textarea id="alamat-ubah" name="alamat" bind:value={formBody.alamat} rows="3" class="w-full mt-1 px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg text-xs outline-none focus:ring-2 focus:ring-indigo-100 bg-slate-50 dark:bg-slate-900 focus:bg-white dark:bg-slate-800 transition"></textarea>
+                    <PilihWilayah untuk="alamat-ubah" />
                 </div>
 
                 <div class="pt-4 border-t border-slate-50 dark:border-slate-800 flex justify-end gap-2">
@@ -298,5 +307,5 @@
                 </div>
             </form>
         </div>
-    </div>
+    </Jendela>
 {/if}

@@ -1,11 +1,11 @@
 <script>
     import { page } from '$app/stores';
     import { goto } from '$app/navigation';
-    import { toastPesan } from '$lib/notifStore';
+    import { toastPesan, kabari } from '$lib/notifStore';
     let file;
 
     async function upload() {
-        if (!file) return alert('Pilih file Excel/CSV terlebih dahulu');
+        if (!file) return kabari('Pilih file Excel/CSV terlebih dahulu');
 
         const form = new FormData();
         form.append('file', file);
@@ -20,7 +20,7 @@
             goto(`/finance/${$page.params.slug}/produk`, { invalidateAll: true });
         } else {
             const err = await res.json();
-            alert(err.error || 'Gagal import file');
+            kabari(err.error || 'Gagal import file');
         }
     }
 </script>

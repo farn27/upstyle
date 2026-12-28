@@ -1,4 +1,5 @@
 <script>
+  import DaftarPintar from '$lib/components/ui/DaftarPintar.svelte';
   import { page } from '$app/stores';
   import SubNav from '$lib/components/SubNav.svelte';
   export let data;
@@ -18,15 +19,17 @@
 
   <SubNav {slug} />
 
-  <div class="overflow-x-auto rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm">
+  <DaftarPintar data={contacts} kolom={{ 'Nama': 'nama', 'Perusahaan': 'perusahaan', 'Telepon': 'telepon', 'Email': 'email', 'Stage': 'stage' }}>
+{#snippet children({ baris, judul })}
+<div class="overflow-x-auto rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm">
     <table class="min-w-full text-left text-sm text-slate-700 dark:text-slate-200">
       <thead class="border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-[10px] uppercase tracking-[0.2em] text-slate-500 dark:text-slate-400 dark:text-slate-500">
         <tr>
-          <th class="px-4 py-3">Nama</th>
-          <th class="px-4 py-3">Perusahaan</th>
-          <th class="px-4 py-3">Telepon</th>
-          <th class="px-4 py-3">Email</th>
-          <th class="px-4 py-3">Stage</th>
+          <th class="px-4 py-3">{@render judul('Nama')}</th>
+          <th class="px-4 py-3">{@render judul('Perusahaan')}</th>
+          <th class="px-4 py-3">{@render judul('Telepon')}</th>
+          <th class="px-4 py-3">{@render judul('Email')}</th>
+          <th class="px-4 py-3">{@render judul('Stage')}</th>
         </tr>
       </thead>
       <tbody>
@@ -35,7 +38,7 @@
             <td colspan="5" class="px-4 py-6 text-center text-slate-500 dark:text-slate-400 dark:text-slate-500">Belum ada kontak CRM untuk unit ini. Tambahkan kontak baru untuk memulai pipeline.</td>
           </tr>
         {:else}
-          {#each contacts as kontak}
+          {#each baris as kontak}
             <tr class="border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/50 dark:bg-slate-900 transition">
               <td class="px-4 py-4"><a href={`/finance/${slug}/crm/kontak/${kontak.id}`} class="font-bold text-slate-900 dark:text-white hover:text-indigo-600">{kontak.nama}</a></td>
               <td class="px-4 py-4">{kontak.perusahaan || '-'}</td>
@@ -48,4 +51,6 @@
       </tbody>
     </table>
   </div>
+{/snippet}
+</DaftarPintar>
 </div>

@@ -1,7 +1,7 @@
 <script>
     import { page } from '$app/stores';
     import { goto } from '$app/navigation';
-    import { toastPesan } from '$lib/notifStore';
+    import { toastPesan, kabari } from '$lib/notifStore';
     import { contextMap } from '$lib/bussinesConfig';
     import { deserialize } from '$app/forms';
     import { onMount } from 'svelte';
@@ -102,7 +102,6 @@
             stok: bulkStock > 0 ? bulkStock : v.stok
         }));
         toastPesan.set("✅ Varian diperbarui!");
-        setTimeout(() => toastPesan.set(''), 2000);
     }
 
     function handleFileChange(e) {
@@ -111,7 +110,7 @@
     }
 
     async function handleSave() {
-        if (!formBody.nama) return alert("Nama wajib lurd!");
+        if (!formBody.nama) return kabari("Nama produk wajib diisi");
         loading = true;
 
         const formData = new FormData();
@@ -161,10 +160,10 @@
                 toastPesan.set("✅ Produk berhasil ditambahkan!");
                 goto(`/finance/${slug}/produk`, { invalidateAll: true });
             } else {
-                alert(`Gagal: ${result.data?.message || 'Terjadi kesalahan'}`);
+                kabari(`Gagal: ${result.data?.message || 'Terjadi kesalahan'}`);
             }
         } catch (err) {
-            alert("Error jaringan.");
+            kabari("Error jaringan.");
         } finally {
             loading = false;
         }

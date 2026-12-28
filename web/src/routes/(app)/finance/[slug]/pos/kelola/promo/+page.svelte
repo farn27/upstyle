@@ -1,4 +1,7 @@
 <script>
+    import DaftarPintar from '$lib/components/ui/DaftarPintar.svelte';
+    import { tanya } from '$lib/tanya.svelte.js';
+    import Jendela from '$lib/components/ui/Jendela.svelte';
     import { enhance } from '$app/forms';
     import { fade, scale } from 'svelte/transition';
     export let data;
@@ -31,19 +34,21 @@
 
     <div class="flex-1 bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden flex flex-col">
         <div class="overflow-auto flex-1 custom-scrollbar">
-            <table class="w-full text-left">
+            <DaftarPintar data={promos} kolom={{ 'Kode Voucher': 'code', 'Nilai Diskon': 'discountValue', 'Masa Berlaku': 'validUntil', 'Penggunaan': 'currentUsage', 'Status': 'isActive' }}>
+{#snippet children({ baris, judul })}
+<table class="w-full text-left">
                 <thead class="bg-slate-50 sticky top-0 z-10">
                     <tr>
-                        <th class="py-4 px-6 text-[10px] font-black text-slate-500 uppercase tracking-widest border-b border-slate-200">Kode Voucher</th>
-                        <th class="py-4 px-6 text-[10px] font-black text-slate-500 uppercase tracking-widest border-b border-slate-200">Nilai Diskon</th>
-                        <th class="py-4 px-6 text-[10px] font-black text-slate-500 uppercase tracking-widest border-b border-slate-200">Masa Berlaku</th>
-                        <th class="py-4 px-6 text-[10px] font-black text-slate-500 uppercase tracking-widest border-b border-slate-200">Penggunaan</th>
-                        <th class="py-4 px-6 text-[10px] font-black text-slate-500 uppercase tracking-widest border-b border-slate-200 text-center">Status</th>
+                        <th class="py-4 px-6 text-[10px] font-black text-slate-500 uppercase tracking-widest border-b border-slate-200">{@render judul('Kode Voucher')}</th>
+                        <th class="py-4 px-6 text-[10px] font-black text-slate-500 uppercase tracking-widest border-b border-slate-200">{@render judul('Nilai Diskon')}</th>
+                        <th class="py-4 px-6 text-[10px] font-black text-slate-500 uppercase tracking-widest border-b border-slate-200">{@render judul('Masa Berlaku')}</th>
+                        <th class="py-4 px-6 text-[10px] font-black text-slate-500 uppercase tracking-widest border-b border-slate-200">{@render judul('Penggunaan')}</th>
+                        <th class="py-4 px-6 text-[10px] font-black text-slate-500 uppercase tracking-widest border-b border-slate-200 text-center">{@render judul('Status')}</th>
                         <th class="py-4 px-6 text-[10px] font-black text-slate-500 uppercase tracking-widest border-b border-slate-200 text-center">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
-                    {#each promos as promo}
+                    {#each baris as promo}
                         <tr class="hover:bg-slate-50 transition-colors">
                             <td class="py-4 px-6">
                                 <p class="text-sm font-bold text-blue-600 uppercase tracking-widest">{promo.code}</p>
@@ -72,13 +77,7 @@
                                 </form>
                             </td>
                             <td class="py-4 px-6 text-center">
-                                <form method="POST" action="?/delete" use:enhance={() => {
-                                    return async ({ update }) => {
-                                        if (confirm('Hapus voucher ini?')) {
-                                            await update();
-                                        }
-                                    };
-                                }}>
+                                <form method="POST" action="?/delete" use:enhance={async ({ cancel }) => { if (!await tanya('Hapus voucher ini?')) cancel(); }}>
                                     <input type="hidden" name="id" value={promo.id} />
                                     <button type="submit" class="p-2 text-rose-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors">
                                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
@@ -93,12 +92,14 @@
                     {/each}
                 </tbody>
             </table>
+{/snippet}
+</DaftarPintar>
         </div>
     </div>
 </div>
 
 {#if showAddModal}
-    <div class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <Jendela class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4" judul="Tambah Promo Baru" onTutup={() => showAddModal = false}>
         <div class="bg-white rounded-3xl p-6 md:p-8 w-full max-w-lg shadow-2xl relative" in:scale={{duration: 200, start:0.95}}>
             <h2 class="text-xl font-black text-slate-900 uppercase tracking-tight mb-6">Tambah Promo Baru</h2>
             <form method="POST" action="?/create" use:enhance={() => {
@@ -153,7 +154,7 @@
                 </div>
             </form>
         </div>
-    </div>
+    </Jendela>
 {/if}
 
 <style>

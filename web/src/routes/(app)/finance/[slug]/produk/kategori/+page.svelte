@@ -1,6 +1,7 @@
 <script>
+    import { tanya } from '$lib/tanya.svelte.js';
     import { enhance } from '$app/forms';
-    import { toastPesan } from '$lib/notifStore';
+    import { toastPesan, kabari } from '$lib/notifStore';
     import { page } from '$app/stores';
 
     export let data;
@@ -15,10 +16,9 @@
     // React to form actions
     $: if (form?.success) {
         toastPesan.set(`✅ ${form.message}`);
-        setTimeout(() => toastPesan.set(''), 3000);
         loading = false;
     } else if (form?.message) {
-        alert(form.message);
+        kabari(form.message);
         loading = false;
     }
 </script>
@@ -88,9 +88,9 @@
                                         </div>
                                         <span class="font-bold text-sm text-slate-700 dark:text-slate-200 uppercase">{cat.namaKategori}</span>
                                     </div>
-                                    <form method="POST" action="?/delete" use:enhance on:submit={(e) => { if(!confirm(`Hapus kategori ${cat.namaKategori}?`)) e.preventDefault(); }}>
+                                    <form method="POST" action="?/delete" use:enhance={async ({ cancel }) => { if (!await tanya(`Hapus kategori ${cat.namaKategori}?`)) cancel(); }}>
                                         <input type="hidden" name="id" value={cat.id} />
-                                        <button type="submit" aria-label="Hapus Kategori" class="p-1.5 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 opacity-0 group-hover:opacity-100 transition rounded hover:bg-rose-50 dark:hover:bg-rose-900/30">
+                                        <button type="submit" aria-label="Hapus Kategori" class="p-1.5 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 lg:opacity-0 group-hover:opacity-100 focus:opacity-100 transition rounded hover:bg-rose-50 dark:hover:bg-rose-900/30">
                                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
                                         </button>
                                     </form>

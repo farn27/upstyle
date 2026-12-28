@@ -1,4 +1,5 @@
 <script>
+    import DaftarPintar from '$lib/components/ui/DaftarPintar.svelte';
     import { fade } from 'svelte/transition';
     import { onMount } from 'svelte';
     import { page } from '$app/stores';
@@ -448,18 +449,20 @@
     </div>
 
     <div class="bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-800 rounded-md shadow-sm overflow-hidden mt-4">
-        <table class="w-full text-left border-collapse">
+        <DaftarPintar data={employees} kolom={{ 'Profil Karyawan': 'full_name', 'Jabatan': 'position', 'Gaji Pokok': 'salary', 'Status': 'status' }}>
+{#snippet children({ baris, judul })}
+<table class="w-full text-left border-collapse">
             <thead class="bg-slate-50/50 dark:bg-slate-900/50 border-b border-slate-100 dark:border-slate-800">
                 <tr>
-                    <th class="px-6 py-4 text-[9px] font-black text-slate-400 dark:text-slate-500 uppercase">Profil Karyawan</th>
-                    <th class="px-6 py-4 text-[9px] font-black text-slate-400 dark:text-slate-500 uppercase">Jabatan</th>
-                    <th class="px-6 py-4 text-[9px] font-black text-slate-400 dark:text-slate-500 uppercase">Gaji Pokok</th>
-                    <th class="px-6 py-4 text-[9px] font-black text-slate-400 dark:text-slate-500 uppercase text-center">Status</th>
+                    <th class="px-6 py-4 text-[9px] font-black text-slate-400 dark:text-slate-500 uppercase">{@render judul('Profil Karyawan')}</th>
+                    <th class="px-6 py-4 text-[9px] font-black text-slate-400 dark:text-slate-500 uppercase">{@render judul('Jabatan')}</th>
+                    <th class="px-6 py-4 text-[9px] font-black text-slate-400 dark:text-slate-500 uppercase">{@render judul('Gaji Pokok')}</th>
+                    <th class="px-6 py-4 text-[9px] font-black text-slate-400 dark:text-slate-500 uppercase text-center">{@render judul('Status')}</th>
                     <th class="px-6 py-4 text-[9px] font-black text-slate-400 dark:text-slate-500 uppercase text-center">Aksi</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-50">
-                {#each employees as emp}
+                {#each baris as emp}
                 <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/50/50 dark:bg-slate-900/50 transition-all group">
                     <td class="px-6 py-4">
                         <div class="flex items-center gap-3">
@@ -501,6 +504,8 @@
                 {/each}
             </tbody>
         </table>
+{/snippet}
+</DaftarPintar>
     </div>
 </PageLayout>
 

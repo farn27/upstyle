@@ -1,4 +1,5 @@
 <script>
+	import DaftarPintar from '$lib/components/ui/DaftarPintar.svelte';
 	import { enhance } from '$app/forms';
 	import { page } from '$app/stores';
 	import PageLayout from '$lib/components/PageLayout.svelte';
@@ -49,17 +50,19 @@
 				<a href="/finance/{slug}/hr" class="text-sm text-indigo-600 font-semibold hover:underline">Kembali ke HR →</a>
 			</EmptyState>
 		{:else}
-			<table class="w-full text-sm">
+			<DaftarPintar data={data.payrolls} kolom={{ 'Karyawan': 'full_name', 'Gaji Pokok': 'basic_salary', 'Bersih': 'net_salary', 'Status': 'payment_status' }} cari={['position']}>
+{#snippet children({ baris, judul })}
+<table class="w-full text-sm">
 				<thead class="bg-slate-50 dark:bg-slate-900 text-xs uppercase font-semibold text-slate-500">
 					<tr>
-						<th class="px-4 py-3 text-left">Karyawan</th>
-						<th class="px-4 py-3 text-right">Gaji Pokok</th>
-						<th class="px-4 py-3 text-right">Bersih</th>
-						<th class="px-4 py-3 text-center">Status</th>
+						<th class="px-4 py-3 text-left">{@render judul('Karyawan')}</th>
+						<th class="px-4 py-3 text-right">{@render judul('Gaji Pokok')}</th>
+						<th class="px-4 py-3 text-right">{@render judul('Bersih')}</th>
+						<th class="px-4 py-3 text-center">{@render judul('Status')}</th>
 					</tr>
 				</thead>
 				<tbody class="divide-y divide-slate-100 dark:divide-slate-700">
-					{#each data.payrolls as p}
+					{#each baris as p}
 						<tr class="hover:bg-slate-50 dark:hover:bg-slate-700/30">
 							<td class="px-4 py-3">
 								<p class="font-semibold">{p.full_name}</p>
@@ -76,6 +79,8 @@
 					{/each}
 				</tbody>
 			</table>
+{/snippet}
+</DaftarPintar>
 		{/if}
 	</div>
 </PageLayout>

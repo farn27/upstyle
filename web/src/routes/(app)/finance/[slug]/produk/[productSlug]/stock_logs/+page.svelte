@@ -1,7 +1,7 @@
 <script>
     import { enhance } from '$app/forms';
     import { page } from '$app/stores';
-    import { toastPesan } from '$lib/notifStore';
+    import { toastPesan, kabari } from '$lib/notifStore';
 
     export let data;
     $: ({ product, logs } = data);
@@ -124,10 +124,9 @@
                             loading = false;
                             if (result.type === 'success') {
                                 toastPesan.set("✅ Stok berhasil diperbarui!");
-                                setTimeout(() => toastPesan.set(""), 3000);
                                 window.location.reload();
                             } else {
-                                alert(`Gagal: ${result.data?.message || 'Terjadi kesalahan'}`);
+                                kabari(`Gagal: ${result.data?.message || 'Terjadi kesalahan'}`);
                             }
                         };
                     }} class="p-6 space-y-6">

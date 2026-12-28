@@ -1,4 +1,5 @@
 <script>
+    import Jendela from '$lib/components/ui/Jendela.svelte';
     import { page } from '$app/stores';
     import { enhance } from '$app/forms';
     import { fade, slide, scale } from 'svelte/transition';
@@ -264,7 +265,7 @@
 
 <!-- Add Modal -->
 {#if isAddModalOpen}
-    <div in:fade="{{ duration: 150 }}" class="fixed inset-0 bg-slate-900/80 z-50 flex items-center justify-center p-4">
+    <Jendela class="fixed inset-0 bg-slate-900/80 z-50 flex items-center justify-center p-4" judul="Tambah Bagan Akun (COA)" onTutup={() => isAddModalOpen = false}>
         <div in:scale="{{ start: 0.95, duration: 150 }}" class="bg-white dark:bg-slate-800 rounded-xl w-full max-w-lg shadow-xl overflow-hidden border border-slate-100 dark:border-slate-800">
             <div class="px-6 py-4 border-b border-slate-50 dark:border-slate-800 flex items-center justify-between">
                 <h3 class="font-black text-slate-900 dark:text-white uppercase text-xs tracking-wider">Tambah Bagan Akun (COA)</h3>
@@ -327,12 +328,12 @@
                 </div>
             </form>
         </div>
-    </div>
+    </Jendela>
 {/if}
 
 <!-- Edit Modal -->
 {#if isEditModalOpen}
-    <div in:fade="{{ duration: 150 }}" class="fixed inset-0 bg-slate-900/80 z-50 flex items-center justify-center p-4">
+    <Jendela class="fixed inset-0 bg-slate-900/80 z-50 flex items-center justify-center p-4" judul="Edit Bagan Akun" onTutup={() => isEditModalOpen = false}>
         <div in:scale="{{ start: 0.95, duration: 150 }}" class="bg-white dark:bg-slate-800 rounded-xl w-full max-w-lg shadow-xl overflow-hidden border border-slate-100 dark:border-slate-800">
             <div class="px-6 py-4 border-b border-slate-50 dark:border-slate-800 flex items-center justify-between">
                 <h3 class="font-black text-slate-900 dark:text-white uppercase text-xs tracking-wider">Edit Bagan Akun</h3>
@@ -398,12 +399,12 @@
                 </div>
             </form>
         </div>
-    </div>
+    </Jendela>
 {/if}
 
 <!-- Seed Modal -->
 {#if isSeedModalOpen}
-    <div in:fade="{{ duration: 150 }}" class="fixed inset-0 bg-slate-900/80 z-50 flex items-center justify-center p-4">
+    <Jendela class="fixed inset-0 bg-slate-900/80 z-50 flex items-center justify-center p-4" judul="Buat COA Standard" onTutup={() => isSeedModalOpen = false}>
         <div in:scale="{{ start: 0.95, duration: 150 }}" class="bg-white dark:bg-slate-800 rounded-xl w-full max-w-5xl shadow-xl overflow-hidden border border-slate-100 dark:border-slate-800 flex flex-col max-h-[90vh]">
             <div class="px-6 py-4 border-b border-slate-50 dark:border-slate-800 flex items-center justify-between shrink-0">
                 <h3 class="font-black text-slate-900 dark:text-white uppercase text-xs tracking-wider">Buat COA Standard</h3>
@@ -462,5 +463,5 @@
                 </div>
             </form>
         </div>
-    </div>
+    </Jendela>
 {/if}

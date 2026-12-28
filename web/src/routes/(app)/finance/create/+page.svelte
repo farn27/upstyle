@@ -1,4 +1,5 @@
     <script>
+        import PilihWilayah from '$lib/components/ui/PilihWilayah.svelte';
         import { enhance } from '$app/forms';
         export let data;
         let isCabang = false;
@@ -331,13 +332,14 @@
                             <label class="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest block mb-2">
                                 Alamat Lengkap *
                             </label>
-                            <textarea 
+                            <textarea id="alamat-unit" 
                                 name="alamat" 
                                 placeholder="Jl. Raya No. 1..."
                                 rows="3"
                                 class="w-full border border-slate-200 dark:border-slate-700 p-3.5 rounded-md text-sm outline-none focus:border-indigo-500 transition-all resize-none bg-white dark:bg-slate-900"
                                 required
                             ></textarea>
+                            <PilihWilayah untuk="alamat-unit" />
                         </div>
 
                         <div>

@@ -1,4 +1,5 @@
 <script>
+    import { lupakanLuring } from '$lib/kasirLuring.js';
     import { fade } from 'svelte/transition';
     import { onMount } from 'svelte';
     import { goto } from '$app/navigation';
@@ -133,7 +134,7 @@ import RoleLogistics from '../components/RoleLogistics.svelte';
                         Keuangan
                     </a>
                 {/if}
-                <form method="post" action={`/portal/${unit?.login_slug}/dashboard/logout`} class="m-0">
+                <form method="post" action={`/portal/${unit?.login_slug}/dashboard/logout`} class="m-0" on:submit={lupakanLuring}>
                     <button type="submit" class="border border-rose-200 dark:border-rose-900/50 bg-rose-50 dark:bg-rose-950/30 px-4 py-2 rounded-md text-[10px] font-black uppercase tracking-widest text-rose-700 hover:bg-rose-100">Logout</button>
                 </form>
             </div>

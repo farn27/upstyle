@@ -1,4 +1,6 @@
 <script>
+    import DaftarPintar from '$lib/components/ui/DaftarPintar.svelte';
+    import Jendela from '$lib/components/ui/Jendela.svelte';
     import { enhance } from '$app/forms';
     import PageLayout from '$lib/components/PageLayout.svelte';
     import { fade } from 'svelte/transition';
@@ -21,16 +23,18 @@
     </div>
 
     <div class="mt-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden" in:fade>
-        <table class="w-full text-left border-collapse">
+        <DaftarPintar data={voucherList} kolom={{ 'Kode': 'code', 'Tipe': 'discountType', 'Nilai': 'discountValue', 'Pemakaian': 'currentUsage', 'Berlaku': 'validUntil', 'Status': 'isActive' }}>
+{#snippet children({ baris, judul })}
+<table class="w-full text-left border-collapse">
             <thead class="bg-slate-50 dark:bg-slate-800 text-[9px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100 dark:border-slate-800">
                 <tr>
-                    <th class="px-5 py-3">Kode</th><th class="px-5 py-3 text-center">Tipe</th>
-                    <th class="px-5 py-3 text-center">Nilai</th><th class="px-5 py-3 text-center">Pemakaian</th>
-                    <th class="px-5 py-3 text-center">Berlaku</th><th class="px-5 py-3 text-center">Status</th>
+                    <th class="px-5 py-3">{@render judul('Kode')}</th><th class="px-5 py-3 text-center">{@render judul('Tipe')}</th>
+                    <th class="px-5 py-3 text-center">{@render judul('Nilai')}</th><th class="px-5 py-3 text-center">{@render judul('Pemakaian')}</th>
+                    <th class="px-5 py-3 text-center">{@render judul('Berlaku')}</th><th class="px-5 py-3 text-center">{@render judul('Status')}</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-50 dark:divide-slate-800">
-                {#each voucherList as v}
+                {#each baris as v}
                 <tr class="text-xs hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
                     <td class="px-5 py-3 font-mono font-black text-slate-800 dark:text-white tracking-wider">{v.code}</td>
                     <td class="px-5 py-3 text-center">
@@ -62,11 +66,13 @@
                 {/each}
             </tbody>
         </table>
+{/snippet}
+</DaftarPintar>
     </div>
 </PageLayout>
 
 {#if showModal}
-<div class="fixed inset-0 z-[500] bg-slate-900/70 flex items-center justify-center p-4" transition:fade={{duration:120}}>
+<Jendela class="fixed inset-0 z-[500] bg-slate-900/70 flex items-center justify-center p-4" judul="Buat Voucher Baru" onTutup={() => showModal = false}>
     <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-md border border-slate-200 dark:border-slate-700">
         <div class="p-5 border-b border-slate-100 dark:border-slate-800 flex justify-between">
             <p class="font-black text-sm uppercase">Buat Voucher Baru</p>
@@ -125,5 +131,5 @@
             </div>
         </form>
     </div>
-</div>
+</Jendela>
 {/if}

@@ -1,4 +1,6 @@
 <script>
+    import DaftarPintar from '$lib/components/ui/DaftarPintar.svelte';
+    import { tanya } from '$lib/tanya.svelte.js';
     import { enhance } from '$app/forms';
     import PageLayout from '$lib/components/PageLayout.svelte';
     import { fade } from 'svelte/transition';
@@ -69,19 +71,21 @@
 
     <!-- Orders Table -->
     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden" in:fade>
-        <table class="w-full text-left border-collapse">
+        <DaftarPintar data={orders} kolom={{ 'Order': 'createdAt', 'Pelanggan': 'customerName', 'Total': 'totalAmount', 'Bayar': 'paymentStatus', 'Kirim': 'shippingStatus' }} cari={['orderNumber', 'customerPhone', 'customerEmail']}>
+{#snippet children({ baris, judul })}
+<table class="w-full text-left border-collapse">
             <thead class="bg-slate-50 dark:bg-slate-800 text-[9px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100 dark:border-slate-800">
                 <tr>
-                    <th class="px-4 py-3">Order</th>
-                    <th class="px-4 py-3">Pelanggan</th>
-                    <th class="px-4 py-3 text-right">Total</th>
-                    <th class="px-4 py-3 text-center">Bayar</th>
-                    <th class="px-4 py-3 text-center">Kirim</th>
+                    <th class="px-4 py-3">{@render judul('Order')}</th>
+                    <th class="px-4 py-3">{@render judul('Pelanggan')}</th>
+                    <th class="px-4 py-3 text-right">{@render judul('Total')}</th>
+                    <th class="px-4 py-3 text-center">{@render judul('Bayar')}</th>
+                    <th class="px-4 py-3 text-center">{@render judul('Kirim')}</th>
                     <th class="px-4 py-3 text-center">Aksi</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-50 dark:divide-slate-800">
-                {#each orders as order}
+                {#each baris as order}
                 <tr class="text-xs cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/40 transition"
                     on:click={() => expanded = expanded === order.id ? null : order.id}>
                     <td class="px-4 py-3">
@@ -125,7 +129,7 @@
                         {/if}
                         {#if order.paymentStatus === 'PENDING' || order.paymentStatus === 'PAID'}
                         <form method="POST" action="?/updatePayment"
-                              use:enhance={({ cancel }) => { if (!confirm(order.paymentStatus === 'PAID' ? 'Batalkan pesanan ini? Stok dan pembukuannya ikut dikembalikan.' : 'Batalkan pesanan ini?')) cancel(); }}>
+                              use:enhance={async ({ cancel }) => { if (!await tanya(order.paymentStatus === 'PAID' ? 'Batalkan pesanan ini? Stok dan pembukuannya ikut dikembalikan.' : 'Batalkan pesanan ini?')) cancel(); }}>
                             <input type="hidden" name="order_id" value={order.id} />
                             <input type="hidden" name="payment_status" value="FAILED" />
                             <button type="submit" class="text-[9px] font-bold px-2 py-1 bg-rose-50 text-rose-600 border border-rose-200 rounded-lg hover:bg-rose-100 transition uppercase">
@@ -181,6 +185,8 @@
                 {/each}
             </tbody>
         </table>
+{/snippet}
+</DaftarPintar>
     </div>
     {/if}
 </PageLayout>
