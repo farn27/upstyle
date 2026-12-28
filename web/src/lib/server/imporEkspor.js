@@ -12,6 +12,7 @@ import { exportProdukExcel, exportTransaksiExcel } from '$lib/server/excelExport
 import { generateLaporanPDF } from '$lib/server/pdfGenerator.js';
 import { normalisasiJenis } from '$lib/jenisProduk';
 import { todayStrWIB } from '$lib/server/dateUtils';
+import { skuBentrok } from '$lib/server/skuProduk';
 
 export class ImporEksporError extends Error {
 	/** @param {string} message @param {number} [status] */
@@ -240,7 +241,7 @@ export async function imporProduk(db, { userId, unitId, rows }) {
 			const dasar = slugDari(row.nama) || `produk-${crypto.randomUUID().slice(0, 5)}`;
 			let slug = dasar;
 			for (let n = 1; await tx.query.products.findFirst({ where: eq(products.slug, slug), columns: { id: true } }); n++) slug = `${dasar}-${n}`;
-			await tx.insert(products).values({
+			const isi = {
 				id: crypto.randomUUID(),
 				userId,
 				unitId,
@@ -257,7 +258,14 @@ export async function imporProduk(db, { userId, unitId, rows }) {
 				minStok: row.minStok,
 				metadata: { imported: true },
 				hasVariant: 0
-			});
+			};
+			try {
+				await tx.insert(products).values(isi);
+			} catch (err) {
+				if (!skuBentrok(err)) throw err;
+				errors.push(`Baris ${i + 2}: SKU ${row.sku} sudah dipakai produk lain`);
+				continue;
+			}
 			sukses++;
 		}
 	});

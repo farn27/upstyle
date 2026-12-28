@@ -203,7 +203,7 @@ export async function PUT({ request, cookies }) {
         await db.transaction(async (tx) => {
             await tx.update(products)
                 .set({
-                    nama, foto: foto || '', sku: sku || '', barcode: barcode || '', 
+                    nama, foto: foto || '', sku: String(sku || '').trim() || null, barcode: barcode || '', 
                     status: status || 'active', videoUrl: videoUrl || '',
                     weightGrams: weightGrams || 0, lengthCm: lengthCm || 0, 
                     widthCm: widthCm || 0, heightCm: heightCm || 0,

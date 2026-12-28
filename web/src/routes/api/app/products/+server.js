@@ -11,15 +11,9 @@ import { triggerEvent } from '$lib/server/pusher';
 import { unitMilikUser } from '$lib/server/apiUnitGuard';
 import { nowWIB, nowSqlWIB } from '$lib/server/dateUtils';
 import { normalisasiJenis } from '$lib/jenisProduk';
+import { PESAN_SKU, skuBentrok } from '$lib/server/skuProduk';
 
 /** Hanya URL http(s) atau path /uploads yang boleh disimpan; URI lokal HP (content://, file://) diabaikan. */
-/** Galat duplikat SKU (kolom unik) @param {unknown} err */
-function skuBentrok(err) {
-    const e = /** @type {any} */ (err);
-    const pesan = `${e?.message || ''} ${e?.cause?.message || ''} ${e?.code || ''} ${e?.cause?.code || ''}`;
-    return /ER_DUP_ENTRY|Duplicate entry/i.test(pesan) && /sku/i.test(pesan);
-}
-
 function fotoAman(v) {
     const t = typeof v === 'string' ? v.trim() : '';
     return /^https?:\/\//i.test(t) || t.startsWith('/uploads/') ? t : null;
@@ -234,7 +228,7 @@ export async function POST({ request, cookies }) {
         triggerEvent(`unit-${unitId}`, 'notification', { id: Date.now(), unitId: Number(unitId), pesan: `Produk baru ditambahkan: ${nama}`, kategori: 'PRODUK', tipe: 'success', waktu: new Date().toISOString() });
         return json({ success: true, message: "Produk berhasil disimpan", id: newId });
     } catch (err) {
-        if (skuBentrok(err)) return json({ success: false, message: 'SKU sudah dipakai produk lain. Ganti SKU-nya.' }, { status: 409 });
+        if (skuBentrok(err)) return json({ success: false, message: PESAN_SKU }, { status: 409 });
         log.api.error({ err }, 'API POST PRODUCT ERROR');
         return json({ success: false, message: "Gagal menyimpan produk" }, { status: 500 });
     }
@@ -298,8 +292,7 @@ export async function PUT({ request, cookies }) {
             await tx.update(products)
                 .set({
                     nama: namaBaru,
-                    // SKU kosong dari HP dulu disimpan sebagai '' → bentrok dengan produk lain ber-SKU kosong
-                    // (kolom sku UNIK) dan edit gagal "Gagal memperbarui produk". Kosong = pertahankan SKU lama.
+                    // SKU unik per unit, jadi '' akan bentrok dengan produk lain ber-SKU kosong. Kosong = pertahankan SKU lama.
                     ...(sku !== undefined ? { sku: String(sku || '').trim() || existingProduct.sku || `SKU-${String(id).slice(0, 8).toUpperCase()}` } : {}),
                     hargaBeli: String(hb),
                     hargaJual: String(hj),
@@ -389,7 +382,7 @@ export async function PUT({ request, cookies }) {
         }
         return json({ success: true, message: "Produk berhasil diperbarui" });
     } catch (err) {
-        if (skuBentrok(err)) return json({ success: false, message: 'SKU sudah dipakai produk lain. Ganti SKU-nya.' }, { status: 409 });
+        if (skuBentrok(err)) return json({ success: false, message: PESAN_SKU }, { status: 409 });
         log.api.error({ err }, 'API PUT PRODUCT ERROR');
         return json({ success: false, message: "Gagal memperbarui produk" }, { status: 500 });
     }

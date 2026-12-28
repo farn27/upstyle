@@ -244,7 +244,7 @@ export const products = mysqlTable("products", {
 },
 (table) => [
 	primaryKey({ columns: [table.id], name: "products_id"}),
-	unique("sku").on(table.sku),
+	unique("products_unit_sku").on(table.unitId, table.sku),
 ]);
 
 export const riwayatAksi = mysqlTable("riwayat_aksi", {
