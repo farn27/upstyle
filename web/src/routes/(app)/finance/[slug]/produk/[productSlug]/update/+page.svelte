@@ -180,7 +180,7 @@
                     <div class="relative w-full aspect-square bg-slate-50 dark:bg-slate-900 rounded-md border-2 border-dashed border-slate-200 dark:border-slate-700 flex items-center justify-center overflow-hidden group cursor-pointer hover:border-indigo-300 transition-colors">
                         {#if filePreview}
                             <img src={filePreview} alt="preview produk" class="w-full h-full object-cover" />
-                            <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                            <div class="absolute inset-0 bg-black/40 lg:opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity flex items-center justify-center">
                                 <span class="text-white text-[10px] font-bold uppercase">Ganti Foto</span>
                             </div>
                         {:else}

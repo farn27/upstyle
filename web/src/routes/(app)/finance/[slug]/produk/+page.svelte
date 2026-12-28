@@ -429,7 +429,7 @@
                                         </div>
                                     </td>
                                     <td class="px-6 py-4">
-                                        <div class="flex items-center justify-end gap-1.5 opacity-0 group-hover:opacity-100 transition-all">
+                                        <div class="flex items-center justify-end gap-1.5 lg:opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-all">
                                             <a href={`/finance/${slug}/produk/${p.slug}/stock_logs`} class="p-1.5 text-slate-400 dark:text-slate-500 hover:text-emerald-600 dark:text-emerald-400 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md shadow-sm hover:shadow transition" title="Kelola Stok">
                                                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/></svg>
                                             </a>
@@ -523,7 +523,7 @@
                                             <p class="text-[9px] font-bold text-slate-400 dark:text-slate-500 uppercase">Stok</p>
                                             <p class="text-xs font-black {Number(p.stok) <= Number(p.minStok || 5) ? 'text-rose-600 dark:text-rose-400' : 'text-slate-700 dark:text-slate-200'}">{p.stok} {config.qty.toUpperCase()}</p>
                                         </div>
-                                        <div class="flex gap-1 opacity-0 group-hover:opacity-100 transition-all">
+                                        <div class="flex gap-1 lg:opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-all">
                                             <a href={`/finance/${slug}/produk/${p.slug}/update`} class="p-1.5 text-slate-400 dark:text-slate-500 hover:text-amber-600 border border-slate-200 dark:border-slate-700 rounded hover:border-amber-200 transition" title="Edit">
                                                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
                                             </a>

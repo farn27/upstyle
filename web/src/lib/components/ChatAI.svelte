@@ -1460,7 +1460,7 @@
           <button
             on:click={(e) => deleteSession(session.id, e)}
             title="Hapus sesi ini"
-            class="shrink-0 opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded-lg
+            class="shrink-0 lg:opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity p-1 rounded-lg
                    hover:bg-rose-100 dark:hover:bg-rose-900/30 text-slate-300 hover:text-rose-500 transition-colors">
             <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
@@ -1890,7 +1890,7 @@
           <!-- Copy btn -->
           <button on:click={() => copyMsg(chat.content, i)} aria-label="Salin"
             class="absolute {chat.role==='user'?'-left-2':'-right-2'} -top-2
-                   opacity-0 group-hover:opacity-100 transition-opacity
+                   lg:opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity
                    w-5 h-5 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600
                    rounded-md flex items-center justify-center shadow-sm hover:bg-slate-50 dark:hover:bg-slate-600">
             {#if copiedIdx===i}
